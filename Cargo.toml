@@ -1,0 +1,12 @@
+[package]
+name = "pn-editor"
+version = "0.1.0"
+authors = ["porky11 <Krapohl.f@gmx.de>"]
+edition = "2018"
+repository = "https://gitlab.com/porky11/pn-editor"
+readme = "README.md"
+
+[dependencies]
+ggez = "0.5.0-rc.0"
+nalgebra = "0.16"
+pns = { git = "https://gitlab.com/porky11/pnrs" }
