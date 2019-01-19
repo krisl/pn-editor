@@ -2,6 +2,7 @@ use ggez::{Context, ContextBuilder, GameResult, conf::WindowMode};
 use ggez::event::{self, EventHandler};
 use ggez::graphics::{self, Text, Mesh, DrawMode, BLACK, WHITE, Rect, DrawParam, Color, Align};
 use ggez::input::{
+    keyboard,
     mouse::{self, MouseButton},
     keyboard::{KeyCode, KeyMods},
 };
@@ -10,13 +11,18 @@ use nalgebra::{Point2, Vector2};
 
 use pns::Net;
 
-use std::{env, path, io::{BufReader, BufRead}, fs::File};
+use std::{
+    env,
+    path,
+    io::{BufReader, BufRead, Write},
+    fs::File
+};
 
 const W: usize = 16 * 60;
 const B: usize = 0x40;
 const H: usize =  9 * 60;
 
-fn main() -> GameResult<()>{
+fn main() -> GameResult<()> {
 
     let resource_dir = if let Ok(manifest_dir) = env::var("CARGO_MANIFEST_DIR") {
         let mut path = path::PathBuf::from(manifest_dir);
@@ -32,16 +38,7 @@ fn main() -> GameResult<()>{
         .add_resource_path(resource_dir)
         .build()?;
 
-    let net = Net::load("examples/example.pns").unwrap();
-    
-    let mut names = Vec::new();
-
-    let file = File::open("examples/example.pnk").unwrap();
-    for line in BufReader::new(file).lines() {
-        names.push(line.unwrap());
-    }
-
-    let mut editor = Editor::new(ctx, net, names)?;
+    let mut editor = Editor::new(ctx)?;
 
     event::run(ctx, event_loop, &mut editor)
 }
@@ -52,25 +49,98 @@ struct Node {
     text: Text,
 }
 
+impl Node {
+    fn new(x: f32, y: f32, text: Text) -> Node {
+        Node {
+            pos: Point2::new(x, y),
+            vel: Vector2::new(0.0, 0.0),
+            text,
+        }
+    }
+}
+
+#[derive(Debug)]
+enum FileAction {
+    Save,
+    Load,
+}
+
+#[derive(Debug)]
+enum Edit {
+    Place(usize),
+    Transition(usize, String),
+    File(FileAction, String),
+}
+
 struct Editor {
     net: Net,
     place_nodes: Vec<Node>,
     transition_nodes: Vec<Node>,
     circle: Mesh,
     rectangle: Mesh,
-    grab: Option<(bool, usize, Vector2<f32>, bool)>,
+    top: Mesh,
+    edit: Option<Edit>,
+    grab: Option<(bool, usize, Vector2<f32>, bool, bool)>,
     pull: bool,
+    shift: bool,
+    ctrl: bool,
 }
 
 impl Editor {
-    fn new<T: IntoIterator<Item = String>>(ctx: &mut Context, net: Net, names: T) -> GameResult<Editor> {
-        let places = net.places();
+    fn new(ctx: &mut Context) -> GameResult<Editor> {
+        let net = Net::new();
+        
+        let place_nodes = Vec::new();
+
+        let transition_nodes = Vec::new();
+
+        Ok(
+            Editor {
+                net,
+                place_nodes,
+                transition_nodes,
+                circle: Mesh::new_circle(
+                    ctx,
+                    DrawMode::Fill,
+                    [0.0, 0.0],
+                    0x10 as f32,
+                    1.0,
+                    WHITE
+                )?,
+                rectangle: Mesh::new_rectangle(
+                    ctx,
+                    DrawMode::Fill,
+                    Rect::new(
+                        -0x40 as f32, -0x10 as f32,
+                        0x80 as f32, 0x20 as f32,
+                    ),
+                    WHITE,
+                )?,
+                top: Mesh::new_rectangle(
+                    ctx,
+                    DrawMode::Fill,
+                    Rect::new(0.0, 0.0, W as f32, 0x20 as f32),
+                    BLACK,
+                )?,
+                edit: None,
+                grab: None,
+                pull: false,
+                shift: false,
+                ctrl: false,
+            }
+        )
+    }
+
+    fn replace<T: IntoIterator<Item = String>>(&mut self, net: Net, names: T) {
+        self.net = net;
+
+        let places = self.net.places();
         let mut place_nodes = Vec::with_capacity(places.len());
 
-        let transitions = net.transitions();
+        let transitions = self.net.transitions();
         let mut transition_nodes = Vec::with_capacity(transitions.len());
-        
-        for (i, count) in net.initial_token_counts().iter().enumerate() {
+
+        for (i, count) in self.net.initial_token_counts().iter().enumerate() {
             let mut text = Text::new(count.to_string());
             text.set_bounds(
                 Point2::new(0x20 as f32, 0x20 as f32),
@@ -98,49 +168,53 @@ impl Editor {
             transition_nodes.push(node);
         }
 
-        Ok(
-            Editor {
-                net,
-                place_nodes,
-                transition_nodes,
-                circle: Mesh::new_circle(
-                    ctx,
-                    DrawMode::Fill,
-                    [0.0, 0.0],
-                    0x10 as f32,
-                    1.0,
-                    WHITE
-                )?,
-                rectangle: Mesh::new_rectangle(
-                    ctx,
-                    DrawMode::Fill,
-                    Rect::new(
-                        -0x40 as f32, -0x10 as f32,
-                        0x80 as f32, 0x20 as f32,
-                    ),
-                    WHITE,
-                )?,
-                grab: None,
-                pull: false,
-            }
-        )
+        self.place_nodes = place_nodes;
+        self.transition_nodes = transition_nodes;
     }
 }
-
-
-
 
 impl EventHandler for Editor {
 
     fn key_down_event(
         &mut self,
-        _ctx: &mut Context,
+        ctx: &mut Context,
         keycode: KeyCode,
         _keymods: KeyMods,
-        _repeat: bool
+        repeat: bool
     ) {
-        if keycode == KeyCode::Space {
-            self.pull = true;
+        use KeyCode::*;
+
+        self.ctrl = keyboard::is_mod_active(ctx, KeyMods::CTRL);
+        self.shift = keyboard::is_mod_active(ctx, KeyMods::SHIFT);
+        
+        if repeat { return; }
+        
+        match keycode {
+            Escape => self.edit = None,
+            LControl | RControl => self.ctrl = true,
+            LShift | RShift => self.shift = true,
+            Add => if let Some(Edit::Place(pid)) = self.edit {
+                let new_count = self.net.start(pid as u32, 1);
+                let mut text = Text::new(new_count.to_string());
+                text.set_bounds(
+                    Point2::new(0x20 as f32, 0x20 as f32),
+                    Align::Center,
+                );
+                self.place_nodes[pid].text = text;
+            }
+            _ => (),
+        }
+        if self.ctrl {
+            match keycode {
+                Space => self.pull = true,
+                S => {
+                    self.edit = Some(Edit::File(FileAction::Save, String::new()));
+                }
+                L => {
+                    self.edit = Some(Edit::File(FileAction::Load, String::new()));
+                }
+                _ => (),
+            }
         }
     }
 
@@ -150,18 +224,142 @@ impl EventHandler for Editor {
         keycode: KeyCode,
         _keymods: KeyMods,
     ) {
-        if keycode == KeyCode::Space {
-            self.pull = false;
+
+        //self.ctrl = keyboard::is_mod_active(ctx, KeyMods::CTRL);
+        //self.shift = keyboard::is_mod_active(ctx, KeyMods::SHIFT);
+
+        use KeyCode::*;
+        match keycode {
+            Space => self.pull = false,
+            LControl | RControl => self.ctrl = false,
+            LShift | RShift => self.shift = false,
+            _ => (),
+        }
+    }
+
+    fn text_input_event(&mut self, _ctx: &mut Context, character: char) {
+    
+        let ctrl = self.ctrl;
+        let backspace = character == '\x08';
+        
+        if character == '\r' || character == '\n' {
+            if let Some(Edit::File(action, name)) = &self.edit {
+                let pns = format!("{}.pns", name);
+                let pnk = format!("{}.pnk", name);
+
+                use FileAction::*;
+                match action {
+                    Save => {
+                        if let Ok(mut file) = File::create(pnk) {
+                            self.net.save(&pns);
+                            for line in self.transition_nodes.iter().map(|node|
+                                &node.text.fragments()[0].text
+                            ) {
+                                let _failed = writeln!(file, "{}", line);
+                            }
+                        }
+                    }
+                    Load => {
+                        if let Ok(file) = File::open(pnk) {
+                            let mut names = Vec::new();
+                            for line in BufReader::new(file).lines() {
+                                if let Ok(line) = line {
+                                    names.push(line)
+                                } else {
+                                    return;
+                                }
+                            }
+                            if let Some(net) = Net::load(&pns) {
+                                self.replace(net, names);
+                            }
+                        }
+                    }
+                }
+            }
+            self.edit = None;
+        } else if backspace || !ctrl {
+            if let Some(edit) = &mut self.edit {
+                
+                use Edit::*;
+
+                let (filename, text) = match edit {
+                    File(_, text) => (true, text),
+                    Transition (_, text) => (false, text),
+                    Place (_) => return,
+                };
+                
+                if character.is_alphanumeric() {
+                    text.push(character);
+                } else if character.is_whitespace() {
+                    text.push(' ');
+                } else if character == '\x08' {
+                    if ctrl {
+                        while let Some(c) = text.pop() {
+                            if !c.is_alphanumeric() {
+                                break;
+                            }
+                        }
+                    } else {
+                        text.pop();
+                    }
+                } else if filename {
+                    if "/\\.-_".contains(character) {
+                        text.push(character);
+                    }
+                }
+
+                let mut text = Text::new(text.clone());
+
+                match edit {
+                    Transition(tid, _) => {
+                        text.set_bounds(
+                            Point2::new(0x80 as f32, 0x20 as f32),
+                            Align::Center,
+                        );
+                        self.transition_nodes[*tid].text = text;
+                    }
+                    _ => ()
+                }
+            }
         }
     }
 
     fn mouse_button_up_event(
         &mut self,
         _ctx: &mut Context,
-        _button: MouseButton,
-        _x: f32,
-        _y: f32
+        button: MouseButton,
+        x: f32,
+        y: f32
     ) {
+        if button == MouseButton::Right {
+            if let Some((t, id, _, true, _pull)) = self.grab {
+                if !t {
+                    for (grab_id, node) in self.transition_nodes.iter_mut().enumerate() {
+                        if
+                            node.pos.x - (0x40 as f32) < x
+                            && x < node.pos.x + 0x40 as f32
+                            && node.pos.y - (0x10 as f32) < y
+                            && y < node.pos.y + 0x10 as f32
+                        {
+                            self.net.connect_in(grab_id as u32, id as u32);
+                            break;
+                        }
+                    }
+                } else {
+                    for (grab_id, node) in self.place_nodes.iter_mut().enumerate() {
+                        if
+                            node.pos.x - (0x40 as f32) < x
+                            && x < node.pos.x + 0x40 as f32
+                            && node.pos.y - (0x10 as f32) < y
+                            && y < node.pos.y + 0x10 as f32
+                        {
+                            self.net.connect_out(id as u32, grab_id as u32);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
         self.grab = None;
     }
     
@@ -173,35 +371,78 @@ impl EventHandler for Editor {
         x: f32,
         y: f32
     ) {
-        use self::MouseButton::*;
-        let pull = match button {
+    
+        use MouseButton::*;
+        let special =  match button {
             Left => false,
             Right => true,
             _ => return,
         };
-        for (grab_id, node) in self.transition_nodes.iter_mut().enumerate() {
-            if
-                node.pos.x - (0x40 as f32) < x
-                && x < node.pos.x + 0x40 as f32
-                && node.pos.y - (0x10 as f32) < y
-                && y < node.pos.y + 0x10 as f32
-            {
-                let grab_offset = Point2::new(x, y) - node.pos;
-                self.grab = Some((true, grab_id, grab_offset, pull));
-                break;
+        if self.ctrl {
+            if special {
+                let mut text = Text::new("0");
+                text.set_bounds(
+                    Point2::new(0x20 as f32, 0x20 as f32),
+                    Align::Center,
+                );
+                let pid = self.net.add_place();
+                self.place_nodes.push(Node::new(x, y, text));
+                self.edit = Some(Edit::Place(pid as usize));
+            } else {
+                let tid = self.net.add_transition();
+                let name = if tid == 0 {
+                    "Intro".to_string()
+                } else {
+                    format!("Act {}", tid)
+                };
+                let mut text = Text::new(name.clone());
+                text.set_bounds(
+                    Point2::new(0x80 as f32, 0x20 as f32),
+                    Align::Center,
+                );
+                self.transition_nodes.push(Node::new(x, y, text));
+                self.edit = Some(Edit::Transition(tid as usize, name));
             }
-        }
+        } else {
 
-        for (grab_id, node) in self.place_nodes.iter_mut().enumerate() {
-            if
-                node.pos.x - (0x40 as f32) < x
-                && x < node.pos.x + 0x40 as f32
-                && node.pos.y - (0x10 as f32) < y
-                && y < node.pos.y + 0x10 as f32
-            {
-                let grab_offset = Point2::new(x, y) - node.pos;
-                self.grab = Some((false, grab_id, grab_offset, pull));
-                break;
+            let pull = self.shift;
+            
+            let connect = special;
+            
+            self.edit = None;
+            
+            for (grab_id, node) in self.transition_nodes.iter_mut().enumerate() {
+                if
+                    node.pos.x - (0x40 as f32) < x
+                    && x < node.pos.x + 0x40 as f32
+                    && node.pos.y - (0x10 as f32) < y
+                    && y < node.pos.y + 0x10 as f32
+                {
+                    let grab_offset = Point2::new(x, y) - node.pos;
+                    self.grab = Some((true, grab_id, grab_offset, connect, pull));
+                    self.edit = Some(
+                        Edit::Transition(
+                            grab_id,
+                            node.text.fragments()[0].text.clone())
+                    );
+                    break;
+                }
+            }
+
+            for (grab_id, node) in self.place_nodes.iter_mut().enumerate() {
+                if
+                    node.pos.x - (0x10 as f32) < x
+                    && x < node.pos.x + 0x10 as f32
+                    && node.pos.y - (0x10 as f32) < y
+                    && y < node.pos.y + 0x10 as f32
+                {
+                    let grab_offset = Point2::new(x, y) - node.pos;
+                    self.grab = Some((false, grab_id, grab_offset, connect, pull));
+                    self.edit = Some(
+                        Edit::Place(grab_id)
+                    );
+                    break;
+                }
             }
         }
     }
@@ -222,7 +463,7 @@ impl EventHandler for Editor {
             }
         }
 
-        if let Some((t, id, grab_offset, pull)) = self.grab {
+        if let Some((t, id, grab_offset, false, pull)) = self.grab {
             let mouse_pos = mouse::position(ctx);
             let (node, pns_node, other_nodes) = if t {(
                     &mut self.transition_nodes[id],
@@ -287,6 +528,7 @@ impl EventHandler for Editor {
                 )?;
                 graphics::draw(ctx, &line, DrawParam::default())?;
             }
+
         }
 
         for (node, count) in self.place_nodes.iter().zip(self.net.initial_token_counts()) {
@@ -304,7 +546,7 @@ impl EventHandler for Editor {
             graphics::draw(ctx, &node.text, DrawParam::default().dest(node.pos - Vector2::new(0x40 as f32, 0x10 as f32)).color(BLACK))?;
         }
         
-        if let Some((t, id, grab_offset, _pull)) = self.grab {
+        if let Some((t, id, grab_offset, _connect, _pull)) = self.grab {
             let node = if t {
                     &mut self.transition_nodes[id]
                 } else {
@@ -316,7 +558,13 @@ impl EventHandler for Editor {
 
         let mouse_pos = mouse::position(ctx);
         graphics::draw(ctx, &self.circle, DrawParam::default().dest(mouse_pos).scale(Vector2::new(0.25, 0.25)).color(Color::new(0.0, 1.0, 0.0, 1.0)))?;
-        
+
+        if let Some(Edit::File(_, text)) = &self.edit {
+            let text = Text::new(text.clone());
+            graphics::draw(ctx, &self.top, DrawParam::default())?;
+            graphics::draw(ctx, &text, DrawParam::default())?;
+        }
+
         graphics::present(ctx)?;
 
         Ok(())
