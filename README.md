@@ -9,7 +9,7 @@ In case the program runs slow, try to compile using the `--release` option for C
 
 Here an example of how the editor looks like:
 
-![example](examples/simple)
+![example](examples/simple.jpg)
 
 # Usage
 
