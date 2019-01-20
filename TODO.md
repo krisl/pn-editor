@@ -6,7 +6,6 @@
 # Tools
 
 * search transition by name
-* remember recently used path and save to it by default
 
 # Modelling
 
