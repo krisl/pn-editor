@@ -25,11 +25,12 @@ Click a place or transition to select it.
 After selecting a place, you can add initial tokens by pressing `+`.
 After selecting a transition, you can edit the name using the keyboard.
 
-
 You can move around places and transitions using the left mouse button.
 
-You can connect places and transitions using the right mouse button. Select the first object by clicking and the second by releasing. The first selected object will depend on the second. Exactly one object of both is allowed to be a place or transition each.
-This may change later.
+When `Shift` is pressed while grabbing an object, it will be duplicated.
 
+Use the right mouse button to connect transitions and places. The new arc will point from the click object towards object, you release the mouse button on.
 
+When both objects are of the same type, a new object of the other type is inserted between. When connecting to oneself, a double connection to a new object is created.
 
+When pressing `Ctrl` while connecting and releasing in empty regions, a new object will be created to be connected to.
