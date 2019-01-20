@@ -80,7 +80,7 @@ struct Editor {
     rectangle: Mesh,
     top: Mesh,
     edit: Option<Edit>,
-    grab: Option<(bool, usize, Vector2<f32>, bool, bool)>,
+    grab: Option<(bool, usize, Vector2<f32>, bool)>,
     pull: bool,
     shift: bool,
     ctrl: bool,
@@ -377,24 +377,24 @@ impl EventHandler for Editor {
         y: f32
     ) {
         if button == MouseButton::Right {
-            if let Some((t, id, _, true, _pull)) = self.grab {
+            if let Some((t, id, _, true)) = self.grab {
                 if !t {
                     if let Some((t2, connect_id)) = self.click_info(x, y) {
                         if t2 {
-                            unsafe { self.net.connect_in(connect_id as u32, id as u32); }
+                            self.net.connect_in(connect_id as u32, id as u32);
                         } else {
                             let node_pos = self.place_nodes[id].pos;
                             let other_pos = self.place_nodes[connect_id].pos;
                             let new_id = self.net.add_transition();
                             let new_pos = node_pos + (other_pos - node_pos) / 2.0;
                             self.add_transition(new_id as usize, new_pos.x, new_pos.y);
-                            unsafe { self.net.connect_in(new_id, id as u32); }
+                            self.net.connect_in(new_id, id as u32);
                             self.net.connect_out(new_id, connect_id as u32);
                         }
                     } else if self.ctrl {
                         let connect_id = self.net.add_transition();
                         self.add_transition(connect_id as usize, x, y);
-                        unsafe { self.net.connect_in(connect_id, id as u32); }
+                        self.net.connect_in(connect_id, id as u32);
                     }
                 } else {
                     if let Some((t2, connect_id)) = self.click_info(x, y) {
@@ -406,7 +406,7 @@ impl EventHandler for Editor {
                             let new_id = self.net.add_place();
                             let new_pos = node_pos + (other_pos - node_pos) / 2.0;
                             self.add_place(new_id as usize, new_pos.x, new_pos.y);
-                            unsafe { self.net.connect_in(connect_id as u32, new_id); }
+                            self.net.connect_in(connect_id as u32, new_id);
                             self.net.connect_out(id as u32, new_id);
                         }
                     } else if self.ctrl {
@@ -445,8 +445,6 @@ impl EventHandler for Editor {
             }
         } else {
 
-            let pull = self.shift;
-            
             let connect = special;
             
             self.edit = None;
@@ -496,7 +494,7 @@ impl EventHandler for Editor {
                     } else {
                         grab_id
                     };
-                    self.grab = Some((true, grab_id, grab_offset, connect, pull));
+                    self.grab = Some((true, grab_id, grab_offset, connect));
                 } else {
                     let grab_id = if self.shift {
                         let id = self.net.duplicate_place(grab_id as u32) as usize;
@@ -505,7 +503,7 @@ impl EventHandler for Editor {
                     } else {
                         grab_id
                     };
-                    self.grab = Some((false, grab_id, grab_offset, connect, pull));
+                    self.grab = Some((false, grab_id, grab_offset, connect));
                 }
             }
         }
@@ -527,7 +525,7 @@ impl EventHandler for Editor {
             }
         }
 
-        if let Some((t, id, grab_offset, false, pull)) = self.grab {
+        if let Some((t, id, grab_offset, false)) = self.grab {
             let mouse_pos = mouse::position(ctx);
             let (node, pns_node, other_nodes) = if t {(
                     &mut self.transition_nodes[id],
@@ -543,7 +541,7 @@ impl EventHandler for Editor {
 
             node.vel += accvec;
 
-            if pull {
+            if false {
                 for id in pns_node.next().iter().chain(pns_node.prev()) {
                     let id = *id as usize;
                     let other_node = &mut other_nodes[id];
@@ -575,22 +573,28 @@ impl EventHandler for Editor {
 
             for tid in place.next() {
                 let next_node = &mut self.transition_nodes[*tid as usize];
+                let vp = (next_node.pos - node.pos).normalize();
+                let apos = Point2::new(-vp.y, vp.x) * 4.0;
+
                 let line = Mesh::new_line(
                     ctx,
                     &[next_node.pos, node.pos], 4.0,
-                    Color::new(1.0, 1.0, 0.0, 1.0)
+                    Color::new(1.0, 0.5, 0.0, 1.0)
                 )?;
-                graphics::draw(ctx, &line, DrawParam::default())?;
+                graphics::draw(ctx, &line, DrawParam::default().dest(apos))?;
             }
 
             for tid in place.prev() {
                 let prev_node = &mut self.transition_nodes[*tid as usize];
+                let vp = (prev_node.pos - node.pos).normalize();
+                let apos = Point2::new(vp.y, -vp.x) * 4.0;
+
                 let line = Mesh::new_line(
                     ctx,
                     &[prev_node.pos, node.pos], 4.0,
-                    Color::new(0.0, 1.0, 1.0, 1.0)
+                    Color::new(0.0, 0.5, 1.0, 1.0)
                 )?;
-                graphics::draw(ctx, &line, DrawParam::default())?;
+                graphics::draw(ctx, &line, DrawParam::default().dest(apos))?;
             }
 
         }
@@ -610,7 +614,7 @@ impl EventHandler for Editor {
             graphics::draw(ctx, &node.text, DrawParam::default().dest(node.pos - Vector2::new(0x40 as f32, 0x10 as f32)).color(BLACK))?;
         }
         
-        if let Some((t, id, grab_offset, _connect, _pull)) = self.grab {
+        if let Some((t, id, grab_offset, _connect)) = self.grab {
             let node = if t {
                     &mut self.transition_nodes[id]
                 } else {
