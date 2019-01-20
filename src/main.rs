@@ -171,6 +171,56 @@ impl Editor {
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;
     }
+
+    fn add_transition(&mut self, tid: usize, x: f32, y: f32) {
+        let name = if tid == 0 {
+            "Intro".to_string()
+        } else {
+            format!("Act {}", tid)
+        };
+        let mut text = Text::new(name.clone());
+        text.set_bounds(
+            Point2::new(0x80 as f32, 0x20 as f32),
+            Align::Center,
+        );
+        self.transition_nodes.push(Node::new(x, y, text));
+        self.edit = Some(Edit::Transition(tid, name));
+    }
+    
+    fn add_place(&mut self, pid: usize, x: f32, y: f32) {
+        let mut text = Text::new(self.net.initial_token_counts()[pid].to_string());
+        text.set_bounds(
+            Point2::new(0x20 as f32, 0x20 as f32),
+            Align::Center,
+        );
+        self.place_nodes.push(Node::new(x, y, text));
+        self.edit = Some(Edit::Place(pid));
+    }
+    
+    fn click_info (&mut self, x: f32, y: f32) -> Option<(bool, usize)> {
+        for (grab_id, node) in self.transition_nodes.iter().enumerate() {
+            if
+                node.pos.x - (0x40 as f32) < x
+                && x < node.pos.x + 0x40 as f32
+                && node.pos.y - (0x10 as f32) < y
+                && y < node.pos.y + 0x10 as f32
+            {
+                return Some((true, grab_id));
+            }
+        }
+
+        for (grab_id, node) in self.place_nodes.iter().enumerate() {
+            if
+                node.pos.x - (0x10 as f32) < x
+                && x < node.pos.x + 0x10 as f32
+                && node.pos.y - (0x10 as f32) < y
+                && y < node.pos.y + 0x10 as f32
+            {
+                return Some((false, grab_id));
+            }
+        }
+        None
+    }
 }
 
 impl EventHandler for Editor {
@@ -224,10 +274,6 @@ impl EventHandler for Editor {
         keycode: KeyCode,
         _keymods: KeyMods,
     ) {
-
-        //self.ctrl = keyboard::is_mod_active(ctx, KeyMods::CTRL);
-        //self.shift = keyboard::is_mod_active(ctx, KeyMods::SHIFT);
-
         use KeyCode::*;
         match keycode {
             Space => self.pull = false,
@@ -239,7 +285,6 @@ impl EventHandler for Editor {
 
     fn text_input_event(&mut self, _ctx: &mut Context, character: char) {
     
-        let ctrl = self.ctrl;
         let backspace = character == '\x08';
         
         if character == '\r' || character == '\n' {
@@ -277,7 +322,7 @@ impl EventHandler for Editor {
                 }
             }
             self.edit = None;
-        } else if backspace || !ctrl {
+        } else if backspace || !self.ctrl {
             if let Some(edit) = &mut self.edit {
                 
                 use Edit::*;
@@ -293,7 +338,7 @@ impl EventHandler for Editor {
                 } else if character.is_whitespace() {
                     text.push(' ');
                 } else if character == '\x08' {
-                    if ctrl {
+                    if self.ctrl {
                         while let Some(c) = text.pop() {
                             if !c.is_alphanumeric() {
                                 break;
@@ -333,6 +378,7 @@ impl EventHandler for Editor {
     ) {
         if button == MouseButton::Right {
             if let Some((t, id, _, true, _pull)) = self.grab {
+                let mut finish = false;
                 if !t {
                     for (grab_id, node) in self.transition_nodes.iter_mut().enumerate() {
                         if
@@ -341,9 +387,15 @@ impl EventHandler for Editor {
                             && node.pos.y - (0x10 as f32) < y
                             && y < node.pos.y + 0x10 as f32
                         {
-                            self.net.connect_in(grab_id as u32, id as u32);
+                            unsafe { self.net.connect_in(grab_id as u32, id as u32); }
+                            finish = true;
                             break;
                         }
+                    }
+                    if self.ctrl && !finish {
+                        let grab_id = self.net.add_transition();
+                        self.add_transition(grab_id as usize, x, y);
+                        unsafe { self.net.connect_in(grab_id, id as u32); }
                     }
                 } else {
                     for (grab_id, node) in self.place_nodes.iter_mut().enumerate() {
@@ -354,8 +406,14 @@ impl EventHandler for Editor {
                             && y < node.pos.y + 0x10 as f32
                         {
                             self.net.connect_out(id as u32, grab_id as u32);
+                            finish = true;
                             break;
                         }
+                    }
+                    if self.ctrl && !finish {
+                        let grab_id = self.net.add_place();
+                        self.add_place(grab_id as usize, x, y);
+                        self.net.connect_out(id as u32, grab_id);
                     }
                 }
             }
@@ -380,28 +438,11 @@ impl EventHandler for Editor {
         };
         if self.ctrl {
             if special {
-                let mut text = Text::new("0");
-                text.set_bounds(
-                    Point2::new(0x20 as f32, 0x20 as f32),
-                    Align::Center,
-                );
-                let pid = self.net.add_place();
-                self.place_nodes.push(Node::new(x, y, text));
-                self.edit = Some(Edit::Place(pid as usize));
+                let place = self.net.add_place() as usize;
+                self.add_place(place, x, y);
             } else {
-                let tid = self.net.add_transition();
-                let name = if tid == 0 {
-                    "Intro".to_string()
-                } else {
-                    format!("Act {}", tid)
-                };
-                let mut text = Text::new(name.clone());
-                text.set_bounds(
-                    Point2::new(0x80 as f32, 0x20 as f32),
-                    Align::Center,
-                );
-                self.transition_nodes.push(Node::new(x, y, text));
-                self.edit = Some(Edit::Transition(tid as usize, name));
+                let transition = self.net.add_transition() as usize;
+                self.add_transition(transition, x, y);
             }
         } else {
 
@@ -411,6 +452,8 @@ impl EventHandler for Editor {
             
             self.edit = None;
             
+            let mut result = None;
+            
             for (grab_id, node) in self.transition_nodes.iter_mut().enumerate() {
                 if
                     node.pos.x - (0x40 as f32) < x
@@ -419,11 +462,12 @@ impl EventHandler for Editor {
                     && y < node.pos.y + 0x10 as f32
                 {
                     let grab_offset = Point2::new(x, y) - node.pos;
-                    self.grab = Some((true, grab_id, grab_offset, connect, pull));
+                    result = Some((true, grab_id, grab_offset, node.pos.x, node.pos.y));
                     self.edit = Some(
                         Edit::Transition(
                             grab_id,
-                            node.text.fragments()[0].text.clone())
+                            node.text.fragments()[0].text.clone()
+                        )
                     );
                     break;
                 }
@@ -437,11 +481,32 @@ impl EventHandler for Editor {
                     && y < node.pos.y + 0x10 as f32
                 {
                     let grab_offset = Point2::new(x, y) - node.pos;
-                    self.grab = Some((false, grab_id, grab_offset, connect, pull));
+                    result = Some((false, grab_id, grab_offset, node.pos.x, node.pos.y));
                     self.edit = Some(
                         Edit::Place(grab_id)
                     );
                     break;
+               }
+            }
+            if let Some((kind, grab_id, grab_offset, x, y)) = result {
+                if kind {
+                    let grab_id = if self.shift {
+                        let id = self.net.duplicate_transition(grab_id as u32) as usize;
+                        self.add_transition(id, x, y);
+                        id
+                    } else {
+                        grab_id
+                    };
+                    self.grab = Some((true, grab_id, grab_offset, connect, pull));
+                } else {
+                    let grab_id = if self.shift {
+                        let id = self.net.duplicate_place(grab_id as u32) as usize;
+                        self.add_place(id, x, y);
+                        id
+                    } else {
+                        grab_id
+                    };
+                    self.grab = Some((false, grab_id, grab_offset, connect, pull));
                 }
             }
         }

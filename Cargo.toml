@@ -9,4 +9,6 @@ readme = "README.md"
 [dependencies]
 ggez = { git = "https://github.com/ggez/ggez" }
 nalgebra = "0.16"
-pns = { git = "https://gitlab.com/porky11/pnrs" }
+#pns = { git = "https://gitlab.com/porky11/pnrs" }
+pns = { path = "../pnrs" }
+
