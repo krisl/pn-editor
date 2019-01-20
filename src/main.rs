@@ -77,7 +77,9 @@ struct Editor {
     place_nodes: Vec<Node>,
     transition_nodes: Vec<Node>,
     circle: Mesh,
+    circle_outline: Mesh,
     rectangle: Mesh,
+    rectangle_outline: Mesh,
     top: Mesh,
     edit: Option<Edit>,
     grab: Option<(bool, usize, Vector2<f32>, bool)>,
@@ -107,6 +109,14 @@ impl Editor {
                     1.0,
                     WHITE
                 )?,
+                circle_outline: Mesh::new_circle(
+                    ctx,
+                    DrawMode::Line(4.0),
+                    [0.0, 0.0],
+                    0x10 as f32,
+                    1.0,
+                    BLACK
+                )?,
                 rectangle: Mesh::new_rectangle(
                     ctx,
                     DrawMode::Fill,
@@ -115,6 +125,15 @@ impl Editor {
                         0x80 as f32, 0x20 as f32,
                     ),
                     WHITE,
+                )?,
+                rectangle_outline: Mesh::new_rectangle(
+                    ctx,
+                    DrawMode::Line(4.0),
+                    Rect::new(
+                        -0x40 as f32, -0x10 as f32,
+                        0x80 as f32, 0x20 as f32,
+                    ),
+                    BLACK,
                 )?,
                 top: Mesh::new_rectangle(
                     ctx,
@@ -604,14 +623,27 @@ impl EventHandler for Editor {
             graphics::draw(ctx, &self.circle, DrawParam::default().dest(grab_pos).scale(Vector2::new(0.25, 0.25)).color(Color::new(1.0, 0.0, 1.0, 1.0)))?;
         }
 
+        if let Some(edit) = &self.edit {
+            match edit {
+                Edit::File(_, text) => {
+                    let text = Text::new(text.clone());
+                    graphics::draw(ctx, &self.top, DrawParam::default())?;
+                    graphics::draw(ctx, &text, DrawParam::default())?;
+                }
+                Edit::Place(pid) => {
+                    let node = &self.place_nodes[*pid as usize];
+                    graphics::draw(ctx, &self.circle_outline, DrawParam::default().dest(node.pos))?;
+                }
+                Edit::Transition(tid, _) => {
+                    let node = &self.transition_nodes[*tid as usize];
+                    graphics::draw(ctx, &self.rectangle_outline, DrawParam::default().dest(node.pos))?;
+                }
+            }
+        }
+
         let mouse_pos = mouse::position(ctx);
         graphics::draw(ctx, &self.circle, DrawParam::default().dest(mouse_pos).scale(Vector2::new(0.25, 0.25)).color(Color::new(0.0, 1.0, 0.0, 1.0)))?;
 
-        if let Some(Edit::File(_, text)) = &self.edit {
-            let text = Text::new(text.clone());
-            graphics::draw(ctx, &self.top, DrawParam::default())?;
-            graphics::draw(ctx, &text, DrawParam::default())?;
-        }
 
         graphics::present(ctx)?;
 
