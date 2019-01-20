@@ -198,7 +198,7 @@ impl Editor {
     }
     
     fn click_info (&mut self, x: f32, y: f32) -> Option<(bool, usize)> {
-        for (grab_id, node) in self.transition_nodes.iter().enumerate() {
+        for (grab_id, node) in self.transition_nodes.iter().enumerate().rev() {
             if
                 node.pos.x - (0x40 as f32) < x
                 && x < node.pos.x + 0x40 as f32
@@ -209,13 +209,8 @@ impl Editor {
             }
         }
 
-        for (grab_id, node) in self.place_nodes.iter().enumerate() {
-            if
-                node.pos.x - (0x10 as f32) < x
-                && x < node.pos.x + 0x10 as f32
-                && node.pos.y - (0x10 as f32) < y
-                && y < node.pos.y + 0x10 as f32
-            {
+        for (grab_id, node) in self.place_nodes.iter().enumerate().rev() {
+            if (node.pos - Point2::new(x, y)).norm() < 0x10 as f32 {
                 return Some((false, grab_id));
             }
         }
@@ -451,39 +446,24 @@ impl EventHandler for Editor {
             
             let mut result = None;
             
-            for (grab_id, node) in self.transition_nodes.iter_mut().enumerate() {
-                if
-                    node.pos.x - (0x40 as f32) < x
-                    && x < node.pos.x + 0x40 as f32
-                    && node.pos.y - (0x10 as f32) < y
-                    && y < node.pos.y + 0x10 as f32
-                {
-                    let grab_offset = Point2::new(x, y) - node.pos;
-                    result = Some((true, grab_id, grab_offset, node.pos.x, node.pos.y));
-                    self.edit = Some(
+            if let Some((t, grab_id)) = self.click_info(x, y) {
+                let node = if t {
+                    &mut self.transition_nodes[grab_id]
+                } else {
+                    &mut self.place_nodes[grab_id]
+                };
+                let grab_offset = Point2::new(x, y) - node.pos;
+                result = Some((t, grab_id, grab_offset, node.pos.x, node.pos.y));
+                self.edit = Some(
+                    if t {
                         Edit::Transition(
                             grab_id,
                             node.text.fragments()[0].text.clone()
                         )
-                    );
-                    break;
-                }
-            }
-
-            for (grab_id, node) in self.place_nodes.iter_mut().enumerate() {
-                if
-                    node.pos.x - (0x10 as f32) < x
-                    && x < node.pos.x + 0x10 as f32
-                    && node.pos.y - (0x10 as f32) < y
-                    && y < node.pos.y + 0x10 as f32
-                {
-                    let grab_offset = Point2::new(x, y) - node.pos;
-                    result = Some((false, grab_id, grab_offset, node.pos.x, node.pos.y));
-                    self.edit = Some(
+                    } else {
                         Edit::Place(grab_id)
-                    );
-                    break;
-               }
+                    }
+                );
             }
             if let Some((kind, grab_id, grab_offset, x, y)) = result {
                 if kind {
