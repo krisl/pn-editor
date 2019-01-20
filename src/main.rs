@@ -69,7 +69,7 @@ enum FileAction {
 enum Edit {
     Place(usize),
     Transition(usize, String),
-    File(FileAction, String),
+    File(FileAction),
 }
 
 struct Editor {
@@ -86,6 +86,7 @@ struct Editor {
     pull: bool,
     shift: bool,
     ctrl: bool,
+    file_path: String,
 }
 
 impl Editor {
@@ -146,6 +147,7 @@ impl Editor {
                 pull: false,
                 shift: false,
                 ctrl: false,
+                file_path: "examples/example".to_string(),
             }
         )
     }
@@ -272,10 +274,10 @@ impl EventHandler for Editor {
             match keycode {
                 Space => self.pull = true,
                 S => {
-                    self.edit = Some(Edit::File(FileAction::Save, String::new()));
+                    self.edit = Some(Edit::File(FileAction::Save));
                 }
                 L => {
-                    self.edit = Some(Edit::File(FileAction::Load, String::new()));
+                    self.edit = Some(Edit::File(FileAction::Load));
                 }
                 _ => (),
             }
@@ -302,9 +304,9 @@ impl EventHandler for Editor {
         let backspace = character == '\x08';
         
         if character == '\r' || character == '\n' {
-            if let Some(Edit::File(action, name)) = &self.edit {
-                let pns = format!("{}.pns", name);
-                let pnk = format!("{}.pnk", name);
+            if let Some(Edit::File(action)) = &self.edit {
+                let pns = format!("{}.pns", self.file_path);
+                let pnk = format!("{}.pnk", self.file_path);
 
                 use FileAction::*;
                 match action {
@@ -342,7 +344,7 @@ impl EventHandler for Editor {
                 use Edit::*;
 
                 let (filename, text) = match edit {
-                    File(_, text) => (true, text),
+                    File(_) => (true, &mut self.file_path),
                     Transition (_, text) => (false, text),
                     Place (_) => return,
                 };
@@ -625,8 +627,8 @@ impl EventHandler for Editor {
 
         if let Some(edit) = &self.edit {
             match edit {
-                Edit::File(_, text) => {
-                    let text = Text::new(text.clone());
+                Edit::File(_) => {
+                    let text = Text::new(self.file_path.clone());
                     graphics::draw(ctx, &self.top, DrawParam::default())?;
                     graphics::draw(ctx, &text, DrawParam::default())?;
                 }
