@@ -250,9 +250,6 @@ impl EventHandler for Editor {
     ) {
         use KeyCode::*;
 
-        self.ctrl = keyboard::is_mod_active(ctx, KeyMods::CTRL);
-        self.shift = keyboard::is_mod_active(ctx, KeyMods::SHIFT);
-        
         if repeat { return; }
         
         match keycode {
@@ -451,7 +448,7 @@ impl EventHandler for Editor {
             Right => true,
             _ => return,
         };
-        if self.ctrl {
+        if self.ctrl && self.edit.is_none() {
             if special {
                 let place = self.net.add_place() as usize;
                 self.add_place(place, x, y);
@@ -488,7 +485,7 @@ impl EventHandler for Editor {
             }
             if let Some((kind, grab_id, grab_offset, x, y)) = result {
                 if kind {
-                    let grab_id = if self.shift {
+                    let grab_id = if self.shift && !connect {
                         let id = self.net.duplicate_transition(grab_id as u32) as usize;
                         self.add_transition(id, x, y);
                         id
@@ -497,7 +494,7 @@ impl EventHandler for Editor {
                     };
                     self.grab = Some((true, grab_id, grab_offset, connect));
                 } else {
-                    let grab_id = if self.shift {
+                    let grab_id = if self.shift && !connect {
                         let id = self.net.duplicate_place(grab_id as u32) as usize;
                         self.add_place(id, x, y);
                         id
