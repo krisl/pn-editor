@@ -378,42 +378,41 @@ impl EventHandler for Editor {
     ) {
         if button == MouseButton::Right {
             if let Some((t, id, _, true, _pull)) = self.grab {
-                let mut finish = false;
                 if !t {
-                    for (grab_id, node) in self.transition_nodes.iter_mut().enumerate() {
-                        if
-                            node.pos.x - (0x40 as f32) < x
-                            && x < node.pos.x + 0x40 as f32
-                            && node.pos.y - (0x10 as f32) < y
-                            && y < node.pos.y + 0x10 as f32
-                        {
-                            unsafe { self.net.connect_in(grab_id as u32, id as u32); }
-                            finish = true;
-                            break;
+                    if let Some((t2, connect_id)) = self.click_info(x, y) {
+                        if t2 {
+                            unsafe { self.net.connect_in(connect_id as u32, id as u32); }
+                        } else {
+                            let node_pos = self.place_nodes[id].pos;
+                            let other_pos = self.place_nodes[connect_id].pos;
+                            let new_id = self.net.add_transition();
+                            let new_pos = node_pos + (other_pos - node_pos) / 2.0;
+                            self.add_transition(new_id as usize, new_pos.x, new_pos.y);
+                            unsafe { self.net.connect_in(new_id, id as u32); }
+                            self.net.connect_out(new_id, connect_id as u32);
                         }
-                    }
-                    if self.ctrl && !finish {
-                        let grab_id = self.net.add_transition();
-                        self.add_transition(grab_id as usize, x, y);
-                        unsafe { self.net.connect_in(grab_id, id as u32); }
+                    } else if self.ctrl {
+                        let connect_id = self.net.add_transition();
+                        self.add_transition(connect_id as usize, x, y);
+                        unsafe { self.net.connect_in(connect_id, id as u32); }
                     }
                 } else {
-                    for (grab_id, node) in self.place_nodes.iter_mut().enumerate() {
-                        if
-                            node.pos.x - (0x40 as f32) < x
-                            && x < node.pos.x + 0x40 as f32
-                            && node.pos.y - (0x10 as f32) < y
-                            && y < node.pos.y + 0x10 as f32
-                        {
-                            self.net.connect_out(id as u32, grab_id as u32);
-                            finish = true;
-                            break;
+                    if let Some((t2, connect_id)) = self.click_info(x, y) {
+                        if !t2 {
+                            self.net.connect_out(id as u32, connect_id as u32);
+                        } else {
+                            let node_pos = self.transition_nodes[id].pos;
+                            let other_pos = self.transition_nodes[connect_id].pos;
+                            let new_id = self.net.add_place();
+                            let new_pos = node_pos + (other_pos - node_pos) / 2.0;
+                            self.add_place(new_id as usize, new_pos.x, new_pos.y);
+                            unsafe { self.net.connect_in(connect_id as u32, new_id); }
+                            self.net.connect_out(id as u32, new_id);
                         }
-                    }
-                    if self.ctrl && !finish {
-                        let grab_id = self.net.add_place();
-                        self.add_place(grab_id as usize, x, y);
-                        self.net.connect_out(id as u32, grab_id);
+                    } else if self.ctrl {
+                        let connect_id = self.net.add_place();
+                        self.add_place(connect_id as usize, x, y);
+                        self.net.connect_out(id as u32, connect_id);
                     }
                 }
             }

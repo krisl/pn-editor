@@ -1,10 +1,3 @@
-# Editing
-
-* automatically add new connected transition between two places, when trying to connect them
-* automatically add new connected place between two transitions, when trying to connect them
-* automatically add a new transition when connecting from a place to empty space
-* automatically add a new place when connecting from a transition to empty space
-
 # Layout
 
 * generate better layout when loading a petri net
