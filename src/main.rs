@@ -2,7 +2,6 @@ use ggez::{Context, ContextBuilder, GameResult, conf::WindowMode};
 use ggez::event::{self, EventHandler};
 use ggez::graphics::{self, Text, Mesh, DrawMode, BLACK, WHITE, Rect, DrawParam, Color, Align};
 use ggez::input::{
-    keyboard,
     mouse::{self, MouseButton},
     keyboard::{KeyCode, KeyMods},
 };
@@ -256,13 +255,27 @@ impl Editor {
         }
         None
     }
+    
+    fn switch_mode(&mut self) {
+        use NetKind::*;
+        unsafe {
+            let mut old_net = std::mem::uninitialized();
+            std::mem::swap(&mut self.net, &mut old_net);
+            let mut new_net = match old_net {
+                Default(net) => Simulated(SimulatedNet::new(net)),
+                Simulated(net) => Default(net.release()),
+            };
+            std::mem::swap(&mut self.net, &mut new_net);
+            std::mem::forget(new_net);
+        }
+    }
 }
 
 impl EventHandler for Editor {
 
     fn key_down_event(
         &mut self,
-        ctx: &mut Context,
+        _ctx: &mut Context,
         keycode: KeyCode,
         _keymods: KeyMods,
         repeat: bool
@@ -275,6 +288,7 @@ impl EventHandler for Editor {
             Escape => self.edit = None,
             LControl | RControl => self.ctrl = true,
             LShift | RShift => self.shift = true,
+            Tab => self.switch_mode(), 
             Add => if let Some(Edit::Place(pid)) = self.edit {
                 if let NetKind::Default(net) = &mut self.net {
                     let new_count = net.start(pid as u32, 1);
@@ -557,22 +571,18 @@ impl EventHandler for Editor {
         }
 
         if let Some((t, id, grab_offset, false)) = self.grab {
-            if let NetKind::Default(net) = &self.net {
-                let mouse_pos = mouse::position(ctx);
-                let (node, pns_node, other_nodes) = if t {(
-                        &mut self.transition_nodes[id],
-                        &net.transitions()[id],
-                        &mut self.place_nodes,
-                    )} else {(
-                        &mut self.place_nodes[id],
-                        &net.places()[id],
-                        &mut self.transition_nodes,
-                    )};
-                let grab_pos = node.pos + grab_offset;
-                let accvec = (mouse_pos - grab_pos) / 4 as f32;
+            let mouse_pos = mouse::position(ctx);
+            let (node, _other_nodes) = if t {(
+                    &mut self.transition_nodes[id],
+                    &mut self.place_nodes,
+                )} else {(
+                    &mut self.place_nodes[id],
+                    &mut self.transition_nodes,
+                )};
+            let grab_pos = node.pos + grab_offset;
+            let accvec = (mouse_pos - grab_pos) / 4 as f32;
 
-                node.vel += accvec;
-            }
+            node.vel += accvec;
         }
 
 
