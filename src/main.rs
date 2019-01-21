@@ -9,7 +9,7 @@ use ggez::input::{
 
 use nalgebra::{Point2, Vector2};
 
-use pns::Net;
+use pns::{Net, SimulatedNet, State};
 
 use std::{
     env,
@@ -72,8 +72,25 @@ enum Edit {
     File(FileAction),
 }
 
+#[derive(Debug)]
+enum NetKind {
+    Default(Net),
+    Simulated(SimulatedNet),
+}
+
+impl std::ops::Deref for NetKind {
+    type Target = Net;
+    fn deref(&self) -> &Net {
+        use NetKind::*;
+        match self {
+            Default(net) => net,
+            Simulated(net) => net,
+        }
+    }
+}
+
 struct Editor {
-    net: Net,
+    net: NetKind,
     place_nodes: Vec<Node>,
     transition_nodes: Vec<Node>,
     circle: Mesh,
@@ -99,7 +116,7 @@ impl Editor {
 
         Ok(
             Editor {
-                net,
+                net: NetKind::Default(net),
                 place_nodes,
                 transition_nodes,
                 circle: Mesh::new_circle(
@@ -153,15 +170,13 @@ impl Editor {
     }
 
     fn replace<T: IntoIterator<Item = String>>(&mut self, net: Net, names: T) {
-        self.net = net;
-
-        let places = self.net.places();
+        let places = net.places();
         let mut place_nodes = Vec::with_capacity(places.len());
 
-        let transitions = self.net.transitions();
+        let transitions = net.transitions();
         let mut transition_nodes = Vec::with_capacity(transitions.len());
 
-        for (i, count) in self.net.initial_token_counts().iter().enumerate() {
+        for (i, count) in net.initial_token_counts().iter().enumerate() {
             let mut text = Text::new(count.to_string());
             text.set_bounds(
                 Point2::new(0x20 as f32, 0x20 as f32),
@@ -189,6 +204,8 @@ impl Editor {
             transition_nodes.push(node);
         }
 
+        self.net = NetKind::Default(net);
+
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;
     }
@@ -209,13 +226,15 @@ impl Editor {
     }
     
     fn add_place(&mut self, pid: usize, x: f32, y: f32) {
-        let mut text = Text::new(self.net.initial_token_counts()[pid].to_string());
-        text.set_bounds(
-            Point2::new(0x20 as f32, 0x20 as f32),
-            Align::Center,
-        );
-        self.place_nodes.push(Node::new(x, y, text));
-        self.edit = Some(Edit::Place(pid));
+        if let NetKind::Default(net) = &self.net {
+            let mut text = Text::new(net.initial_token_counts()[pid].to_string());
+            text.set_bounds(
+                Point2::new(0x20 as f32, 0x20 as f32),
+                Align::Center,
+            );
+            self.place_nodes.push(Node::new(x, y, text));
+            self.edit = Some(Edit::Place(pid));
+        }
     }
     
     fn click_info (&mut self, x: f32, y: f32) -> Option<(bool, usize)> {
@@ -257,13 +276,15 @@ impl EventHandler for Editor {
             LControl | RControl => self.ctrl = true,
             LShift | RShift => self.shift = true,
             Add => if let Some(Edit::Place(pid)) = self.edit {
-                let new_count = self.net.start(pid as u32, 1);
-                let mut text = Text::new(new_count.to_string());
-                text.set_bounds(
-                    Point2::new(0x20 as f32, 0x20 as f32),
-                    Align::Center,
-                );
-                self.place_nodes[pid].text = text;
+                if let NetKind::Default(net) = &mut self.net {
+                    let new_count = net.start(pid as u32, 1);
+                    let mut text = Text::new(new_count.to_string());
+                    text.set_bounds(
+                        Point2::new(0x20 as f32, 0x20 as f32),
+                        Align::Center,
+                    );
+                    self.place_nodes[pid].text = text;
+                }
             }
             _ => (),
         }
@@ -308,12 +329,14 @@ impl EventHandler for Editor {
                 use FileAction::*;
                 match action {
                     Save => {
-                        if let Ok(mut file) = File::create(pnk) {
-                            self.net.save(&pns);
-                            for line in self.transition_nodes.iter().map(|node|
-                                &node.text.fragments()[0].text
-                            ) {
-                                let _failed = writeln!(file, "{}", line);
+                        if let NetKind::Default(net) = &self.net {
+                            if let Ok(mut file) = File::create(pnk) {
+                                net.save(&pns);
+                                for line in self.transition_nodes.iter().map(|node|
+                                    &node.text.fragments()[0].text
+                                ) {
+                                    let _failed = writeln!(file, "{}", line);
+                                }
                             }
                         }
                     }
@@ -391,41 +414,45 @@ impl EventHandler for Editor {
     ) {
         if button == MouseButton::Right {
             if let Some((t, id, _, true)) = self.grab {
-                if !t {
-                    if let Some((t2, connect_id)) = self.click_info(x, y) {
-                        if t2 {
-                            self.net.connect_in(connect_id as u32, id as u32);
+                if let Some((t2, connect_id)) = self.click_info(x, y) {
+                    if let NetKind::Default(net) = &mut self.net {
+                        if !t {
+                            if t2 {
+                                net.connect_in(connect_id as u32, id as u32);
+                            } else {
+                                let node_pos = self.place_nodes[id].pos;
+                                let other_pos = self.place_nodes[connect_id].pos;
+                                let new_id = net.add_transition();
+                                let new_pos = node_pos + (other_pos - node_pos) / 2.0;
+                                net.connect_in(new_id, id as u32);
+                                net.connect_out(new_id, connect_id as u32);
+                                self.add_transition(new_id as usize, new_pos.x, new_pos.y);
+                            }
                         } else {
-                            let node_pos = self.place_nodes[id].pos;
-                            let other_pos = self.place_nodes[connect_id].pos;
-                            let new_id = self.net.add_transition();
-                            let new_pos = node_pos + (other_pos - node_pos) / 2.0;
-                            self.add_transition(new_id as usize, new_pos.x, new_pos.y);
-                            self.net.connect_in(new_id, id as u32);
-                            self.net.connect_out(new_id, connect_id as u32);
+                            if !t2 {
+                                net.connect_out(id as u32, connect_id as u32);
+                            } else {
+                                let node_pos = self.transition_nodes[id].pos;
+                                let other_pos = self.transition_nodes[connect_id].pos;
+                                let new_id = net.add_place();
+                                let new_pos = node_pos + (other_pos - node_pos) / 2.0;
+                                net.connect_in(connect_id as u32, new_id);
+                                net.connect_out(id as u32, new_id);
+                                self.add_place(new_id as usize, new_pos.x, new_pos.y);
+                            }
                         }
-                    } else if self.ctrl {
-                        let connect_id = self.net.add_transition();
-                        self.add_transition(connect_id as usize, x, y);
-                        self.net.connect_in(connect_id, id as u32);
                     }
-                } else {
-                    if let Some((t2, connect_id)) = self.click_info(x, y) {
-                        if !t2 {
-                            self.net.connect_out(id as u32, connect_id as u32);
+                } else if self.ctrl {
+                    if let NetKind::Default(net) = &mut self.net {
+                        if !t {
+                            let connect_id = net.add_transition();
+                            net.connect_in(connect_id, id as u32);
+                            self.add_transition(connect_id as usize, x, y);
                         } else {
-                            let node_pos = self.transition_nodes[id].pos;
-                            let other_pos = self.transition_nodes[connect_id].pos;
-                            let new_id = self.net.add_place();
-                            let new_pos = node_pos + (other_pos - node_pos) / 2.0;
-                            self.add_place(new_id as usize, new_pos.x, new_pos.y);
-                            self.net.connect_in(connect_id as u32, new_id);
-                            self.net.connect_out(id as u32, new_id);
+                            let connect_id = net.add_place();
+                            net.connect_out(id as u32, connect_id);
+                            self.add_place(connect_id as usize, x, y);
                         }
-                    } else if self.ctrl {
-                        let connect_id = self.net.add_place();
-                        self.add_place(connect_id as usize, x, y);
-                        self.net.connect_out(id as u32, connect_id);
                     }
                 }
             }
@@ -449,12 +476,14 @@ impl EventHandler for Editor {
             _ => return,
         };
         if self.ctrl && self.edit.is_none() {
-            if special {
-                let place = self.net.add_place() as usize;
-                self.add_place(place, x, y);
-            } else {
-                let transition = self.net.add_transition() as usize;
-                self.add_transition(transition, x, y);
+            if let NetKind::Default(net) = &mut self.net {
+                if special {
+                    let place = net.add_place() as usize;
+                    self.add_place(place, x, y);
+                } else {
+                    let transition = net.add_transition() as usize;
+                    self.add_transition(transition, x, y);
+                }
             }
         } else {
 
@@ -484,24 +513,26 @@ impl EventHandler for Editor {
                 );
             }
             if let Some((kind, grab_id, grab_offset, x, y)) = result {
-                if kind {
-                    let grab_id = if self.shift && !connect {
-                        let id = self.net.duplicate_transition(grab_id as u32) as usize;
-                        self.add_transition(id, x, y);
-                        id
+                if let NetKind::Default(net) = &mut self.net {
+                    if kind {
+                        let grab_id = if self.shift && !connect {
+                            let id = net.duplicate_transition(grab_id as u32) as usize;
+                            self.add_transition(id, x, y);
+                            id
+                        } else {
+                            grab_id
+                        };
+                        self.grab = Some((true, grab_id, grab_offset, connect));
                     } else {
-                        grab_id
-                    };
-                    self.grab = Some((true, grab_id, grab_offset, connect));
-                } else {
-                    let grab_id = if self.shift && !connect {
-                        let id = self.net.duplicate_place(grab_id as u32) as usize;
-                        self.add_place(id, x, y);
-                        id
-                    } else {
-                        grab_id
-                    };
-                    self.grab = Some((false, grab_id, grab_offset, connect));
+                        let grab_id = if self.shift && !connect {
+                            let id = net.duplicate_place(grab_id as u32) as usize;
+                            self.add_place(id, x, y);
+                            id
+                        } else {
+                            grab_id
+                        };
+                        self.grab = Some((false, grab_id, grab_offset, connect));
+                    }
                 }
             }
         }
@@ -509,48 +540,38 @@ impl EventHandler for Editor {
 
     fn update(&mut self, ctx: &mut Context) -> GameResult<()> {
         if self.pull {
-            for (node, place) in self.place_nodes.iter_mut().zip(self.net.places()) {
-                for tid in place.next().iter().chain(place.prev()) {
-                    let next_node = &mut self.transition_nodes[*tid as usize];
-                    let disvec = next_node.pos - node.pos;
-                    let dis = disvec.norm();
-                    let dir = disvec / dis;
-                    let acc = (0x80 as f32 - dis) / 0x40 as f32;
-                    let accvec = dir * acc;
-                    node.vel -= accvec;
-                    next_node.vel += accvec;
+            if let NetKind::Default(net) = &self.net {
+                for (node, place) in self.place_nodes.iter_mut().zip(net.places()) {
+                    for tid in place.next().iter().chain(place.prev()) {
+                        let next_node = &mut self.transition_nodes[*tid as usize];
+                        let disvec = next_node.pos - node.pos;
+                        let dis = disvec.norm();
+                        let dir = disvec / dis;
+                        let acc = (0x80 as f32 - dis) / 0x40 as f32;
+                        let accvec = dir * acc;
+                        node.vel -= accvec;
+                        next_node.vel += accvec;
+                    }
                 }
             }
         }
 
         if let Some((t, id, grab_offset, false)) = self.grab {
-            let mouse_pos = mouse::position(ctx);
-            let (node, pns_node, other_nodes) = if t {(
-                    &mut self.transition_nodes[id],
-                    &self.net.transitions()[id],
-                    &mut self.place_nodes,
-                )} else {(
-                    &mut self.place_nodes[id],
-                    &self.net.places()[id],
-                    &mut self.transition_nodes,
-                )};
-            let grab_pos = node.pos + grab_offset;
-            let accvec = (mouse_pos - grab_pos) / 4 as f32;
+            if let NetKind::Default(net) = &self.net {
+                let mouse_pos = mouse::position(ctx);
+                let (node, pns_node, other_nodes) = if t {(
+                        &mut self.transition_nodes[id],
+                        &net.transitions()[id],
+                        &mut self.place_nodes,
+                    )} else {(
+                        &mut self.place_nodes[id],
+                        &net.places()[id],
+                        &mut self.transition_nodes,
+                    )};
+                let grab_pos = node.pos + grab_offset;
+                let accvec = (mouse_pos - grab_pos) / 4 as f32;
 
-            node.vel += accvec;
-
-            if false {
-                for id in pns_node.next().iter().chain(pns_node.prev()) {
-                    let id = *id as usize;
-                    let other_node = &mut other_nodes[id];
-                    let disvec = other_node.pos - node.pos;
-                    let dis = disvec.norm();
-                    let dir = disvec / dis;
-                    let acc = (0x80 as f32 - dis) / 0x40 as f32;
-                    let accvec = dir * acc;
-                    //node.vel -= accvec;
-                    other_node.vel += accvec;
-                }
+                node.vel += accvec;
             }
         }
 
@@ -566,7 +587,7 @@ impl EventHandler for Editor {
     fn draw(&mut self, ctx: &mut Context) -> GameResult<()> {
 
         graphics::clear(ctx, [0.125, 0.25, 0.0, 1.0].into());
-        
+
         for (node, place) in self.place_nodes.iter_mut().zip(self.net.places()) {
 
             for tid in place.next() {
