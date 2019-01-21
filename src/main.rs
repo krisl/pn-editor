@@ -269,6 +269,14 @@ impl Editor {
             std::mem::forget(new_net);
         }
     }
+    
+    fn is_simulated(&self) -> bool {
+        use NetKind::*;
+        match self.net {
+            Simulated(_) => true,
+            _ => false,
+        }
+    }
 }
 
 impl EventHandler for Editor {
@@ -595,8 +603,14 @@ impl EventHandler for Editor {
     }
 
     fn draw(&mut self, ctx: &mut Context) -> GameResult<()> {
+    
+        let color = if self.is_simulated() {
+            [0.75, 0.25, 0.75, 1.0]
+        } else {
+            [0.0, 0.25, 0.0, 1.0]
+        };
 
-        graphics::clear(ctx, [0.125, 0.25, 0.0, 1.0].into());
+        graphics::clear(ctx, color.into());
 
         for (node, place) in self.place_nodes.iter_mut().zip(self.net.places()) {
 
