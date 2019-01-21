@@ -120,7 +120,7 @@ impl Editor {
                 transition_nodes,
                 circle: Mesh::new_circle(
                     ctx,
-                    DrawMode::Fill,
+                    DrawMode::fill(),
                     [0.0, 0.0],
                     0x10 as f32,
                     1.0,
@@ -128,7 +128,7 @@ impl Editor {
                 )?,
                 circle_outline: Mesh::new_circle(
                     ctx,
-                    DrawMode::Line(4.0),
+                    DrawMode::stroke(4.0),
                     [0.0, 0.0],
                     0x10 as f32,
                     1.0,
@@ -136,7 +136,7 @@ impl Editor {
                 )?,
                 rectangle: Mesh::new_rectangle(
                     ctx,
-                    DrawMode::Fill,
+                    DrawMode::fill(),
                     Rect::new(
                         -0x40 as f32, -0x10 as f32,
                         0x80 as f32, 0x20 as f32,
@@ -145,7 +145,7 @@ impl Editor {
                 )?,
                 rectangle_outline: Mesh::new_rectangle(
                     ctx,
-                    DrawMode::Line(4.0),
+                    DrawMode::stroke(4.0),
                     Rect::new(
                         -0x40 as f32, -0x10 as f32,
                         0x80 as f32, 0x20 as f32,
@@ -154,7 +154,7 @@ impl Editor {
                 )?,
                 top: Mesh::new_rectangle(
                     ctx,
-                    DrawMode::Fill,
+                    DrawMode::fill(),
                     Rect::new(0.0, 0.0, W as f32, 0x20 as f32),
                     BLACK,
                 )?,
