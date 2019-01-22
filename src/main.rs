@@ -438,25 +438,31 @@ impl EventHandler for Editor {
             if let Some((t, id, _, true)) = self.grab {
                 if let Some((t2, connect_id)) = self.click_info(x, y) {
                     if let NetKind::Default(net) = &mut self.net {
-                        if !t {
-                            if t2 {
+                        if t2 != t {
+                            if !t {
                                 net.connect_in(connect_id as u32, id as u32);
                             } else {
-                                let node_pos = self.place_nodes[id].pos;
-                                let other_pos = self.place_nodes[connect_id].pos;
-                                let new_id = net.add_transition();
-                                let new_pos = node_pos + (other_pos - node_pos) / 2.0;
+                                net.connect_out(id as u32, connect_id as u32);
+                            }
+                        } else {
+                            let nodes = if !t {
+                                &mut self.place_nodes
+                            } else {
+                                &mut self.transition_nodes
+                            };
+                            let node_pos = nodes[id].pos;
+                            let other_pos = nodes[connect_id].pos;
+                            let new_id = if !t {
+                                net.add_transition()
+                            } else {
+                                net.add_place()
+                            };
+                            let new_pos = node_pos + (other_pos - node_pos) / 2.0;
+                            if !t {
                                 net.connect_in(new_id, id as u32);
                                 net.connect_out(new_id, connect_id as u32);
                                 self.add_transition(new_id as usize, new_pos.x, new_pos.y);
-                            }
-                        } else {
-                            if !t2 {
-                                net.connect_out(id as u32, connect_id as u32);
                             } else {
-                                let node_pos = self.transition_nodes[id].pos;
-                                let other_pos = self.transition_nodes[connect_id].pos;
-                                let new_id = net.add_place();
                                 let new_pos = node_pos + (other_pos - node_pos) / 2.0;
                                 net.connect_in(connect_id as u32, new_id);
                                 net.connect_out(id as u32, new_id);
@@ -657,16 +663,6 @@ impl EventHandler for Editor {
             graphics::draw(ctx, &node.text, DrawParam::default().dest(node.pos - Vector2::new(0x40 as f32, 0x10 as f32)).color(BLACK))?;
         }
         
-        if let Some((t, id, grab_offset, _connect)) = self.grab {
-            let node = if t {
-                    &mut self.transition_nodes[id]
-                } else {
-                    &mut self.place_nodes[id]
-                };
-            let grab_pos = node.pos + grab_offset;
-            graphics::draw(ctx, &self.circle, DrawParam::default().dest(grab_pos).scale(Vector2::new(0.25, 0.25)).color(Color::new(1.0, 0.0, 1.0, 1.0)))?;
-        }
-
         if let Some(edit) = &self.edit {
             match edit {
                 Edit::File(_) => {
@@ -683,6 +679,16 @@ impl EventHandler for Editor {
                     graphics::draw(ctx, &self.rectangle_outline, DrawParam::default().dest(node.pos))?;
                 }
             }
+        }
+
+        if let Some((t, id, grab_offset, _connect)) = self.grab {
+            let node = if t {
+                    &mut self.transition_nodes[id]
+                } else {
+                    &mut self.place_nodes[id]
+                };
+            let grab_pos = node.pos + grab_offset;
+            graphics::draw(ctx, &self.circle, DrawParam::default().dest(grab_pos).scale(Vector2::new(0.25, 0.25)).color(Color::new(1.0, 0.0, 1.0, 1.0)))?;
         }
 
         let mouse_pos = mouse::position(ctx);

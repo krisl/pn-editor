@@ -1240,7 +1240,7 @@ dependencies = [
  "ggez 0.5.0-rc.0 (git+https://github.com/ggez/ggez)",
  "layer-system 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
  "nalgebra 0.16.13 (registry+https://github.com/rust-lang/crates.io-index)",
- "pns 0.1.0",
+ "pns 0.2.0",
 ]
 
 [[package]]
@@ -1256,7 +1256,7 @@ dependencies = [
 
 [[package]]
 name = "pns"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "podio"
