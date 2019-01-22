@@ -171,6 +171,7 @@ impl Editor {
     }
 
     fn reset<T: IntoIterator<Item = String>>(&mut self, net: Net, names: T) {
+        let mut names = names.into_iter();
         let places = net.places();
         let mut place_nodes = Vec::with_capacity(places.len());
 
@@ -191,7 +192,8 @@ impl Editor {
             place_nodes.push(node);
         }
 
-        for (i, name) in names.into_iter().enumerate() {
+        for i in  0..(net.transition_count as usize) {
+            let name = names.next().unwrap_or(String::new());
             let mut text = Text::new(name);
             text.set_bounds(
                 Point2::new(0x80 as f32, 0x20 as f32),
@@ -361,7 +363,7 @@ impl EventHandler for Editor {
                     self.edit = Some(Edit::File(FileAction::Load));
                 }
                 R => {
-                    self.reset (Net::new(), Vec::new())
+                    self.reset(Net::new(), Vec::new())
                 }
                 P => {
                     self.switch_simulation();
@@ -394,24 +396,32 @@ impl EventHandler for Editor {
             if let Some(Edit::File(action)) = &self.edit {
                 let pns = format!("{}.pns", self.file_path);
                 let pnk = format!("{}.pnk", self.file_path);
+                let pnl = format!("{}.pnl", self.file_path);
 
                 use FileAction::*;
                 match action {
                     Save => {
                         if let NetKind::Default(net) = &self.net {
-                            if let Ok(mut file) = File::create(pnk) {
+                            if let (Ok(mut keys), Ok(mut layout)) = (File::create(pnk), File::create(pnl)) {
                                 net.save(&pns);
-                                for line in self.transition_nodes.iter().map(|node|
-                                    &node.text.fragments()[0].text
-                                ) {
-                                    let _failed = writeln!(file, "{}", line);
+                                for node in self.transition_nodes.iter() {
+                                    let line = &node.text.fragments()[0].text;
+                                    let _failed = writeln!(keys, "{}", line);
+                                    unsafe {
+                                        let _failed = layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                                    }
+                                }
+                                for node in self.place_nodes.iter() {
+                                    unsafe {
+                                        let _failed = layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                                    }
                                 }
                             }
                         }
                     }
                     Load => {
+                        let mut names = Vec::new();
                         if let Ok(file) = File::open(pnk) {
-                            let mut names = Vec::new();
                             for line in BufReader::new(file).lines() {
                                 if let Ok(line) = line {
                                     names.push(line)
@@ -419,8 +429,26 @@ impl EventHandler for Editor {
                                     return;
                                 }
                             }
-                            if let Some(net) = Net::load(&pns) {
-                                self.reset(net, names);
+                        }
+                        if let Some(net) = Net::load(&pns) {
+                            self.reset(net, names);
+                        }
+                        if let Ok(mut layout) = File::open(pnl) {
+                            for node in self.transition_nodes.iter_mut() {
+                                use std::io::Read;
+                                unsafe {
+                                    let mut buffer: [u8; 8] = std::mem::uninitialized();
+                                    let _failed = layout.read(&mut buffer);
+                                    node.pos = std::mem::transmute(buffer);
+                                }
+                            }
+                            for node in self.place_nodes.iter_mut() {
+                                use std::io::Read;
+                                unsafe {
+                                    let mut buffer: [u8; 8] = std::mem::uninitialized();
+                                    let _failed = layout.read(&mut buffer);
+                                    node.pos = std::mem::transmute(buffer);
+                                }
                             }
                         }
                     }
