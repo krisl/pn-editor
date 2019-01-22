@@ -291,26 +291,22 @@ impl Editor {
             if let Some(_index) = self.simulation {
                 self.simulation = None;
             } else {
-                net.with(|net, states| {
-                    if states.is_empty() {
-                        states.push(State::new(net));
-                    }
-                });
+                if net.states().is_empty() {
+                    net.add(|net| {
+                        State::new(net)
+                    });
+                }
                 self.simulation = Some(0);
             }
         }
     }
     
     fn token_count(&self, index: usize) -> u32 {
-        let mut result = 0;
         if let (NetKind::Simulated(net), Some(state_index)) = (&self.net, self.simulation) {
-            net.with_ref(|_net, states| {
-                result = states[state_index].token_counts()[index];
-            })
+            net.states()[state_index].token_counts()[index]
         } else {
-            result = self.net.initial_token_counts()[index];
+            self.net.initial_token_counts()[index]
         }
-        result
     }
     
     fn is_simulated(&self) -> bool {
@@ -589,8 +585,6 @@ impl EventHandler for Editor {
                 }
             }
         } else {
-
-            let connect = special;
             
             self.edit = None;
             
@@ -601,6 +595,9 @@ impl EventHandler for Editor {
                     if t {
                         if let NetKind::Simulated(net) = &mut self.net {
                             let state = &mut net.states_mut()[index];
+                            if special == state.forward {
+                                state.reverse();
+                            }
                             let fire = state.fire();
                             for (i, id) in fire.transitions.iter().enumerate() {
                                 if *id == grab_id as u32 {
@@ -633,23 +630,23 @@ impl EventHandler for Editor {
             if let Some((kind, grab_id, grab_offset, x, y)) = result {
                 if let NetKind::Default(net) = &mut self.net {
                     if kind {
-                        let grab_id = if self.shift && !connect {
+                        let grab_id = if self.shift && !special {
                             let id = net.duplicate_transition(grab_id as u32) as usize;
                             self.add_transition(id, x, y);
                             id
                         } else {
                             grab_id
                         };
-                        self.grab = Some((true, grab_id, grab_offset, connect));
+                        self.grab = Some((true, grab_id, grab_offset, special));
                     } else {
-                        let grab_id = if self.shift && !connect {
+                        let grab_id = if self.shift && !special {
                             let id = net.duplicate_place(grab_id as u32) as usize;
                             self.add_place(id, x, y);
                             id
                         } else {
                             grab_id
                         };
-                        self.grab = Some((false, grab_id, grab_offset, connect));
+                        self.grab = Some((false, grab_id, grab_offset, special));
                     }
                 }
             }
