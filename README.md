@@ -13,13 +13,18 @@ Here an example of how the editor looks like:
 
 # Usage
 
+## Standard Options
+
 * `Ctrl + L`: Load petri net from file
 * `Ctrl + S`: Save petri net to file
+* `Ctrl + R`: Reset and use empty petri net
 
 When you want to save or load a petri net, you have to enter the path and confirm.
 The specified path `/path/to/file` needs to contain for loading or will contain after saving two files: `/path/to/file.pns` and `/path/to/file.pnk`.
 The `.pns`-file stores the petri net (structure and initial state), the `.pnk`-file stores names for the transitions.
 When using the first time, you may want to press `Ctrl + L` and write `examples/example`, in order to load the example.
+
+## Editing
 
 Click a place or transition to select it.
 After selecting a place, you can add initial tokens by pressing `+`.
@@ -34,3 +39,17 @@ Use the right mouse button to connect transitions and places. The new arc will p
 When both objects are of the same type, a new object of the other type is inserted between. When connecting to oneself, a double connection to a new object is created.
 
 When pressing `Ctrl` while connecting and releasing in empty regions, a new object will be created to be connected to.
+
+## Simulation
+
+Pressing `Tab` will switch to simulation mode.
+
+Press `Tab` again to go back to edit mode.
+
+When in simulation mode, to activate and pause the simulation, press `Ctrl + P`.
+
+When the simulation is active, pressing `Tab` does not go back to edit mode.
+
+When the simulation is started, click left on some transition to fire it, if possible.
+Click right to unfire transitions again. Unfireing is possible in any order, that does not create invalid state.
+
