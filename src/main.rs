@@ -47,13 +47,13 @@ struct Node {
 }
 
 #[derive(PartialEq, Copy, Clone)]
-enum NodeType {
+enum NodeKind {
     Transition,
     Place,
 }
 
 #[derive(PartialEq, Copy, Clone)]
-enum GrabType {
+enum GrabKind {
     Move,
     Connect,
 }
@@ -104,8 +104,8 @@ impl std::ops::Deref for NetKind {
 }
 
 struct Grab {
-    grab_type: GrabType,
-    node_type: NodeType,
+    grab_kind: GrabKind,
+    node_kind: NodeKind,
     node_index: usize,
     offset: Vector2<f32>,
 }
@@ -243,20 +243,20 @@ impl Editor {
         }
     }
 
-    fn click_info(&mut self, x: f32, y: f32) -> Option<(NodeType, usize)> {
+    fn click_info(&mut self, x: f32, y: f32) -> Option<(NodeKind, usize)> {
         for (grab_id, node) in self.transition_nodes.iter().enumerate().rev() {
             if node.pos.x - (0x40 as f32) < x
                 && x < node.pos.x + 0x40 as f32
                 && node.pos.y - (0x10 as f32) < y
                 && y < node.pos.y + 0x10 as f32
             {
-                return Some((NodeType::Transition, grab_id));
+                return Some((NodeKind::Transition, grab_id));
             }
         }
 
         for (grab_id, node) in self.place_nodes.iter().enumerate().rev() {
             if (node.pos - Point2::new(x, y)).norm() < 0x10 as f32 {
-                return Some((NodeType::Place, grab_id));
+                return Some((NodeKind::Place, grab_id));
             }
         }
         None
@@ -519,34 +519,34 @@ impl EventHandler for Editor {
     fn mouse_button_up_event(&mut self, _ctx: &mut Context, button: MouseButton, x: f32, y: f32) {
         if button == MouseButton::Right {
             if let Some(Grab {
-                node_type,
+                node_kind,
                 node_index: id,
-                grab_type: GrabType::Connect,
+                grab_kind: GrabKind::Connect,
                 ..
             }) = self.grab
             {
                 if let Some((t2, connect_id)) = self.click_info(x, y) {
                     if let NetKind::Default(net) = &mut self.net {
-                        if t2 != node_type {
-                            use NodeType::*;
-                            match node_type {
+                        if t2 != node_kind {
+                            use NodeKind::*;
+                            match node_kind {
                                 Place => net.connect_in(connect_id as u32, id as u32),
                                 Transition => net.connect_out(id as u32, connect_id as u32),
                             };
                         } else {
-                            use NodeType::*;
-                            let nodes = match node_type {
+                            use NodeKind::*;
+                            let nodes = match node_kind {
                                 Place => &mut self.place_nodes,
                                 Transition => &mut self.transition_nodes,
                             };
                             let node_pos = nodes[id].pos;
                             let other_pos = nodes[connect_id].pos;
-                            let new_id = match node_type {
+                            let new_id = match node_kind {
                                 Place => net.add_transition(),
                                 Transition => net.add_place(),
                             };
                             let new_pos = node_pos + (other_pos - node_pos) / 2.0;
-                            match node_type {
+                            match node_kind {
                                 Place => {
                                     net.connect_in(new_id, id as u32);
                                     net.connect_out(new_id, connect_id as u32);
@@ -562,8 +562,8 @@ impl EventHandler for Editor {
                     }
                 } else if self.shift {
                     if let NetKind::Default(net) = &mut self.net {
-                        use NodeType::*;
-                        match node_type {
+                        use NodeKind::*;
+                        match node_kind {
                             Place => {
                                 let connect_id = net.add_transition();
                                 net.connect_in(connect_id, id as u32);
@@ -592,10 +592,10 @@ impl EventHandler for Editor {
 
         let mut result = None;
 
-        if let Some((node_type, grab_id)) = self.click_info(x, y) {
+        if let Some((node_kind, grab_id)) = self.click_info(x, y) {
             if let Some(index) = self.simulation {
                 self.edit = None;
-                if let NodeType::Transition = node_type {
+                if let NodeKind::Transition = node_kind {
                     if let NetKind::Simulated(net) = &mut self.net {
                         let state = &mut net.states_mut()[index];
                         if special == state.forward {
@@ -611,14 +611,14 @@ impl EventHandler for Editor {
                     }
                 }
             } else {
-                use NodeType::*;
-                let node = match node_type {
+                use NodeKind::*;
+                let node = match node_kind {
                     Transition => &mut self.transition_nodes[grab_id],
                     Place => &mut self.place_nodes[grab_id],
                 };
                 let grab_offset = Point2::new(x, y) - node.pos;
-                result = Some((node_type, grab_id, grab_offset, node.pos.x, node.pos.y));
-                let new_node = match node_type {
+                result = Some((node_kind, grab_id, grab_offset, node.pos.x, node.pos.y));
+                let new_node = match node_kind {
                     Transition => {
                         NodeEdit::Transition(grab_id, node.text.fragments()[0].text.clone())
                     }
@@ -642,11 +642,11 @@ impl EventHandler for Editor {
             }
         }
 
-        if let Some((node_type, grab_id, grab_offset, x, y)) = result {
+        if let Some((node_kind, grab_id, grab_offset, x, y)) = result {
             if let NetKind::Default(net) = &mut self.net {
-                use NodeType::*;
+                use NodeKind::*;
                 let grab_id = if self.shift && !special {
-                    match node_type {
+                    match node_kind {
                         Transition => {
                             let id = net.duplicate_transition(grab_id as u32) as usize;
                             self.add_transition(id, x, y);
@@ -661,13 +661,13 @@ impl EventHandler for Editor {
                 } else {
                     grab_id
                 };
-                use GrabType::*;
-                let grab_type = if special { Connect } else { Move };
+                use GrabKind::*;
+                let grab_kind = if special { Connect } else { Move };
                 self.grab = Some(Grab {
-                    node_type,
+                    node_kind,
                     node_index: grab_id,
                     offset: grab_offset,
-                    grab_type,
+                    grab_kind,
                 });
             }
         }
@@ -692,15 +692,15 @@ impl EventHandler for Editor {
         }
 
         if let Some(Grab {
-            node_type,
+            node_kind,
             node_index: id,
             offset: grab_offset,
-            grab_type: GrabType::Move,
+            grab_kind: GrabKind::Move,
         }) = self.grab
         {
             let mouse_pos = mouse::position(ctx);
-            use NodeType::*;
-            let (node, _other_nodes) = match node_type {
+            use NodeKind::*;
+            let (node, _other_nodes) = match node_kind {
                 Transition => (&mut self.transition_nodes[id], &mut self.place_nodes),
                 Place => (&mut self.place_nodes[id], &mut self.transition_nodes),
             };
@@ -835,14 +835,14 @@ impl EventHandler for Editor {
         }
 
         if let Some(Grab {
-            node_type,
+            node_kind,
             node_index: id,
             offset: grab_offset,
             ..
         }) = self.grab
         {
-            use NodeType::*;
-            let node = match node_type {
+            use NodeKind::*;
+            let node = match node_kind {
                 Transition => &mut self.transition_nodes[id],
                 Place => &mut self.place_nodes[id],
             };
