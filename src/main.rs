@@ -46,6 +46,12 @@ struct Node {
     text: Text,
 }
 
+#[derive(PartialEq, Copy, Clone)]
+enum NodeType {
+    Transition,
+    Place,
+}
+
 impl Node {
     fn new(x: f32, y: f32, text: Text) -> Node {
         Node {
@@ -101,7 +107,7 @@ struct Editor {
     rectangle_outline: Mesh,
     top: Mesh,
     edit: Option<Edit>,
-    grab: Option<(bool, usize, Vector2<f32>, bool)>,
+    grab: Option<(NodeType, usize, Vector2<f32>, bool)>,
     pull: bool,
     shift: bool,
     ctrl: bool,
@@ -224,20 +230,20 @@ impl Editor {
         }
     }
 
-    fn click_info(&mut self, x: f32, y: f32) -> Option<(bool, usize)> {
+    fn click_info(&mut self, x: f32, y: f32) -> Option<(NodeType, usize)> {
         for (grab_id, node) in self.transition_nodes.iter().enumerate().rev() {
             if node.pos.x - (0x40 as f32) < x
                 && x < node.pos.x + 0x40 as f32
                 && node.pos.y - (0x10 as f32) < y
                 && y < node.pos.y + 0x10 as f32
             {
-                return Some((true, grab_id));
+                return Some((NodeType::Transition, grab_id));
             }
         }
 
         for (grab_id, node) in self.place_nodes.iter().enumerate().rev() {
             if (node.pos - Point2::new(x, y)).norm() < 0x10 as f32 {
-                return Some((false, grab_id));
+                return Some((NodeType::Place, grab_id));
             }
         }
         None
@@ -499,50 +505,56 @@ impl EventHandler for Editor {
 
     fn mouse_button_up_event(&mut self, _ctx: &mut Context, button: MouseButton, x: f32, y: f32) {
         if button == MouseButton::Right {
-            if let Some((t, id, _, true)) = self.grab {
+            if let Some((node_type, id, _, true)) = self.grab {
                 if let Some((t2, connect_id)) = self.click_info(x, y) {
                     if let NetKind::Default(net) = &mut self.net {
-                        if t2 != t {
-                            if !t {
-                                net.connect_in(connect_id as u32, id as u32);
-                            } else {
-                                net.connect_out(id as u32, connect_id as u32);
-                            }
+                        if t2 != node_type {
+                            use NodeType::*;
+                            match node_type {
+                                Place => net.connect_in(connect_id as u32, id as u32),
+                                Transition => net.connect_out(id as u32, connect_id as u32),
+                            };
                         } else {
-                            let nodes = if !t {
-                                &mut self.place_nodes
-                            } else {
-                                &mut self.transition_nodes
+                            use NodeType::*;
+                            let nodes = match node_type {
+                                Place => &mut self.place_nodes,
+                                Transition => &mut self.transition_nodes,
                             };
                             let node_pos = nodes[id].pos;
                             let other_pos = nodes[connect_id].pos;
-                            let new_id = if !t {
-                                net.add_transition()
-                            } else {
-                                net.add_place()
+                            let new_id = match node_type {
+                                Place => net.add_transition(),
+                                Transition => net.add_place(),
                             };
                             let new_pos = node_pos + (other_pos - node_pos) / 2.0;
-                            if !t {
-                                net.connect_in(new_id, id as u32);
-                                net.connect_out(new_id, connect_id as u32);
-                                self.add_transition(new_id as usize, new_pos.x, new_pos.y);
-                            } else {
-                                net.connect_in(connect_id as u32, new_id);
-                                net.connect_out(id as u32, new_id);
-                                self.add_place(new_id as usize, new_pos.x, new_pos.y);
+                            match node_type {
+                                Place => {
+                                    net.connect_in(new_id, id as u32);
+                                    net.connect_out(new_id, connect_id as u32);
+                                    self.add_transition(new_id as usize, new_pos.x, new_pos.y);
+                                }
+                                Transition => {
+                                    net.connect_in(connect_id as u32, new_id);
+                                    net.connect_out(id as u32, new_id);
+                                    self.add_place(new_id as usize, new_pos.x, new_pos.y);
+                                }
                             }
                         }
                     }
                 } else if self.shift {
                     if let NetKind::Default(net) = &mut self.net {
-                        if !t {
-                            let connect_id = net.add_transition();
-                            net.connect_in(connect_id, id as u32);
-                            self.add_transition(connect_id as usize, x, y);
-                        } else {
-                            let connect_id = net.add_place();
-                            net.connect_out(id as u32, connect_id);
-                            self.add_place(connect_id as usize, x, y);
+                        use NodeType::*;
+                        match node_type {
+                            Place => {
+                                let connect_id = net.add_transition();
+                                net.connect_in(connect_id, id as u32);
+                                self.add_transition(connect_id as usize, x, y);
+                            }
+                            Transition => {
+                                let connect_id = net.add_place();
+                                net.connect_out(id as u32, connect_id);
+                                self.add_place(connect_id as usize, x, y);
+                            }
                         }
                     }
                 }
@@ -561,10 +573,10 @@ impl EventHandler for Editor {
 
         let mut result = None;
 
-        if let Some((t, grab_id)) = self.click_info(x, y) {
+        if let Some((node_type, grab_id)) = self.click_info(x, y) {
             if let Some(index) = self.simulation {
                 self.edit = None;
-                if t {
+                if let NodeType::Transition = node_type {
                     if let NetKind::Simulated(net) = &mut self.net {
                         let state = &mut net.states_mut()[index];
                         if special == state.forward {
@@ -580,25 +592,23 @@ impl EventHandler for Editor {
                     }
                 }
             } else {
-                let node = if t {
-                    &mut self.transition_nodes[grab_id]
-                } else {
-                    &mut self.place_nodes[grab_id]
+                use NodeType::*;
+                let node = match node_type {
+                    Transition => &mut self.transition_nodes[grab_id],
+                    Place => &mut self.place_nodes[grab_id],
                 };
                 let grab_offset = Point2::new(x, y) - node.pos;
-                result = Some((t, grab_id, grab_offset, node.pos.x, node.pos.y));
+                result = Some((node_type, grab_id, grab_offset, node.pos.x, node.pos.y));
+                let new_node = match node_type {
+                    Transition => {
+                        NodeEdit::Transition(grab_id, node.text.fragments()[0].text.clone())
+                    }
+                    Place => NodeEdit::Place(grab_id),
+                };
                 if let (true, Some(Edit::Nodes(nodes))) = (self.ctrl, &mut self.edit) {
-                    nodes.push(if t {
-                        NodeEdit::Transition(grab_id, node.text.fragments()[0].text.clone())
-                    } else {
-                        NodeEdit::Place(grab_id)
-                    });
+                    nodes.push(new_node);
                 } else {
-                    self.edit = Some(Edit::Nodes(vec![if t {
-                        NodeEdit::Transition(grab_id, node.text.fragments()[0].text.clone())
-                    } else {
-                        NodeEdit::Place(grab_id)
-                    }]));
+                    self.edit = Some(Edit::Nodes(vec![new_node]));
                 }
             }
         } else if self.ctrl {
@@ -613,26 +623,30 @@ impl EventHandler for Editor {
             }
         }
 
-        if let Some((kind, grab_id, grab_offset, x, y)) = result {
+        if let Some((node_type, grab_id, grab_offset, x, y)) = result {
             if let NetKind::Default(net) = &mut self.net {
-                if kind {
-                    let grab_id = if self.shift && !special {
-                        let id = net.duplicate_transition(grab_id as u32) as usize;
-                        self.add_transition(id, x, y);
-                        id
-                    } else {
-                        grab_id
-                    };
-                    self.grab = Some((true, grab_id, grab_offset, special));
-                } else {
-                    let grab_id = if self.shift && !special {
-                        let id = net.duplicate_place(grab_id as u32) as usize;
-                        self.add_place(id, x, y);
-                        id
-                    } else {
-                        grab_id
-                    };
-                    self.grab = Some((false, grab_id, grab_offset, special));
+                use NodeType::*;
+                match node_type {
+                    Transition => {
+                        let grab_id = if self.shift && !special {
+                            let id = net.duplicate_transition(grab_id as u32) as usize;
+                            self.add_transition(id, x, y);
+                            id
+                        } else {
+                            grab_id
+                        };
+                        self.grab = Some((node_type, grab_id, grab_offset, special));
+                    }
+                    Place => {
+                        let grab_id = if self.shift && !special {
+                            let id = net.duplicate_place(grab_id as u32) as usize;
+                            self.add_place(id, x, y);
+                            id
+                        } else {
+                            grab_id
+                        };
+                        self.grab = Some((node_type, grab_id, grab_offset, special));
+                    }
                 }
             }
         }
@@ -656,12 +670,12 @@ impl EventHandler for Editor {
             }
         }
 
-        if let Some((t, id, grab_offset, false)) = self.grab {
+        if let Some((node_type, id, grab_offset, false)) = self.grab {
             let mouse_pos = mouse::position(ctx);
-            let (node, _other_nodes) = if t {
-                (&mut self.transition_nodes[id], &mut self.place_nodes)
-            } else {
-                (&mut self.place_nodes[id], &mut self.transition_nodes)
+            use NodeType::*;
+            let (node, _other_nodes) = match node_type {
+                Transition => (&mut self.transition_nodes[id], &mut self.place_nodes),
+                Place => (&mut self.place_nodes[id], &mut self.transition_nodes),
             };
             let grab_pos = node.pos + grab_offset;
             let accvec: Vector2<f32> = (Into::<Point2<f32>>::into(mouse_pos) - grab_pos) / 4 as f32;
@@ -793,11 +807,11 @@ impl EventHandler for Editor {
             }
         }
 
-        if let Some((t, id, grab_offset, _connect)) = self.grab {
-            let node = if t {
-                &mut self.transition_nodes[id]
-            } else {
-                &mut self.place_nodes[id]
+        if let Some((node_type, id, grab_offset, _connect)) = self.grab {
+            use NodeType::*;
+            let node = match node_type {
+                Transition => &mut self.transition_nodes[id],
+                Place => &mut self.place_nodes[id],
             };
             let grab_pos = node.pos + grab_offset;
             graphics::draw(
