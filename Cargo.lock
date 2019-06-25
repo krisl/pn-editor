@@ -1251,7 +1251,7 @@ dependencies = [
 [[package]]
 name = "pns"
 version = "0.2.1"
-source = "git+https://gitlab.com/porky11/pnrs#237834aaad8df41d9201ade8e33e10d2979c9884"
+source = "git+https://gitlab.com/porky11/pnrs#ac16e9a63e06b8fa4f994e5da22d68247c5cd601"
 
 [[package]]
 name = "podio"
