@@ -103,6 +103,13 @@ impl std::ops::Deref for NetKind {
     }
 }
 
+struct Grab {
+    grab_type: GrabType,
+    node_type: NodeType,
+    node_index: usize,
+    offset: Vector2<f32>,
+}
+
 struct Editor {
     net: NetKind,
     place_nodes: Vec<Node>,
@@ -113,7 +120,7 @@ struct Editor {
     rectangle_outline: Mesh,
     top: Mesh,
     edit: Option<Edit>,
-    grab: Option<(NodeType, usize, Vector2<f32>, GrabType)>,
+    grab: Option<Grab>,
     pull: bool,
     shift: bool,
     ctrl: bool,
@@ -511,7 +518,13 @@ impl EventHandler for Editor {
 
     fn mouse_button_up_event(&mut self, _ctx: &mut Context, button: MouseButton, x: f32, y: f32) {
         if button == MouseButton::Right {
-            if let Some((node_type, id, _, GrabType::Connect)) = self.grab {
+            if let Some(Grab {
+                node_type,
+                node_index: id,
+                grab_type: GrabType::Connect,
+                ..
+            }) = self.grab
+            {
                 if let Some((t2, connect_id)) = self.click_info(x, y) {
                     if let NetKind::Default(net) = &mut self.net {
                         if t2 != node_type {
@@ -650,7 +663,12 @@ impl EventHandler for Editor {
                 };
                 use GrabType::*;
                 let grab_type = if special { Connect } else { Move };
-                self.grab = Some((node_type, grab_id, grab_offset, grab_type));
+                self.grab = Some(Grab {
+                    node_type,
+                    node_index: grab_id,
+                    offset: grab_offset,
+                    grab_type,
+                });
             }
         }
     }
@@ -673,7 +691,13 @@ impl EventHandler for Editor {
             }
         }
 
-        if let Some((node_type, id, grab_offset, GrabType::Move)) = self.grab {
+        if let Some(Grab {
+            node_type,
+            node_index: id,
+            offset: grab_offset,
+            grab_type: GrabType::Move,
+        }) = self.grab
+        {
             let mouse_pos = mouse::position(ctx);
             use NodeType::*;
             let (node, _other_nodes) = match node_type {
@@ -810,7 +834,13 @@ impl EventHandler for Editor {
             }
         }
 
-        if let Some((node_type, id, grab_offset, _connect)) = self.grab {
+        if let Some(Grab {
+            node_type,
+            node_index: id,
+            offset: grab_offset,
+            ..
+        }) = self.grab
+        {
             use NodeType::*;
             let node = match node_type {
                 Transition => &mut self.transition_nodes[id],
