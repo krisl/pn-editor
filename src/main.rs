@@ -672,13 +672,26 @@ impl EventHandler for Editor {
             }
         } else if self.ctrl {
             if let NetKind::Default(net) = &mut self.net {
-                if special {
+                let node_id = if special {
                     let place = net.add_place() as usize;
                     self.add_place(place, x, y);
+                    NodeId {
+                        kind: NodeKind::Place,
+                        index: place,
+                    }
                 } else {
                     let transition = net.add_transition() as usize;
                     self.add_transition(transition, x, y);
-                }
+                    NodeId {
+                        kind: NodeKind::Transition,
+                        index: transition,
+                    }
+                };
+                self.grab = Some(Grab {
+                    node: node_id,
+                    offset: Vector2::new(0.0, 0.0),
+                    kind: GrabKind::Move,
+                });
             }
         }
 
