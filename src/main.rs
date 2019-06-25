@@ -505,7 +505,7 @@ impl EventHandler for Editor {
                             }
                         }
                     }
-                } else if self.ctrl {
+                } else if self.shift {
                     if let NetKind::Default(net) = &mut self.net {
                         if !t {
                             let connect_id = net.add_transition();
