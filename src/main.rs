@@ -462,7 +462,7 @@ impl EventHandler for Editor {
             }
             self.edit = None;
         } else if backspace || !self.ctrl {
-            if let Some(edit) = &mut self.edit {
+            if let (NetKind::Default(_net), Some(edit)) = (&self.net, &mut self.edit) {
                 use Edit::*;
 
                 match edit {
