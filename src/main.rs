@@ -630,8 +630,6 @@ impl EventHandler for Editor {
             _ => return,
         };
 
-        let mut result = None;
-
         if let Some(node_id) = self.click_info(x, y) {
             if let Some(index) = self.simulation {
                 self.edit = None;
@@ -668,7 +666,30 @@ impl EventHandler for Editor {
                 } else {
                     self.edit = Some(Edit::Nodes(vec![new_node]));
                 }
-                result = Some((node_id, grab_offset, node.pos.x, node.pos.y));
+                let (mut node_id, x, y) = (node_id, node.pos.x, node.pos.y);
+                if let NetKind::Default(net) = &mut self.net {
+                    use NodeKind::*;
+                    if self.shift && !special {
+                        match node_id.kind {
+                            Transition => {
+                                node_id.index =
+                                    net.duplicate_transition(node_id.index as u32) as usize;
+                                self.add_transition(node_id.index, x, y);
+                            }
+                            Place => {
+                                node_id.index = net.duplicate_place(node_id.index as u32) as usize;
+                                self.add_place(node_id.index, x, y);
+                            }
+                        }
+                    }
+                    use GrabKind::*;
+                    let grab_kind = if special { Connect } else { Move };
+                    self.grab = Some(Grab {
+                        node: node_id,
+                        offset: grab_offset,
+                        kind: grab_kind,
+                    });
+                }
             }
         } else if self.ctrl {
             if let NetKind::Default(net) = &mut self.net {
@@ -691,31 +712,6 @@ impl EventHandler for Editor {
                     node: node_id,
                     offset: Vector2::new(0.0, 0.0),
                     kind: GrabKind::Move,
-                });
-            }
-        }
-
-        if let Some((mut node_id, grab_offset, x, y)) = result {
-            if let NetKind::Default(net) = &mut self.net {
-                use NodeKind::*;
-                if self.shift && !special {
-                    match node_id.kind {
-                        Transition => {
-                            node_id.index = net.duplicate_transition(node_id.index as u32) as usize;
-                            self.add_transition(node_id.index, x, y);
-                        }
-                        Place => {
-                            node_id.index = net.duplicate_place(node_id.index as u32) as usize;
-                            self.add_place(node_id.index, x, y);
-                        }
-                    }
-                }
-                use GrabKind::*;
-                let grab_kind = if special { Connect } else { Move };
-                self.grab = Some(Grab {
-                    node: node_id,
-                    offset: grab_offset,
-                    kind: grab_kind,
                 });
             }
         }
