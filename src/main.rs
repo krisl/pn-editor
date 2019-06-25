@@ -497,12 +497,10 @@ impl EventHandler for Editor {
                                 net.connect_in(new_id, id as u32);
                                 net.connect_out(new_id, connect_id as u32);
                                 self.add_transition(new_id as usize, new_pos.x, new_pos.y);
-                                dbg!("HERE");
                             } else {
                                 net.connect_in(connect_id as u32, new_id);
                                 net.connect_out(id as u32, new_id);
                                 self.add_place(new_id as usize, new_pos.x, new_pos.y);
-                                dbg!("THERE");
                             }
                         }
                     }
