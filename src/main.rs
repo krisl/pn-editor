@@ -63,9 +63,14 @@ enum FileAction {
 }
 
 #[derive(Debug)]
-enum Edit {
+enum NodeEdit {
     Place(usize),
     Transition(usize, String),
+}
+
+#[derive(Debug)]
+enum Edit {
+    Nodes(Vec<NodeEdit>),
     File(FileAction),
 }
 
@@ -207,7 +212,7 @@ impl Editor {
         let mut text = Text::new(name.clone());
         text.set_bounds(Point2::new(0x80 as f32, 0x20 as f32), Align::Center);
         self.transition_nodes.push(Node::new(x, y, text));
-        self.edit = Some(Edit::Transition(tid, name));
+        self.edit = Some(Edit::Nodes(vec![NodeEdit::Transition(tid, name)]));
     }
 
     fn add_place(&mut self, pid: usize, x: f32, y: f32) {
@@ -215,7 +220,7 @@ impl Editor {
             let mut text = Text::new(net.initial_token_counts()[pid].to_string());
             text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
             self.place_nodes.push(Node::new(x, y, text));
-            self.edit = Some(Edit::Place(pid));
+            self.edit = Some(Edit::Nodes(vec![NodeEdit::Place(pid)]));
         }
     }
 
@@ -312,12 +317,19 @@ impl EventHandler for Editor {
             LShift | RShift => self.shift = true,
             Tab => self.switch_mode(),
             Add => {
-                if let Some(Edit::Place(pid)) = self.edit {
-                    if let NetKind::Default(net) = &mut self.net {
-                        let new_count = net.start(pid as u32, 1);
-                        let mut text = Text::new(new_count.to_string());
-                        text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
-                        self.place_nodes[pid].text = text;
+                if let Some(Edit::Nodes(nodes)) = &self.edit {
+                    for node in nodes {
+                        if let &NodeEdit::Place(pid) = node {
+                            if let NetKind::Default(net) = &mut self.net {
+                                let new_count = net.start(pid as u32, 1);
+                                let mut text = Text::new(new_count.to_string());
+                                text.set_bounds(
+                                    Point2::new(0x20 as f32, 0x20 as f32),
+                                    Align::Center,
+                                );
+                                self.place_nodes[pid].text = text;
+                            }
+                        }
                     }
                 }
             }
@@ -429,40 +441,57 @@ impl EventHandler for Editor {
             if let Some(edit) = &mut self.edit {
                 use Edit::*;
 
-                let (filename, text) = match edit {
-                    File(_) => (true, &mut self.file_path),
-                    Transition(_, text) => (false, text),
-                    Place(_) => return,
-                };
-
-                if character.is_alphanumeric() {
-                    text.push(character);
-                } else if character.is_whitespace() {
-                    text.push(' ');
-                } else if character == '\x08' {
-                    if self.ctrl {
-                        while let Some(c) = text.pop() {
-                            if !c.is_alphanumeric() {
-                                break;
+                match edit {
+                    File(_) => {
+                        let text = &mut self.file_path;
+                        if character.is_alphanumeric() {
+                            text.push(character);
+                        } else if character.is_whitespace() {
+                            text.push(' ');
+                        } else if character == '\x08' {
+                            if self.ctrl {
+                                while let Some(c) = text.pop() {
+                                    if !c.is_alphanumeric() {
+                                        break;
+                                    }
+                                }
+                            } else {
+                                text.pop();
+                            }
+                        } else {
+                            if "/\\.-_".contains(character) {
+                                text.push(character);
                             }
                         }
-                    } else {
-                        text.pop();
                     }
-                } else if filename {
-                    if "/\\.-_".contains(character) {
-                        text.push(character);
-                    }
-                }
+                    Nodes(nodes) => {
+                        for node in nodes {
+                            if let NodeEdit::Transition(tid, text) = node {
+                                if character.is_alphanumeric() {
+                                    text.push(character);
+                                } else if character.is_whitespace() {
+                                    text.push(' ');
+                                } else if character == '\x08' {
+                                    if self.ctrl {
+                                        while let Some(c) = text.pop() {
+                                            if !c.is_alphanumeric() {
+                                                break;
+                                            }
+                                        }
+                                    } else {
+                                        text.pop();
+                                    }
+                                }
 
-                let mut text = Text::new(text.clone());
-
-                match edit {
-                    Transition(tid, _) => {
-                        text.set_bounds(Point2::new(0x80 as f32, 0x20 as f32), Align::Center);
-                        self.transition_nodes[*tid].text = text;
+                                let mut text = Text::new(text.clone());
+                                text.set_bounds(
+                                    Point2::new(0x80 as f32, 0x20 as f32),
+                                    Align::Center,
+                                );
+                                self.transition_nodes[*tid].text = text;
+                            }
+                        }
                     }
-                    _ => (),
                 }
             }
         }
@@ -529,7 +558,50 @@ impl EventHandler for Editor {
             Right => true,
             _ => return,
         };
-        if self.ctrl {
+
+        let mut result = None;
+
+        if let Some((t, grab_id)) = self.click_info(x, y) {
+            if let Some(index) = self.simulation {
+                self.edit = None;
+                if t {
+                    if let NetKind::Simulated(net) = &mut self.net {
+                        let state = &mut net.states_mut()[index];
+                        if special == state.forward {
+                            state.reverse();
+                        }
+                        let fire = state.fire();
+                        for (i, id) in fire.transitions.iter().enumerate() {
+                            if *id == grab_id as u32 {
+                                fire.finish(i as u32);
+                                break;
+                            }
+                        }
+                    }
+                }
+            } else {
+                let node = if t {
+                    &mut self.transition_nodes[grab_id]
+                } else {
+                    &mut self.place_nodes[grab_id]
+                };
+                let grab_offset = Point2::new(x, y) - node.pos;
+                result = Some((t, grab_id, grab_offset, node.pos.x, node.pos.y));
+                if let (true, Some(Edit::Nodes(nodes))) = (self.ctrl, &mut self.edit) {
+                    nodes.push(if t {
+                        NodeEdit::Transition(grab_id, node.text.fragments()[0].text.clone())
+                    } else {
+                        NodeEdit::Place(grab_id)
+                    });
+                } else {
+                    self.edit = Some(Edit::Nodes(vec![if t {
+                        NodeEdit::Transition(grab_id, node.text.fragments()[0].text.clone())
+                    } else {
+                        NodeEdit::Place(grab_id)
+                    }]));
+                }
+            }
+        } else if self.ctrl {
             if let NetKind::Default(net) = &mut self.net {
                 if special {
                     let place = net.add_place() as usize;
@@ -539,64 +611,28 @@ impl EventHandler for Editor {
                     self.add_transition(transition, x, y);
                 }
             }
-        } else {
-            self.edit = None;
+        }
 
-            let mut result = None;
-
-            if let Some((t, grab_id)) = self.click_info(x, y) {
-                if let Some(index) = self.simulation {
-                    if t {
-                        if let NetKind::Simulated(net) = &mut self.net {
-                            let state = &mut net.states_mut()[index];
-                            if special == state.forward {
-                                state.reverse();
-                            }
-                            let fire = state.fire();
-                            for (i, id) in fire.transitions.iter().enumerate() {
-                                if *id == grab_id as u32 {
-                                    fire.finish(i as u32);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    let node = if t {
-                        &mut self.transition_nodes[grab_id]
+        if let Some((kind, grab_id, grab_offset, x, y)) = result {
+            if let NetKind::Default(net) = &mut self.net {
+                if kind {
+                    let grab_id = if self.shift && !special {
+                        let id = net.duplicate_transition(grab_id as u32) as usize;
+                        self.add_transition(id, x, y);
+                        id
                     } else {
-                        &mut self.place_nodes[grab_id]
+                        grab_id
                     };
-                    let grab_offset = Point2::new(x, y) - node.pos;
-                    result = Some((t, grab_id, grab_offset, node.pos.x, node.pos.y));
-                    self.edit = Some(if t {
-                        Edit::Transition(grab_id, node.text.fragments()[0].text.clone())
+                    self.grab = Some((true, grab_id, grab_offset, special));
+                } else {
+                    let grab_id = if self.shift && !special {
+                        let id = net.duplicate_place(grab_id as u32) as usize;
+                        self.add_place(id, x, y);
+                        id
                     } else {
-                        Edit::Place(grab_id)
-                    });
-                }
-            }
-            if let Some((kind, grab_id, grab_offset, x, y)) = result {
-                if let NetKind::Default(net) = &mut self.net {
-                    if kind {
-                        let grab_id = if self.shift && !special {
-                            let id = net.duplicate_transition(grab_id as u32) as usize;
-                            self.add_transition(id, x, y);
-                            id
-                        } else {
-                            grab_id
-                        };
-                        self.grab = Some((true, grab_id, grab_offset, special));
-                    } else {
-                        let grab_id = if self.shift && !special {
-                            let id = net.duplicate_place(grab_id as u32) as usize;
-                            self.add_place(id, x, y);
-                            id
-                        } else {
-                            grab_id
-                        };
-                        self.grab = Some((false, grab_id, grab_offset, special));
-                    }
+                        grab_id
+                    };
+                    self.grab = Some((false, grab_id, grab_offset, special));
                 }
             }
         }
@@ -732,21 +768,27 @@ impl EventHandler for Editor {
                     graphics::draw(ctx, &self.top, DrawParam::default())?;
                     graphics::draw(ctx, &text, DrawParam::default())?;
                 }
-                Edit::Place(pid) => {
-                    let node = &self.place_nodes[*pid as usize];
-                    graphics::draw(
-                        ctx,
-                        &self.circle_outline,
-                        DrawParam::default().dest(node.pos),
-                    )?;
-                }
-                Edit::Transition(tid, _) => {
-                    let node = &self.transition_nodes[*tid as usize];
-                    graphics::draw(
-                        ctx,
-                        &self.rectangle_outline,
-                        DrawParam::default().dest(node.pos),
-                    )?;
+                Edit::Nodes(nodes) => {
+                    for node in nodes {
+                        match node {
+                            NodeEdit::Place(pid) => {
+                                let node = &self.place_nodes[*pid as usize];
+                                graphics::draw(
+                                    ctx,
+                                    &self.circle_outline,
+                                    DrawParam::default().dest(node.pos),
+                                )?;
+                            }
+                            NodeEdit::Transition(tid, _) => {
+                                let node = &self.transition_nodes[*tid as usize];
+                                graphics::draw(
+                                    ctx,
+                                    &self.rectangle_outline,
+                                    DrawParam::default().dest(node.pos),
+                                )?;
+                            }
+                        }
+                    }
                 }
             }
         }
