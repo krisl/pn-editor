@@ -306,7 +306,7 @@ impl Editor {
                 self.simulation = None;
             } else {
                 if net.states().is_empty() {
-                    net.add(|net| State::new(net));
+                    net.add_state();
                 }
                 self.simulation = Some(0);
             }
@@ -377,7 +377,7 @@ impl EventHandler for Editor {
                 P => self.switch_simulation(),
                 A => {
                     if let NetKind::Simulated(net) = &mut self.net {
-                        net.add(|net| State::new(net));
+                        net.add_state();
                         self.simulation = Some(net.states().len() - 1);
                     }
                 }
