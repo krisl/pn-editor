@@ -103,10 +103,14 @@ impl std::ops::Deref for NetKind {
     }
 }
 
+struct NodeId {
+    kind: NodeKind,
+    index: usize,
+}
+
 struct Grab {
-    grab_kind: GrabKind,
-    node_kind: NodeKind,
-    node_index: usize,
+    kind: GrabKind,
+    node: NodeId,
     offset: Vector2<f32>,
 }
 
@@ -519,9 +523,12 @@ impl EventHandler for Editor {
     fn mouse_button_up_event(&mut self, _ctx: &mut Context, button: MouseButton, x: f32, y: f32) {
         if button == MouseButton::Right {
             if let Some(Grab {
-                node_kind,
-                node_index: id,
-                grab_kind: GrabKind::Connect,
+                node:
+                    NodeId {
+                        kind: node_kind,
+                        index: id,
+                    },
+                kind: GrabKind::Connect,
                 ..
             }) = self.grab
             {
@@ -664,10 +671,12 @@ impl EventHandler for Editor {
                 use GrabKind::*;
                 let grab_kind = if special { Connect } else { Move };
                 self.grab = Some(Grab {
-                    node_kind,
-                    node_index: grab_id,
+                    node: NodeId {
+                        kind: node_kind,
+                        index: grab_id,
+                    },
                     offset: grab_offset,
-                    grab_kind,
+                    kind: grab_kind,
                 });
             }
         }
@@ -692,10 +701,12 @@ impl EventHandler for Editor {
         }
 
         if let Some(Grab {
-            node_kind,
-            node_index: id,
+            node: NodeId {
+                kind: node_kind,
+                index: id,
+            },
             offset: grab_offset,
-            grab_kind: GrabKind::Move,
+            kind: GrabKind::Move,
         }) = self.grab
         {
             let mouse_pos = mouse::position(ctx);
@@ -835,8 +846,10 @@ impl EventHandler for Editor {
         }
 
         if let Some(Grab {
-            node_kind,
-            node_index: id,
+            node: NodeId {
+                kind: node_kind,
+                index: id,
+            },
             offset: grab_offset,
             ..
         }) = self.grab
