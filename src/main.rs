@@ -368,16 +368,10 @@ impl EventHandler for Editor {
         if self.ctrl {
             match keycode {
                 Space => self.pull = true,
-                S => {
-                    self.edit = Some(Edit::File(FileAction::Save));
-                }
-                L => {
-                    self.edit = Some(Edit::File(FileAction::Load));
-                }
+                S => self.edit = Some(Edit::File(FileAction::Save)),
+                L => self.edit = Some(Edit::File(FileAction::Load)),
                 R => self.reset(Net::new(), Vec::new()),
-                P => {
-                    self.switch_simulation();
-                }
+                P => self.switch_simulation(),
                 _ => (),
             }
         }
