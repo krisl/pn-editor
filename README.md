@@ -18,6 +18,7 @@ Here an example of how the editor looks like:
 * `Ctrl + L`: Load petri net from file
 * `Ctrl + S`: Save petri net to file
 * `Ctrl + R`: Reset and use empty petri net
+* `Ctrl + P`: Start simulation (switches to simulation mode)
 
 When you want to save or load a petri net, you have to enter the path and confirm.
 The specified path `/path/to/file` needs to contain for loading or will contain after saving two files: `/path/to/file.pns` and `/path/to/file.pnk`.
@@ -34,11 +35,11 @@ You can move around places and transitions using the left mouse button.
 
 When `Shift` is pressed while grabbing an object, it will be duplicated.
 
-Use the right mouse button to connect transitions and places. The new arc will point from the click object towards object, you release the mouse button on.
+Use the right mouse button to connect transitions and places. The new arc will point from the clicked object towards the object, over which you release the mouse button.
 
-When both objects are of the same type, a new object of the other type is inserted between. When connecting to oneself, a double connection to a new object is created.
+When both objects are of the same type (transitions, places), a new object of the other type is inserted between them. When connecting to oneself, a connection in both directions to a new object of the other type is created.
 
-When pressing `Ctrl` while connecting and releasing in empty regions, a new object will be created to be connected to.
+When pressing `Shift` while connecting and releasing in empty regions, a new object will be created to be connected to.
 
 ## Simulation
 
@@ -48,8 +49,14 @@ Press `Tab` again to go back to edit mode.
 
 When in simulation mode, to activate and pause the simulation, press `Ctrl + P`.
 
-When the simulation is active, pressing `Tab` does not go back to edit mode.
+When the simulation is active, pressing `Tab` does not go back to edit mode. Instead it just selects the next simulation state.
+
+Also `Ctrl + L` and `Ctrl + S` loads and saves the currently active state as `/path/to/file.pni` instead of the net itself. Loading will add a new state.
+
+Adding a new state is also possible using `Ctrl + A` in simulation mode.
 
 When the simulation is started, click left on some transition to fire it, if possible.
 Click right to unfire transitions again. Unfireing is possible in any order, that does not create invalid state.
+
+
 
