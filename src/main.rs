@@ -52,6 +52,12 @@ enum NodeType {
     Place,
 }
 
+#[derive(PartialEq, Copy, Clone)]
+enum GrabType {
+    Move,
+    Connect,
+}
+
 impl Node {
     fn new(x: f32, y: f32, text: Text) -> Node {
         Node {
@@ -107,7 +113,7 @@ struct Editor {
     rectangle_outline: Mesh,
     top: Mesh,
     edit: Option<Edit>,
-    grab: Option<(NodeType, usize, Vector2<f32>, bool)>,
+    grab: Option<(NodeType, usize, Vector2<f32>, GrabType)>,
     pull: bool,
     shift: bool,
     ctrl: bool,
@@ -505,7 +511,7 @@ impl EventHandler for Editor {
 
     fn mouse_button_up_event(&mut self, _ctx: &mut Context, button: MouseButton, x: f32, y: f32) {
         if button == MouseButton::Right {
-            if let Some((node_type, id, _, true)) = self.grab {
+            if let Some((node_type, id, _, GrabType::Connect)) = self.grab {
                 if let Some((t2, connect_id)) = self.click_info(x, y) {
                     if let NetKind::Default(net) = &mut self.net {
                         if t2 != node_type {
@@ -642,7 +648,9 @@ impl EventHandler for Editor {
                 } else {
                     grab_id
                 };
-                self.grab = Some((node_type, grab_id, grab_offset, special));
+                use GrabType::*;
+                let grab_type = if special { Connect } else { Move };
+                self.grab = Some((node_type, grab_id, grab_offset, grab_type));
             }
         }
     }
@@ -665,7 +673,7 @@ impl EventHandler for Editor {
             }
         }
 
-        if let Some((node_type, id, grab_offset, false)) = self.grab {
+        if let Some((node_type, id, grab_offset, GrabType::Move)) = self.grab {
             let mouse_pos = mouse::position(ctx);
             use NodeType::*;
             let (node, _other_nodes) = match node_type {
