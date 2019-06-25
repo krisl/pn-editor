@@ -497,11 +497,12 @@ impl EventHandler for Editor {
                                 net.connect_in(new_id, id as u32);
                                 net.connect_out(new_id, connect_id as u32);
                                 self.add_transition(new_id as usize, new_pos.x, new_pos.y);
+                                dbg!("HERE");
                             } else {
-                                let new_pos = node_pos + (other_pos - node_pos) / 2.0;
                                 net.connect_in(connect_id as u32, new_id);
                                 net.connect_out(id as u32, new_id);
                                 self.add_place(new_id as usize, new_pos.x, new_pos.y);
+                                dbg!("THERE");
                             }
                         }
                     }
@@ -660,13 +661,15 @@ impl EventHandler for Editor {
                 let vp = (next_node.pos - node.pos).normalize();
                 let apos = Point2::new(-vp.y, vp.x) * 4.0;
 
-                let line = Mesh::new_line(
-                    ctx,
-                    &[next_node.pos, node.pos],
-                    4.0,
-                    Color::new(1.0, 0.5, 0.0, 1.0),
-                )?;
-                graphics::draw(ctx, &line, DrawParam::default().dest(apos))?;
+                if next_node.pos != node.pos {
+                    let line = Mesh::new_line(
+                        ctx,
+                        &[next_node.pos, node.pos],
+                        4.0,
+                        Color::new(1.0, 0.5, 0.0, 1.0),
+                    )?;
+                    graphics::draw(ctx, &line, DrawParam::default().dest(apos))?;
+                }
             }
 
             for tid in place.prev() {
@@ -674,13 +677,15 @@ impl EventHandler for Editor {
                 let vp = (prev_node.pos - node.pos).normalize();
                 let apos = Point2::new(vp.y, -vp.x) * 4.0;
 
-                let line = Mesh::new_line(
-                    ctx,
-                    &[prev_node.pos, node.pos],
-                    4.0,
-                    Color::new(0.0, 0.5, 1.0, 1.0),
-                )?;
-                graphics::draw(ctx, &line, DrawParam::default().dest(apos))?;
+                if prev_node.pos != node.pos {
+                    let line = Mesh::new_line(
+                        ctx,
+                        &[prev_node.pos, node.pos],
+                        4.0,
+                        Color::new(0.0, 0.5, 1.0, 1.0),
+                    )?;
+                    graphics::draw(ctx, &line, DrawParam::default().dest(apos))?;
+                }
             }
         }
 
