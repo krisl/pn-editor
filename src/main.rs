@@ -626,28 +626,23 @@ impl EventHandler for Editor {
         if let Some((node_type, grab_id, grab_offset, x, y)) = result {
             if let NetKind::Default(net) = &mut self.net {
                 use NodeType::*;
-                match node_type {
-                    Transition => {
-                        let grab_id = if self.shift && !special {
+                let grab_id = if self.shift && !special {
+                    match node_type {
+                        Transition => {
                             let id = net.duplicate_transition(grab_id as u32) as usize;
                             self.add_transition(id, x, y);
                             id
-                        } else {
-                            grab_id
-                        };
-                        self.grab = Some((node_type, grab_id, grab_offset, special));
-                    }
-                    Place => {
-                        let grab_id = if self.shift && !special {
+                        }
+                        Place => {
                             let id = net.duplicate_place(grab_id as u32) as usize;
                             self.add_place(id, x, y);
                             id
-                        } else {
-                            grab_id
-                        };
-                        self.grab = Some((node_type, grab_id, grab_offset, special));
+                        }
                     }
-                }
+                } else {
+                    grab_id
+                };
+                self.grab = Some((node_type, grab_id, grab_offset, special));
             }
         }
     }
