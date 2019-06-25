@@ -530,7 +530,7 @@ impl EventHandler for Editor {
             Right => true,
             _ => return,
         };
-        if self.ctrl && self.edit.is_none() {
+        if self.ctrl {
             if let NetKind::Default(net) = &mut self.net {
                 if special {
                     let place = net.add_place() as usize;
