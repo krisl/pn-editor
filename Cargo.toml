@@ -8,7 +8,7 @@ readme = "README.md"
 
 [dependencies]
 ggez = { git = "https://github.com/ggez/ggez" }
-nalgebra = { version = "0.16", features = ["mint"]}
+nalgebra = { version = "0.18", features = ["mint"]}
 pns = { git = "https://gitlab.com/porky11/pnrs" }
 #pns = { path = "../pnrs" }
-layer-system = "0.1.2"
+
