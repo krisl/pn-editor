@@ -31,7 +31,7 @@ fn main() -> GameResult<()> {
     };
 
     let (ctx, event_loop) = &mut ContextBuilder::new("Petri netidor", "porky11")
-        .window_mode(WindowMode::default().dimensions(W as f32, H as f32))
+        .window_mode(WindowMode::default().dimensions(W as f32, H as f32).resizable(true))
         .add_resource_path(resource_dir)
         .build()?;
 
@@ -115,6 +115,7 @@ struct Editor {
     net: NetKind,
     place_nodes: Vec<Node>,
     transition_nodes: Vec<Node>,
+    window_size: Vector2<f32>,
     circle: Mesh,
     circle_outline: Mesh,
     rectangle: Mesh,
@@ -141,6 +142,7 @@ impl Editor {
             net: NetKind::Default(net),
             place_nodes,
             transition_nodes,
+            window_size: Vector2::new(W as f32, H as f32),
             circle: Mesh::new_circle(ctx, DrawMode::fill(), [0.0, 0.0], 0x10 as f32, 1.0, WHITE)?,
             circle_outline: Mesh::new_circle(
                 ctx,
@@ -185,14 +187,16 @@ impl Editor {
 
         let transitions = net.transitions();
         let mut transition_nodes = Vec::with_capacity(transitions.len());
+        
+        let r = self.window_size.x as usize - B;
 
         for (i, count) in net.initial_token_counts().iter().enumerate() {
             let mut text = Text::new(count.to_string());
             text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
             let node = Node {
                 pos: Point2::new(
-                    (B + i * 0x100 % (W - B)) as f32,
-                    (B + i * 0x100 / (W - B) * 0x40) as f32,
+                    (B + i * 0x100 % r) as f32,
+                    (B + i * 0x100 / r * 0x40) as f32,
                 ),
                 vel: Vector2::new(0.0, 0.0),
                 text,
@@ -206,8 +210,8 @@ impl Editor {
             text.set_bounds(Point2::new(0x80 as f32, 0x20 as f32), Align::Center);
             let node = Node {
                 pos: Point2::new(
-                    (B + (0x80 + i * 0x100) % (W - B)) as f32,
-                    (B + (0x80 + i * 0x100) / (W - B) * 0x40) as f32,
+                    (B + (0x80 + i * 0x100) % r) as f32,
+                    (B + (0x80 + i * 0x100) / r * 0x40) as f32,
                 ),
                 vel: Vector2::new(0.0, 0.0),
                 text,
@@ -327,6 +331,16 @@ impl Editor {
 }
 
 impl EventHandler for Editor {
+    fn resize_event(&mut self, ctx: &mut Context, width: f32, height: f32) {
+        self.window_size = Vector2::new(width, height);
+        self.top = Mesh::new_rectangle(
+            ctx,
+            DrawMode::fill(),
+            Rect::new(0.0, 0.0, width, 0x20 as f32),
+            BLACK,
+        ).unwrap();
+    }
+
     fn key_down_event(
         &mut self,
         _ctx: &mut Context,
