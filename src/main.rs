@@ -1,10 +1,5 @@
-use ggez::event::{self, EventHandler};
-use ggez::graphics::{self, Align, Color, DrawMode, DrawParam, Mesh, Rect, Text, BLACK, WHITE};
-use ggez::input::{
-    keyboard::{KeyCode, KeyMods},
-    mouse::{self, MouseButton},
-};
-use ggez::{conf::WindowMode, Context, ContextBuilder, GameResult};
+mod render;
+use render::*;
 
 use nalgebra::{Point2, Vector2};
 
@@ -31,7 +26,11 @@ fn main() -> GameResult<()> {
     };
 
     let (ctx, event_loop) = &mut ContextBuilder::new("Petri netidor", "porky11")
-        .window_mode(WindowMode::default().dimensions(W as f32, H as f32).resizable(true))
+        .window_mode(
+            WindowMode::default()
+                .dimensions(W as f32, H as f32)
+                .resizable(true),
+        )
         .add_resource_path(resource_dir)
         .build()?;
 
@@ -60,7 +59,11 @@ enum GrabKind {
 
 impl Node {
     fn new(pos: Point2<f32>, text: Text) -> Node {
-        Node { pos, vel: Vector2::new(0.0, 0.0), text, }
+        Node {
+            pos,
+            vel: Vector2::new(0.0, 0.0),
+            text,
+        }
     }
 }
 
@@ -187,7 +190,7 @@ impl Editor {
 
         let transitions = net.transitions();
         let mut transition_nodes = Vec::with_capacity(transitions.len());
-        
+
         let r = self.window_size.x as usize - B;
 
         for (i, count) in net.initial_token_counts().iter().enumerate() {
@@ -338,7 +341,8 @@ impl EventHandler for Editor {
             DrawMode::fill(),
             Rect::new(0.0, 0.0, width, 0x20 as f32),
             BLACK,
-        ).unwrap();
+        )
+        .unwrap();
     }
 
     fn key_down_event(
