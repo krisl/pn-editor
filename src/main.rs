@@ -139,27 +139,21 @@ impl Editor {
                 0x10 as f32,
                 [0.0, 0.0, 0.0, 1.0],
             ),
-            rectangle: Mesh::new_rectangle(
-                ctx.ggez,
+            rectangle: ctx.new_rectangle(
                 DrawMode::fill(),
                 Rect::new(-0x40 as f32, -0x10 as f32, 0x80 as f32, 0x20 as f32),
-                WHITE,
-            )
-            .unwrap(),
-            rectangle_outline: Mesh::new_rectangle(
-                ctx.ggez,
+                [1.0, 1.0, 1.0, 1.0],
+            ),
+            rectangle_outline: ctx.new_rectangle(
                 DrawMode::stroke(4.0),
                 Rect::new(-0x40 as f32, -0x10 as f32, 0x80 as f32, 0x20 as f32),
-                BLACK,
-            )
-            .unwrap(),
-            top: Mesh::new_rectangle(
-                ctx.ggez,
+                [0.0, 0.0, 0.0, 1.0],
+            ),
+            top: ctx.new_rectangle(
                 DrawMode::fill(),
                 Rect::new(0.0, 0.0, W as f32, 0x20 as f32),
-                BLACK,
-            )
-            .unwrap(),
+                [0.0, 0.0, 0.0, 1.0],
+            ),
             edit: None,
             grab: None,
             pull: false,
@@ -326,13 +320,11 @@ impl Handler for Editor {
         match event {
             Resize { width, height } => {
                 self.window_size = Vector2::new(width, height);
-                self.top = Mesh::new_rectangle(
-                    ctx.ggez,
+                self.top = ctx.new_rectangle(
                     DrawMode::fill(),
                     Rect::new(0.0, 0.0, width, 0x20 as f32),
-                    BLACK,
+                    [0.0, 0.0, 0.0, 1.0],
                 )
-                .unwrap();
             }
             Key {
                 keycode,

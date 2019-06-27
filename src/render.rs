@@ -40,6 +40,15 @@ impl Context<'_> {
     ) -> Mesh {
         Mesh::new_circle(self.ggez, mode, offset, size, 1.0, color.into()).unwrap()
     }
+
+    pub fn new_rectangle(
+        &mut self,
+        mode: DrawMode,
+        rect: Rect,
+        color: [f32; 4],
+    ) -> Mesh {
+        Mesh::new_rectangle(self.ggez, mode, rect, color.into()).unwrap()
+    }
 }
 
 pub enum HandlerEvent {
