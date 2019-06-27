@@ -41,13 +41,24 @@ impl Context<'_> {
         Mesh::new_circle(self.ggez, mode, offset, size, 1.0, color.into()).unwrap()
     }
 
-    pub fn new_rectangle(
+    pub fn new_rectangle(&mut self, mode: DrawMode, rect: Rect, color: [f32; 4]) -> Mesh {
+        Mesh::new_rectangle(self.ggez, mode, rect, color.into()).unwrap()
+    }
+
+    pub fn new_line<T: Into<[f32; 2]>, U: Into<[f32; 2]>>(
         &mut self,
-        mode: DrawMode,
-        rect: Rect,
+        from: T,
+        to: U,
+        thickness: f32,
         color: [f32; 4],
     ) -> Mesh {
-        Mesh::new_rectangle(self.ggez, mode, rect, color.into()).unwrap()
+        Mesh::new_line(
+            self.ggez,
+            &[from.into(), to.into()],
+            thickness,
+            color.into(),
+        )
+        .unwrap()
     }
 }
 

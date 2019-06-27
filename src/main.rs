@@ -793,13 +793,14 @@ impl Handler for Editor {
                         let apos = Point2::new(-vp.y, vp.x) * 4.0;
 
                         if next_node.pos != node.pos {
-                            let line = Mesh::new_line(
-                                ctx.ggez,
-                                &[next_node.pos, node.pos],
-                                4.0,
-                                Color::new(1.0, 0.5, 0.0, 1.0),
-                            )
-                            .unwrap();
+                            let line = unsafe {
+                                ctx.new_line(
+                                    std::mem::transmute::<_, [f32; 2]>(next_node.pos),
+                                    std::mem::transmute::<_, [f32; 2]>(node.pos),
+                                    4.0,
+                                    [1.0, 0.5, 0.0, 1.0],
+                                )
+                            };
                             ctx.draw(&line, DrawParam::default().dest(apos));
                         }
                     }
@@ -810,13 +811,14 @@ impl Handler for Editor {
                         let apos = Point2::new(vp.y, -vp.x) * 4.0;
 
                         if prev_node.pos != node.pos {
-                            let line = Mesh::new_line(
-                                ctx.ggez,
-                                &[prev_node.pos, node.pos],
-                                4.0,
-                                Color::new(0.0, 0.5, 1.0, 1.0),
-                            )
-                            .unwrap();
+                            let line = unsafe {
+                                ctx.new_line(
+                                    std::mem::transmute::<_, [f32; 2]>(prev_node.pos),
+                                    std::mem::transmute::<_, [f32; 2]>(node.pos),
+                                    4.0,
+                                    [0.0, 0.5, 1.0, 1.0],
+                                )
+                            };
                             ctx.draw(&line, DrawParam::default().dest(apos));
                         }
                     }
