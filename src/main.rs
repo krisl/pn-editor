@@ -6,37 +6,18 @@ use nalgebra::{Point2, Vector2};
 use pns::{Net, SimulatedNet, State};
 
 use std::{
-    env,
     fs::File,
     io::{BufRead, BufReader, Write},
-    path,
 };
 
 const W: usize = 16 * 60;
 const B: usize = 0x40;
 const H: usize = 9 * 60;
 
-fn main() -> GameResult<()> {
-    let resource_dir = if let Ok(manifest_dir) = env::var("CARGO_MANIFEST_DIR") {
-        let mut path = path::PathBuf::from(manifest_dir);
-        path.push("resources");
-        path
-    } else {
-        path::PathBuf::from("./resources")
-    };
-
-    let (ctx, event_loop) = &mut ContextBuilder::new("Petri netidor", "porky11")
-        .window_mode(
-            WindowMode::default()
-                .dimensions(W as f32, H as f32)
-                .resizable(true),
-        )
-        .add_resource_path(resource_dir)
-        .build()?;
-
-    let mut editor = Editor::new(ctx)?;
-
-    event::run(ctx, event_loop, &mut editor)
+fn main() {
+    let (mut ctx, event_loop) = context(W as f32, H as f32, "Petri netidor", "porky11");
+    let editor = Editor::new(&mut ctx).expect("Editor creation");
+    start(editor, ctx, event_loop);
 }
 
 struct Node {
