@@ -1,16 +1,116 @@
 pub use ggez::{
-    event::EventHandler,
     graphics::{self, Align, Color, DrawMode, DrawParam, Mesh, Rect, Text, BLACK, WHITE},
     input::{
-        keyboard::{KeyCode, KeyMods},
+        keyboard::KeyCode,
         mouse::{self, MouseButton},
     },
-    Context, GameResult,
+    Context,
 };
 
-use ggez::{conf::WindowMode, event::{self, EventsLoop}, ContextBuilder};
+use ggez::{
+    conf::WindowMode,
+    event::{self, EventHandler, EventsLoop},
+    input::keyboard::KeyMods,
+    ContextBuilder, GameResult,
+};
 
 use std::{env, path};
+
+pub enum HandlerEvent {
+    Resize {
+        width: f32,
+        height: f32,
+    },
+    Key {
+        keycode: KeyCode,
+        down: bool,
+    },
+    TextInput(char),
+    MouseClick {
+        button: MouseButton,
+        down: bool,
+        x: f32,
+        y: f32,
+    },
+    Update,
+    Draw,
+}
+
+pub trait Handler {
+    fn handle(&mut self, ctx: &mut Context, event: HandlerEvent);
+}
+
+struct HandlerWrapper<T>(T);
+
+impl<T: Handler> EventHandler for HandlerWrapper<T> {
+    fn resize_event(&mut self, ctx: &mut Context, width: f32, height: f32) {
+        self.0.handle(ctx, HandlerEvent::Resize { width, height })
+    }
+
+    fn key_down_event(
+        &mut self,
+        ctx: &mut Context,
+        keycode: KeyCode,
+        _keymods: KeyMods,
+        repeat: bool,
+    ) {
+        if !repeat {
+            self.0.handle(
+                ctx,
+                HandlerEvent::Key {
+                    keycode,
+                    down: true,
+                },
+            )
+        }
+    }
+
+    fn key_up_event(&mut self, ctx: &mut Context, keycode: KeyCode, _keymods: KeyMods) {
+        self.0.handle(
+            ctx,
+            HandlerEvent::Key {
+                keycode,
+                down: false,
+            },
+        )
+    }
+
+    fn text_input_event(&mut self, ctx: &mut Context, character: char) {
+        self.0.handle(ctx, HandlerEvent::TextInput(character))
+    }
+
+    fn mouse_button_down_event(&mut self, ctx: &mut Context, button: MouseButton, x: f32, y: f32) {
+        self.0.handle(
+            ctx,
+            HandlerEvent::MouseClick {
+                button,
+                down: true,
+                x,
+                y,
+            },
+        )
+    }
+    fn mouse_button_up_event(&mut self, ctx: &mut Context, button: MouseButton, x: f32, y: f32) {
+        self.0.handle(
+            ctx,
+            HandlerEvent::MouseClick {
+                button,
+                down: false,
+                x,
+                y,
+            },
+        )
+    }
+
+    fn update(&mut self, ctx: &mut Context) -> GameResult<()> {
+        self.0.handle(ctx, HandlerEvent::Update);
+        Ok(())
+    }
+    fn draw(&mut self, ctx: &mut Context) -> GameResult<()> {
+        self.0.handle(ctx, HandlerEvent::Draw);
+        Ok(())
+    }
+}
 
 pub fn context(
     width: f32,
@@ -37,6 +137,6 @@ pub fn context(
         .expect("Build")
 }
 
-pub fn start<H: EventHandler>(mut handler: H, mut ctx: Context, mut event_loop: EventsLoop) {
-    event::run(&mut ctx, &mut event_loop, &mut handler).expect("Execution");
+pub fn start<H: Handler>(handler: H, mut ctx: Context, mut event_loop: EventsLoop) {
+    event::run(&mut ctx, &mut event_loop, &mut HandlerWrapper(handler)).expect("Execution");
 }
