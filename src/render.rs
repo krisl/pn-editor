@@ -1,5 +1,5 @@
 pub use ggez::{
-    graphics::{self, Align, Color, DrawMode, DrawParam, Mesh, Rect, Text, BLACK, WHITE},
+    graphics::{Align, Color, DrawMode, DrawParam, Mesh, Rect, Text, BLACK, WHITE},
     input::{
         keyboard::KeyCode,
         mouse::{self, MouseButton},
@@ -9,6 +9,7 @@ pub use ggez::{
 use ggez::{
     conf::WindowMode,
     event::{self, EventHandler, EventsLoop},
+    graphics,
     input::keyboard::KeyMods,
     ContextBuilder, GameResult,
 };
@@ -25,6 +26,9 @@ impl Context<'_> {
     }
     pub fn present(&mut self) {
         graphics::present(self.ggez).unwrap();
+    }
+    pub fn draw<T: graphics::Drawable>(&mut self, object: &T, params: DrawParam) {
+        graphics::draw(self.ggez, object, params).unwrap();
     }
 }
 
