@@ -16,7 +16,7 @@ const H: usize = 9 * 60;
 
 fn main() {
     let (mut ctx, event_loop) = context(W as f32, H as f32, "Petri netidor", "porky11");
-    let editor = Editor::new(&mut ctx);
+    let editor = Editor::new(Context {ggez: &mut ctx});
     start(editor, ctx, event_loop);
 }
 
@@ -115,7 +115,7 @@ struct Editor {
 }
 
 impl Editor {
-    fn new(ctx: &mut Context) -> Editor {
+    fn new(ctx: Context<'_>) -> Editor {
         let net = Net::new();
 
         let place_nodes = Vec::new();
@@ -127,10 +127,10 @@ impl Editor {
             place_nodes,
             transition_nodes,
             window_size: Vector2::new(W as f32, H as f32),
-            circle: Mesh::new_circle(ctx, DrawMode::fill(), [0.0, 0.0], 0x10 as f32, 1.0, WHITE)
+            circle: Mesh::new_circle(ctx.ggez, DrawMode::fill(), [0.0, 0.0], 0x10 as f32, 1.0, WHITE)
                 .unwrap(),
             circle_outline: Mesh::new_circle(
-                ctx,
+                ctx.ggez,
                 DrawMode::stroke(4.0),
                 [0.0, 0.0],
                 0x10 as f32,
@@ -139,21 +139,21 @@ impl Editor {
             )
             .unwrap(),
             rectangle: Mesh::new_rectangle(
-                ctx,
+                ctx.ggez,
                 DrawMode::fill(),
                 Rect::new(-0x40 as f32, -0x10 as f32, 0x80 as f32, 0x20 as f32),
                 WHITE,
             )
             .unwrap(),
             rectangle_outline: Mesh::new_rectangle(
-                ctx,
+                ctx.ggez,
                 DrawMode::stroke(4.0),
                 Rect::new(-0x40 as f32, -0x10 as f32, 0x80 as f32, 0x20 as f32),
                 BLACK,
             )
             .unwrap(),
             top: Mesh::new_rectangle(
-                ctx,
+                ctx.ggez,
                 DrawMode::fill(),
                 Rect::new(0.0, 0.0, W as f32, 0x20 as f32),
                 BLACK,
@@ -320,13 +320,13 @@ impl Editor {
 }
 
 impl Handler for Editor {
-    fn handle(&mut self, ctx: &mut Context, event: HandlerEvent) {
+    fn handle(&mut self, ctx: Context, event: HandlerEvent) {
         use HandlerEvent::*;
         match event {
             Resize { width, height } => {
                 self.window_size = Vector2::new(width, height);
                 self.top = Mesh::new_rectangle(
-                    ctx,
+                    ctx.ggez,
                     DrawMode::fill(),
                     Rect::new(0.0, 0.0, width, 0x20 as f32),
                     BLACK,
@@ -755,7 +755,7 @@ impl Handler for Editor {
                     kind: GrabKind::Move,
                 }) = self.grab
                 {
-                    let mouse_pos = mouse::position(ctx);
+                    let mouse_pos = mouse::position(ctx.ggez);
                     use NodeKind::*;
                     let (node, _other_nodes) = match node_id.kind {
                         Transition => (
@@ -791,7 +791,7 @@ impl Handler for Editor {
                     [0.0, 0.25, 0.0, 1.0]
                 };
 
-                graphics::clear(ctx, color.into());
+                graphics::clear(ctx.ggez, color.into());
 
                 for (node, place) in self.place_nodes.iter_mut().zip(self.net.places()) {
                     for tid in place.next() {
@@ -801,13 +801,13 @@ impl Handler for Editor {
 
                         if next_node.pos != node.pos {
                             let line = Mesh::new_line(
-                                ctx,
+                                ctx.ggez,
                                 &[next_node.pos, node.pos],
                                 4.0,
                                 Color::new(1.0, 0.5, 0.0, 1.0),
                             )
                             .unwrap();
-                            graphics::draw(ctx, &line, DrawParam::default().dest(apos)).unwrap();
+                            graphics::draw(ctx.ggez, &line, DrawParam::default().dest(apos)).unwrap();
                         }
                     }
 
@@ -818,13 +818,13 @@ impl Handler for Editor {
 
                         if prev_node.pos != node.pos {
                             let line = Mesh::new_line(
-                                ctx,
+                                ctx.ggez,
                                 &[prev_node.pos, node.pos],
                                 4.0,
                                 Color::new(0.0, 0.5, 1.0, 1.0),
                             )
                             .unwrap();
-                            graphics::draw(ctx, &line, DrawParam::default().dest(apos)).unwrap();
+                            graphics::draw(ctx.ggez, &line, DrawParam::default().dest(apos)).unwrap();
                         }
                     }
                 }
@@ -839,13 +839,13 @@ impl Handler for Editor {
                     let mut text = Text::new(count.to_string());
                     text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
                     graphics::draw(
-                        ctx,
+                        ctx.ggez,
                         &self.circle,
                         DrawParam::default().dest(node.pos).color(place_color),
                     )
                     .unwrap();
                     graphics::draw(
-                        ctx,
+                        ctx.ggez,
                         &text,
                         DrawParam::default()
                             .dest(node.pos - Vector2::new(0x10 as f32, 0x8 as f32))
@@ -856,13 +856,13 @@ impl Handler for Editor {
 
                 for node in self.transition_nodes.iter() {
                     graphics::draw(
-                        ctx,
+                        ctx.ggez,
                         &self.rectangle,
                         DrawParam::default().dest(node.pos).color(WHITE),
                     )
                     .unwrap();
                     graphics::draw(
-                        ctx,
+                        ctx.ggez,
                         &node.text,
                         DrawParam::default()
                             .dest(node.pos - Vector2::new(0x40 as f32, 0x10 as f32))
@@ -875,8 +875,8 @@ impl Handler for Editor {
                     match edit {
                         Edit::File(_) => {
                             let text = Text::new(self.file_path.clone());
-                            graphics::draw(ctx, &self.top, DrawParam::default()).unwrap();
-                            graphics::draw(ctx, &text, DrawParam::default()).unwrap();
+                            graphics::draw(ctx.ggez, &self.top, DrawParam::default()).unwrap();
+                            graphics::draw(ctx.ggez, &text, DrawParam::default()).unwrap();
                         }
                         Edit::Nodes(nodes) => {
                             for node in nodes {
@@ -884,7 +884,7 @@ impl Handler for Editor {
                                     NodeEdit::Place(pid) => {
                                         let node = &self.place_nodes[*pid as usize];
                                         graphics::draw(
-                                            ctx,
+                                            ctx.ggez,
                                             &self.circle_outline,
                                             DrawParam::default().dest(node.pos),
                                         )
@@ -893,7 +893,7 @@ impl Handler for Editor {
                                     NodeEdit::Transition(tid, _) => {
                                         let node = &self.transition_nodes[*tid as usize];
                                         graphics::draw(
-                                            ctx,
+                                            ctx.ggez,
                                             &self.rectangle_outline,
                                             DrawParam::default().dest(node.pos),
                                         )
@@ -918,7 +918,7 @@ impl Handler for Editor {
                     };
                     let grab_pos = node.pos + grab_offset;
                     graphics::draw(
-                        ctx,
+                        ctx.ggez,
                         &self.circle,
                         DrawParam::default()
                             .dest(grab_pos)
@@ -928,9 +928,9 @@ impl Handler for Editor {
                     .unwrap();
                 }
 
-                let mouse_pos = mouse::position(ctx);
+                let mouse_pos = mouse::position(ctx.ggez);
                 graphics::draw(
-                    ctx,
+                    ctx.ggez,
                     &self.circle,
                     DrawParam::default()
                         .dest(mouse_pos)
@@ -939,7 +939,7 @@ impl Handler for Editor {
                 )
                 .unwrap();
 
-                graphics::present(ctx).unwrap();
+                graphics::present(ctx.ggez).unwrap();
             }
         }
     }

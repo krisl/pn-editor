@@ -4,7 +4,6 @@ pub use ggez::{
         keyboard::KeyCode,
         mouse::{self, MouseButton},
     },
-    Context,
 };
 
 use ggez::{
@@ -15,6 +14,10 @@ use ggez::{
 };
 
 use std::{env, path};
+
+pub struct Context<'a> {
+    pub ggez: &'a mut ggez::Context,
+}
 
 pub enum HandlerEvent {
     Resize {
@@ -37,24 +40,26 @@ pub enum HandlerEvent {
 }
 
 pub trait Handler {
-    fn handle(&mut self, ctx: &mut Context, event: HandlerEvent);
+    fn handle(&mut self, ctx: Context, event: HandlerEvent);
 }
 
 struct HandlerWrapper<T>(T);
 
 impl<T: Handler> EventHandler for HandlerWrapper<T> {
-    fn resize_event(&mut self, ctx: &mut Context, width: f32, height: f32) {
+    fn resize_event(&mut self, ctx: &mut ggez::Context, width: f32, height: f32) {
+        let ctx = Context { ggez: ctx };
         self.0.handle(ctx, HandlerEvent::Resize { width, height })
     }
 
     fn key_down_event(
         &mut self,
-        ctx: &mut Context,
+        ctx: &mut ggez::Context,
         keycode: KeyCode,
         _keymods: KeyMods,
         repeat: bool,
     ) {
         if !repeat {
+            let ctx = Context { ggez: ctx };
             self.0.handle(
                 ctx,
                 HandlerEvent::Key {
@@ -65,7 +70,8 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
         }
     }
 
-    fn key_up_event(&mut self, ctx: &mut Context, keycode: KeyCode, _keymods: KeyMods) {
+    fn key_up_event(&mut self, ctx: &mut ggez::Context, keycode: KeyCode, _keymods: KeyMods) {
+        let ctx = Context { ggez: ctx };
         self.0.handle(
             ctx,
             HandlerEvent::Key {
@@ -75,11 +81,19 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
         )
     }
 
-    fn text_input_event(&mut self, ctx: &mut Context, character: char) {
+    fn text_input_event(&mut self, ctx: &mut ggez::Context, character: char) {
+        let ctx = Context { ggez: ctx };
         self.0.handle(ctx, HandlerEvent::TextInput(character))
     }
 
-    fn mouse_button_down_event(&mut self, ctx: &mut Context, button: MouseButton, x: f32, y: f32) {
+    fn mouse_button_down_event(
+        &mut self,
+        ctx: &mut ggez::Context,
+        button: MouseButton,
+        x: f32,
+        y: f32,
+    ) {
+        let ctx = Context { ggez: ctx };
         self.0.handle(
             ctx,
             HandlerEvent::MouseClick {
@@ -90,7 +104,14 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
             },
         )
     }
-    fn mouse_button_up_event(&mut self, ctx: &mut Context, button: MouseButton, x: f32, y: f32) {
+    fn mouse_button_up_event(
+        &mut self,
+        ctx: &mut ggez::Context,
+        button: MouseButton,
+        x: f32,
+        y: f32,
+    ) {
+        let ctx = Context { ggez: ctx };
         self.0.handle(
             ctx,
             HandlerEvent::MouseClick {
@@ -102,11 +123,13 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
         )
     }
 
-    fn update(&mut self, ctx: &mut Context) -> GameResult<()> {
+    fn update(&mut self, ctx: &mut ggez::Context) -> GameResult<()> {
+        let ctx = Context { ggez: ctx };
         self.0.handle(ctx, HandlerEvent::Update);
         Ok(())
     }
-    fn draw(&mut self, ctx: &mut Context) -> GameResult<()> {
+    fn draw(&mut self, ctx: &mut ggez::Context) -> GameResult<()> {
+        let ctx = Context { ggez: ctx };
         self.0.handle(ctx, HandlerEvent::Draw);
         Ok(())
     }
@@ -117,7 +140,7 @@ pub fn context(
     height: f32,
     app_name: &'static str,
     user_name: &'static str,
-) -> (Context, EventsLoop) {
+) -> (ggez::Context, EventsLoop) {
     let resource_dir = if let Ok(manifest_dir) = env::var("CARGO_MANIFEST_DIR") {
         let mut path = path::PathBuf::from(manifest_dir);
         path.push("resources");
@@ -137,6 +160,6 @@ pub fn context(
         .expect("Build")
 }
 
-pub fn start<H: Handler>(handler: H, mut ctx: Context, mut event_loop: EventsLoop) {
+pub fn start<H: Handler>(handler: H, mut ctx: ggez::Context, mut event_loop: EventsLoop) {
     event::run(&mut ctx, &mut event_loop, &mut HandlerWrapper(handler)).expect("Execution");
 }
