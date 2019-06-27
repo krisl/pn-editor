@@ -115,7 +115,7 @@ struct Editor {
 }
 
 impl Editor {
-    fn new(ctx: Context<'_>) -> Editor {
+    fn new(mut ctx: Context<'_>) -> Editor {
         let net = Net::new();
 
         let place_nodes = Vec::new();
@@ -127,24 +127,18 @@ impl Editor {
             place_nodes,
             transition_nodes,
             window_size: Vector2::new(W as f32, H as f32),
-            circle: Mesh::new_circle(
-                ctx.ggez,
+            circle: ctx.new_circle(
                 DrawMode::fill(),
                 [0.0, 0.0],
                 0x10 as f32,
-                1.0,
-                WHITE,
-            )
-            .unwrap(),
-            circle_outline: Mesh::new_circle(
-                ctx.ggez,
+                [1.0, 1.0, 1.0, 1.0],
+            ),
+            circle_outline: ctx.new_circle(
                 DrawMode::stroke(4.0),
                 [0.0, 0.0],
                 0x10 as f32,
-                1.0,
-                BLACK,
-            )
-            .unwrap(),
+                [0.0, 0.0, 0.0, 1.0],
+            ),
             rectangle: Mesh::new_rectangle(
                 ctx.ggez,
                 DrawMode::fill(),

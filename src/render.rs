@@ -30,6 +30,16 @@ impl Context<'_> {
     pub fn draw<T: graphics::Drawable>(&mut self, object: &T, params: DrawParam) {
         graphics::draw(self.ggez, object, params).unwrap();
     }
+
+    pub fn new_circle(
+        &mut self,
+        mode: DrawMode,
+        offset: [f32; 2],
+        size: f32,
+        color: [f32; 4],
+    ) -> Mesh {
+        Mesh::new_circle(self.ggez, mode, offset, size, 1.0, color.into()).unwrap()
+    }
 }
 
 pub enum HandlerEvent {
