@@ -748,7 +748,7 @@ impl Handler for Editor {
                     kind: GrabKind::Move,
                 }) = self.grab
                 {
-                    let mouse_pos = mouse::position(ctx.ggez);
+                    let mouse_pos = ctx.mouse_pos();
                     use NodeKind::*;
                     let (node, _other_nodes) = match node_id.kind {
                         Transition => (
@@ -909,7 +909,7 @@ impl Handler for Editor {
                     )
                 }
 
-                let mouse_pos = mouse::position(ctx.ggez);
+                let mouse_pos = ctx.mouse_pos();
                 ctx.draw(
                     &self.circle,
                     DrawParam::default()

@@ -2,7 +2,7 @@ pub use ggez::{
     graphics::{Align, Color, DrawMode, DrawParam, Mesh, Rect, Text, BLACK, WHITE},
     input::{
         keyboard::KeyCode,
-        mouse::{self, MouseButton},
+        mouse::MouseButton,
     },
 };
 
@@ -10,7 +10,7 @@ use ggez::{
     conf::WindowMode,
     event::{self, EventHandler, EventsLoop},
     graphics,
-    input::keyboard::KeyMods,
+    input::{keyboard::KeyMods, mouse},
     ContextBuilder, GameResult,
 };
 
@@ -59,6 +59,10 @@ impl Context<'_> {
             color.into(),
         )
         .unwrap()
+    }
+
+    pub fn mouse_pos(&self) -> [f32; 2] {
+        mouse::position(self.ggez).into()
     }
 }
 
