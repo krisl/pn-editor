@@ -19,6 +19,15 @@ pub struct Context<'a> {
     pub ggez: &'a mut ggez::Context,
 }
 
+impl Context<'_> {
+    pub fn clear(&mut self, color: [f32; 4]) {
+        graphics::clear(self.ggez, color.into());
+    }
+    pub fn present(&mut self) {
+        graphics::present(self.ggez).unwrap();
+    }
+}
+
 pub enum HandlerEvent {
     Resize {
         width: f32,

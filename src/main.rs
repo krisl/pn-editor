@@ -320,7 +320,7 @@ impl Editor {
 }
 
 impl Handler for Editor {
-    fn handle(&mut self, ctx: Context, event: HandlerEvent) {
+    fn handle(&mut self, mut ctx: Context, event: HandlerEvent) {
         use HandlerEvent::*;
         match event {
             Resize { width, height } => {
@@ -790,8 +790,8 @@ impl Handler for Editor {
                 } else {
                     [0.0, 0.25, 0.0, 1.0]
                 };
-
-                graphics::clear(ctx.ggez, color.into());
+                
+                ctx.clear(color);
 
                 for (node, place) in self.place_nodes.iter_mut().zip(self.net.places()) {
                     for tid in place.next() {
@@ -939,7 +939,7 @@ impl Handler for Editor {
                 )
                 .unwrap();
 
-                graphics::present(ctx.ggez).unwrap();
+                ctx.present()
             }
         }
     }
