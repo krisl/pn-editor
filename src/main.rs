@@ -54,7 +54,7 @@ enum FileAction {
     Load,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 enum NodeEdit {
     Place(usize),
     Transition(usize, String),
@@ -707,11 +707,6 @@ impl Handler for Editor {
                             ),
                             Place => NodeEdit::Place(node_id.index),
                         };
-                        if let (true, Some(Edit::Nodes(nodes))) = (self.ctrl, &mut self.edit) {
-                            nodes.push(new_node);
-                        } else {
-                            self.edit = Some(Edit::Nodes(vec![new_node]));
-                        }
                         let (mut node_id, pos) = (node_id, node.pos);
                         if let NetKind::Default(net) = &mut self.net {
                             use NodeKind::*;
@@ -736,6 +731,22 @@ impl Handler for Editor {
                                 offset: grab_offset,
                                 kind: grab_kind,
                             });
+                        }
+                        if let (true, Some(Edit::Nodes(nodes))) = (self.ctrl, &mut self.edit) {
+                            let mut found = false;
+                            for (i, node) in nodes.iter().enumerate() {
+                                if *node == new_node {
+                                    nodes.remove(i);
+                                    found = true;
+                                    self.grab = None;
+                                    break;
+                                }
+                            }
+                            if !found {
+                                nodes.push(new_node);
+                            }
+                        } else {
+                            self.edit = Some(Edit::Nodes(vec![new_node]));
                         }
                     }
                 } else if self.ctrl {
@@ -789,21 +800,24 @@ impl Handler for Editor {
                 {
                     let mouse_pos = ctx.mouse_pos();
                     use NodeKind::*;
-                    let (node, _other_nodes) = match node_id.kind {
-                        Transition => (
-                            &mut self.transition_nodes[node_id.index],
-                            &mut self.place_nodes,
-                        ),
-                        Place => (
-                            &mut self.place_nodes[node_id.index],
-                            &mut self.transition_nodes,
-                        ),
+                    let node = match node_id.kind {
+                        Transition => &mut self.transition_nodes[node_id.index],
+                        Place => &mut self.place_nodes[node_id.index],
                     };
                     let grab_pos = node.pos + grab_offset;
                     let accvec: Vector2<f32> =
                         (Into::<Point2<f32>>::into(mouse_pos) - grab_pos) / 4 as f32;
 
-                    node.vel += accvec;
+                    if let Some(Edit::Nodes(nodes)) = &self.edit {
+                        for node in nodes {
+                            use NodeEdit::*;
+                            let node = match node {
+                                Place(index) => &mut self.place_nodes[*index],
+                                Transition(index, _) => &mut self.transition_nodes[*index],
+                            };
+                            node.vel += accvec;
+                        }
+                    }
                 }
 
                 for node in self
