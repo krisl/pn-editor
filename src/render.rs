@@ -1,9 +1,6 @@
 pub use ggez::{
     graphics::{Align, Color, DrawMode, DrawParam, Mesh, Rect, Text, BLACK, WHITE},
-    input::{
-        keyboard::KeyCode,
-        mouse::MouseButton,
-    },
+    input::{keyboard::KeyCode, mouse::MouseButton},
 };
 
 use ggez::{

@@ -580,27 +580,31 @@ impl Handler for Editor {
                                 if connect_node.kind != node_id.kind {
                                     use NodeKind::*;
                                     match node_id.kind {
-                                        Place => if self.ctrl {
-                                            net.disconnect_in(
-                                                connect_node.index as u32,
-                                                node_id.index as u32,
-                                            );
-                                        } else {
-                                            net.connect_in(
-                                                connect_node.index as u32,
-                                                node_id.index as u32,
-                                            );
+                                        Place => {
+                                            if self.ctrl {
+                                                net.disconnect_in(
+                                                    connect_node.index as u32,
+                                                    node_id.index as u32,
+                                                );
+                                            } else {
+                                                net.connect_in(
+                                                    connect_node.index as u32,
+                                                    node_id.index as u32,
+                                                );
+                                            }
                                         }
-                                        Transition => if self.ctrl {
-                                            net.disconnect_out(
-                                                node_id.index as u32,
-                                                connect_node.index as u32,
-                                            );
-                                        } else {
-                                            net.connect_out(
-                                                node_id.index as u32,
-                                                connect_node.index as u32,
-                                            );
+                                        Transition => {
+                                            if self.ctrl {
+                                                net.disconnect_out(
+                                                    node_id.index as u32,
+                                                    connect_node.index as u32,
+                                                );
+                                            } else {
+                                                net.connect_out(
+                                                    node_id.index as u32,
+                                                    connect_node.index as u32,
+                                                );
+                                            }
                                         }
                                     };
                                 } else {
@@ -617,17 +621,21 @@ impl Handler for Editor {
                                     };
                                     let new_pos = node_pos + (other_pos - node_pos) / 2.0;
                                     match node_id.kind {
-                                        Place => if self.ctrl {
-                                        } else {
-                                            net.connect_in(new_id, node_id.index as u32);
-                                            net.connect_out(new_id, connect_node.index as u32);
-                                            self.add_transition(new_id as usize, new_pos);
+                                        Place => {
+                                            if self.ctrl {
+                                            } else {
+                                                net.connect_in(new_id, node_id.index as u32);
+                                                net.connect_out(new_id, connect_node.index as u32);
+                                                self.add_transition(new_id as usize, new_pos);
+                                            }
                                         }
-                                        Transition => if self.ctrl {
-                                        } else {
-                                            net.connect_in(connect_node.index as u32, new_id);
-                                            net.connect_out(node_id.index as u32, new_id);
-                                            self.add_place(new_id as usize, new_pos);
+                                        Transition => {
+                                            if self.ctrl {
+                                            } else {
+                                                net.connect_in(connect_node.index as u32, new_id);
+                                                net.connect_out(node_id.index as u32, new_id);
+                                                self.add_place(new_id as usize, new_pos);
+                                            }
                                         }
                                     }
                                 }
