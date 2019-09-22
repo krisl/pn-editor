@@ -354,6 +354,21 @@ impl Handler for Editor {
                             }
                         }
                     }
+                    Delete => {
+                        if let Some(Edit::Nodes(nodes)) = &mut self.edit {
+                            for node in nodes {
+                                if let NetKind::Default(net) = &mut self.net {
+                                    match node {
+                                        NodeEdit::Place(pid) => net.remove_place(*pid as u32),
+                                        NodeEdit::Transition(tid, name) => {
+                                            net.remove_transition(*tid as u32);
+                                            name.clear()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     _ => (),
                 }
                 if self.ctrl {
