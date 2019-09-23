@@ -54,7 +54,7 @@ enum FileAction {
     Load,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 enum NodeEdit {
     Place(usize),
     Transition(usize, String),
@@ -715,33 +715,59 @@ impl Handler for Editor {
                             ),
                             Place => NodeEdit::Place(node_id.index),
                         };
-                        let (mut node_id, pos) = (node_id, node.pos);
+                        if let (true, Some(Edit::Nodes(nodes))) = (self.shift, &mut self.edit) {
+                            nodes.push(new_node.clone());
+                        }
                         if let NetKind::Default(net) = &mut self.net {
-                            use NodeKind::*;
                             if self.shift && !special {
-                                match node_id.kind {
-                                    Transition => {
-                                        node_id.index =
-                                            net.duplicate_transition(node_id.index as u32) as usize;
-                                        let transition = self.add_transition(node_id.index, pos);
-                                        self.edit = Some(Edit::Nodes(vec![transition]));
+                                if let Some(Edit::Nodes(nodes)) = &mut self.edit {
+                                    let mut node_infos = Vec::new();
+                                    for node in nodes {
+                                        use NodeEdit::*;
+                                        let node_info = match node {
+                                            Transition(id, _) => {
+                                                let index =
+                                                    net.duplicate_transition(*id as u32) as usize;
+                                                let pos = self.transition_nodes[*id].pos;
+                                                let node_id = NodeId { kind: NodeKind::Transition, index };
+                                                (node_id, pos)
+                                            }
+                                            Place(id) => {
+                                                let index =
+                                                    net.duplicate_place(*id as u32) as usize;
+                                                let pos = self.place_nodes[*id].pos;
+                                                let node_id = NodeId { kind: NodeKind::Place, index };
+                                                (node_id, pos)
+                                            }
+                                        };
+                                        node_infos.push(node_info);
                                     }
-                                    Place => {
-                                        node_id.index =
-                                            net.duplicate_place(node_id.index as u32) as usize;
-                                        if let Some(place) = self.add_place(node_id.index, pos) {
-                                            self.edit = Some(Edit::Nodes(vec![place]));
+                                    let mut new_nodes = Vec::new();
+                                    for (node_id, pos) in node_infos {
+                                        use NodeKind::*;
+                                        match node_id.kind {
+                                            Transition => {
+                                                let transition = self.add_transition(node_id.index, pos);
+                                                new_nodes.push(transition);
+                                            }
+                                            Place => {
+                                                if let Some(place) = self.add_place(node_id.index, pos) {
+                                                    new_nodes.push(place);
+                                                }
+                                            }
                                         }
                                     }
+                                    self.edit = Some(Edit::Nodes(new_nodes));
                                 }
+                            } else {
+                                use GrabKind::*;
+                                let grab_kind = if special { Connect } else { Move };
+                                self.grab = Some(Grab {
+                                    node: node_id,
+                                    offset: grab_offset,
+                                    kind: grab_kind,
+                                });
                             }
-                            use GrabKind::*;
-                            let grab_kind = if special { Connect } else { Move };
-                            self.grab = Some(Grab {
-                                node: node_id,
-                                offset: grab_offset,
-                                kind: grab_kind,
-                            });
                         }
                         if let (true, Some(Edit::Nodes(nodes))) = (self.ctrl, &mut self.edit) {
                             let mut found = false;
@@ -756,7 +782,7 @@ impl Handler for Editor {
                             if !found {
                                 nodes.push(new_node);
                             }
-                        } else {
+                        } else if !self.shift {
                             self.edit = Some(Edit::Nodes(vec![new_node]));
                         }
                     }
