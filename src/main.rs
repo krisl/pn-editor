@@ -845,23 +845,15 @@ impl Handler for Editor {
                     }
                 } else if self.ctrl {
                     if let NetKind::Default(net) = &mut self.net {
-                        let node_id = if special {
+                        if special {
                             let pid = net.add_place() as usize;
                             if let Some(place) = self.add_place(pid, Point2::new(x, y)) {
                                 self.edit = Some(Edit::Nodes(vec![place]));
-                            }
-                            NodeId {
-                                kind: NodeKind::Place,
-                                index: pid,
                             }
                         } else {
                             let tid = net.add_transition() as usize;
                             let transition = self.add_transition(tid, Point2::new(x, y));
                             self.edit = Some(Edit::Nodes(vec![transition]));
-                            NodeId {
-                                kind: NodeKind::Transition,
-                                index: tid,
-                            }
                         };
                         self.grab = Some(Grab {
                             pos: Point2::new(x, y),
