@@ -101,8 +101,10 @@ struct Editor {
     window_size: Vector2<f32>,
     circle: Mesh,
     circle_outline: Mesh,
+    circle_marked: Mesh,
     rectangle: Mesh,
     rectangle_outline: Mesh,
+    rectangle_marked: Mesh,
     top: Mesh,
     edit: Option<Edit>,
     grab: Option<Grab>,
@@ -121,6 +123,11 @@ impl Editor {
 
         let transition_nodes = Vec::new();
 
+        let outline_color = [0.0, 0.0, 0.0, 1.0];
+        let outline_stroke = 1.5;
+        let marked_color = [1.0, 0.5, 0.0, 1.0];
+        let marked_stroke = 3.0;
+
         Editor {
             net: NetKind::Default(net),
             place_nodes,
@@ -133,10 +140,16 @@ impl Editor {
                 [1.0, 1.0, 1.0, 1.0],
             ),
             circle_outline: ctx.new_circle(
-                DrawMode::stroke(4.0),
+                DrawMode::stroke(outline_stroke),
                 [0.0, 0.0],
                 0x10 as f32,
-                [0.0, 0.0, 0.0, 1.0],
+                outline_color,
+            ),
+            circle_marked: ctx.new_circle(
+                DrawMode::stroke(marked_stroke),
+                [0.0, 0.0],
+                0x10 as f32,
+                marked_color,
             ),
             rectangle: ctx.new_rectangle(
                 DrawMode::fill(),
@@ -144,9 +157,14 @@ impl Editor {
                 [1.0, 1.0, 1.0, 1.0],
             ),
             rectangle_outline: ctx.new_rectangle(
-                DrawMode::stroke(4.0),
+                DrawMode::stroke(outline_stroke),
                 Rect::new(-0x40 as f32, -0x10 as f32, 0x80 as f32, 0x20 as f32),
-                [0.0, 0.0, 0.0, 1.0],
+                outline_color,
+            ),
+            rectangle_marked: ctx.new_rectangle(
+                DrawMode::stroke(marked_stroke),
+                Rect::new(-0x40 as f32, -0x10 as f32, 0x80 as f32, 0x20 as f32),
+                marked_color,
             ),
             top: ctx.new_rectangle(
                 DrawMode::fill(),
@@ -580,8 +598,14 @@ impl Handler for Editor {
                             for node in nodes {
                                 use NodeEdit::*;
                                 let node_id = match node {
-                                    Place(index) => NodeId { kind: NodeKind::Place, index: *index },
-                                    Transition(index, _) => NodeId { kind: NodeKind::Transition, index: *index },
+                                    Place(index) => NodeId {
+                                        kind: NodeKind::Place,
+                                        index: *index,
+                                    },
+                                    Transition(index, _) => NodeId {
+                                        kind: NodeKind::Transition,
+                                        index: *index,
+                                    },
                                 };
                                 node_ids.push(node_id);
                             }
@@ -637,17 +661,26 @@ impl Handler for Editor {
                                                 if self.ctrl {
                                                 } else {
                                                     net.connect_in(new_id, node_id.index as u32);
-                                                    net.connect_out(new_id, connect_node.index as u32);
-                                                    let transition = self.add_transition(new_id as usize, new_pos);
+                                                    net.connect_out(
+                                                        new_id,
+                                                        connect_node.index as u32,
+                                                    );
+                                                    let transition = self
+                                                        .add_transition(new_id as usize, new_pos);
                                                     self.edit = Some(Edit::Nodes(vec![transition]));
                                                 }
                                             }
                                             Transition => {
                                                 if self.ctrl {
                                                 } else {
-                                                    net.connect_in(connect_node.index as u32, new_id);
+                                                    net.connect_in(
+                                                        connect_node.index as u32,
+                                                        new_id,
+                                                    );
                                                     net.connect_out(node_id.index as u32, new_id);
-                                                    if let Some(place) = self.add_place(new_id as usize, new_pos) {
+                                                    if let Some(place) =
+                                                        self.add_place(new_id as usize, new_pos)
+                                                    {
                                                         self.edit = Some(Edit::Nodes(vec![place]));
                                                     }
                                                 }
@@ -662,13 +695,18 @@ impl Handler for Editor {
                                         Place => {
                                             let connect_id = net.add_transition();
                                             net.connect_in(connect_id, node_id.index as u32);
-                                            let transition = self.add_transition(connect_id as usize, Point2::new(x, y));
+                                            let transition = self.add_transition(
+                                                connect_id as usize,
+                                                Point2::new(x, y),
+                                            );
                                             self.edit = Some(Edit::Nodes(vec![transition]));
                                         }
                                         Transition => {
                                             let connect_id = net.add_place();
                                             net.connect_out(node_id.index as u32, connect_id);
-                                            if let Some(place) = self.add_place(connect_id as usize, Point2::new(x, y)) {
+                                            if let Some(place) = self
+                                                .add_place(connect_id as usize, Point2::new(x, y))
+                                            {
                                                 self.edit = Some(Edit::Nodes(vec![place]));
                                             }
                                         }
@@ -740,14 +778,20 @@ impl Handler for Editor {
                                                 let index =
                                                     net.duplicate_transition(*id as u32) as usize;
                                                 let pos = self.transition_nodes[*id].pos;
-                                                let node_id = NodeId { kind: NodeKind::Transition, index };
+                                                let node_id = NodeId {
+                                                    kind: NodeKind::Transition,
+                                                    index,
+                                                };
                                                 (node_id, pos)
                                             }
                                             Place(id) => {
                                                 let index =
                                                     net.duplicate_place(*id as u32) as usize;
                                                 let pos = self.place_nodes[*id].pos;
-                                                let node_id = NodeId { kind: NodeKind::Place, index };
+                                                let node_id = NodeId {
+                                                    kind: NodeKind::Place,
+                                                    index,
+                                                };
                                                 (node_id, pos)
                                             }
                                         };
@@ -758,11 +802,14 @@ impl Handler for Editor {
                                         use NodeKind::*;
                                         match node_id.kind {
                                             Transition => {
-                                                let transition = self.add_transition(node_id.index, pos);
+                                                let transition =
+                                                    self.add_transition(node_id.index, pos);
                                                 new_nodes.push(transition);
                                             }
                                             Place => {
-                                                if let Some(place) = self.add_place(node_id.index, pos) {
+                                                if let Some(place) =
+                                                    self.add_place(node_id.index, pos)
+                                                {
                                                     new_nodes.push(place);
                                                 }
                                             }
@@ -936,6 +983,10 @@ impl Handler for Editor {
                         DrawParam::default().dest(node.pos).color(place_color),
                     );
                     ctx.draw(
+                        &self.circle_outline,
+                        DrawParam::default().dest(node.pos).color(place_color),
+                    );
+                    ctx.draw(
                         &text,
                         DrawParam::default()
                             .dest(node.pos - Vector2::new(0x10 as f32, 0x8 as f32))
@@ -946,6 +997,10 @@ impl Handler for Editor {
                 for node in self.transition_nodes.iter() {
                     ctx.draw(
                         &self.rectangle,
+                        DrawParam::default().dest(node.pos).color(WHITE),
+                    );
+                    ctx.draw(
+                        &self.rectangle_outline,
                         DrawParam::default().dest(node.pos).color(WHITE),
                     );
                     ctx.draw(
@@ -969,14 +1024,14 @@ impl Handler for Editor {
                                     NodeEdit::Place(pid) => {
                                         let node = &self.place_nodes[*pid as usize];
                                         ctx.draw(
-                                            &self.circle_outline,
+                                            &self.circle_marked,
                                             DrawParam::default().dest(node.pos),
                                         )
                                     }
                                     NodeEdit::Transition(tid, _) => {
                                         let node = &self.transition_nodes[*tid as usize];
                                         ctx.draw(
-                                            &self.rectangle_outline,
+                                            &self.rectangle_marked,
                                             DrawParam::default().dest(node.pos),
                                         )
                                     }
@@ -986,11 +1041,7 @@ impl Handler for Editor {
                     }
                 }
 
-                if let Some(Grab {
-                    pos: grab_pos,
-                    ..
-                }) = self.grab
-                {
+                if let Some(Grab { pos: grab_pos, .. }) = self.grab {
                     ctx.draw(
                         &self.circle,
                         DrawParam::default()
