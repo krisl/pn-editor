@@ -211,7 +211,7 @@ impl Editor {
         self.simulation = None;
     }
 
-    fn add_transition(&mut self, tid: usize, pos: Point2<f32>) {
+    fn add_transition(&mut self, tid: usize, pos: Point2<f32>) -> NodeEdit {
         let name = if tid == 0 {
             "Intro".to_string()
         } else {
@@ -220,15 +220,17 @@ impl Editor {
         let mut text = Text::new(name.clone());
         text.set_bounds(Point2::new(0x80 as f32, 0x20 as f32), Align::Center);
         self.transition_nodes.push(Node::new(pos, text));
-        self.edit = Some(Edit::Nodes(vec![NodeEdit::Transition(tid, name)]));
+        NodeEdit::Transition(tid, name)
     }
 
-    fn add_place(&mut self, pid: usize, pos: Point2<f32>) {
+    fn add_place(&mut self, pid: usize, pos: Point2<f32>) -> Option<NodeEdit> {
         if let NetKind::Default(net) = &self.net {
             let mut text = Text::new(net.initial_token_counts()[pid].to_string());
             text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
             self.place_nodes.push(Node::new(pos, text));
-            self.edit = Some(Edit::Nodes(vec![NodeEdit::Place(pid)]));
+            Some(NodeEdit::Place(pid))
+        } else {
+            None
         }
     }
 
@@ -626,7 +628,8 @@ impl Handler for Editor {
                                             } else {
                                                 net.connect_in(new_id, node_id.index as u32);
                                                 net.connect_out(new_id, connect_node.index as u32);
-                                                self.add_transition(new_id as usize, new_pos);
+                                                let transition = self.add_transition(new_id as usize, new_pos);
+                                                self.edit = Some(Edit::Nodes(vec![transition]));
                                             }
                                         }
                                         Transition => {
@@ -634,7 +637,9 @@ impl Handler for Editor {
                                             } else {
                                                 net.connect_in(connect_node.index as u32, new_id);
                                                 net.connect_out(node_id.index as u32, new_id);
-                                                self.add_place(new_id as usize, new_pos);
+                                                if let Some(place) = self.add_place(new_id as usize, new_pos) {
+                                                    self.edit = Some(Edit::Nodes(vec![place]));
+                                                }
                                             }
                                         }
                                     }
@@ -647,12 +652,15 @@ impl Handler for Editor {
                                     Place => {
                                         let connect_id = net.add_transition();
                                         net.connect_in(connect_id, node_id.index as u32);
-                                        self.add_transition(connect_id as usize, Point2::new(x, y));
+                                        let transition = self.add_transition(connect_id as usize, Point2::new(x, y));
+                                        self.edit = Some(Edit::Nodes(vec![transition]));
                                     }
                                     Transition => {
                                         let connect_id = net.add_place();
                                         net.connect_out(node_id.index as u32, connect_id);
-                                        self.add_place(connect_id as usize, Point2::new(x, y));
+                                        if let Some(place) = self.add_place(connect_id as usize, Point2::new(x, y)) {
+                                            self.edit = Some(Edit::Nodes(vec![place]));
+                                        }
                                     }
                                 }
                             }
@@ -715,12 +723,15 @@ impl Handler for Editor {
                                     Transition => {
                                         node_id.index =
                                             net.duplicate_transition(node_id.index as u32) as usize;
-                                        self.add_transition(node_id.index, pos);
+                                        let transition = self.add_transition(node_id.index, pos);
+                                        self.edit = Some(Edit::Nodes(vec![transition]));
                                     }
                                     Place => {
                                         node_id.index =
                                             net.duplicate_place(node_id.index as u32) as usize;
-                                        self.add_place(node_id.index, pos);
+                                        if let Some(place) = self.add_place(node_id.index, pos) {
+                                            self.edit = Some(Edit::Nodes(vec![place]));
+                                        }
                                     }
                                 }
                             }
@@ -752,18 +763,21 @@ impl Handler for Editor {
                 } else if self.ctrl {
                     if let NetKind::Default(net) = &mut self.net {
                         let node_id = if special {
-                            let place = net.add_place() as usize;
-                            self.add_place(place, Point2::new(x, y));
+                            let pid = net.add_place() as usize;
+                            if let Some(place) = self.add_place(pid, Point2::new(x, y)) {
+                                self.edit = Some(Edit::Nodes(vec![place]));
+                            }
                             NodeId {
                                 kind: NodeKind::Place,
-                                index: place,
+                                index: pid,
                             }
                         } else {
-                            let transition = net.add_transition() as usize;
-                            self.add_transition(transition, Point2::new(x, y));
+                            let tid = net.add_transition() as usize;
+                            let transition = self.add_transition(tid, Point2::new(x, y));
+                            self.edit = Some(Edit::Nodes(vec![transition]));
                             NodeId {
                                 kind: NodeKind::Transition,
-                                index: transition,
+                                index: tid,
                             }
                         };
                         self.grab = Some(Grab {
