@@ -3,7 +3,7 @@ use render::*;
 
 use nalgebra::{Point2, Vector2};
 
-use pns::{Net, SimulatedNet, State};
+use pns::{Net, SimulatedNet, State, SafeNet, DynamicNet};
 
 use std::{
     fs::File,
@@ -66,23 +66,6 @@ enum Edit {
     File(FileAction),
 }
 
-#[derive(Debug)]
-enum NetKind {
-    Default(Net),
-    Simulated(SimulatedNet),
-}
-
-impl std::ops::Deref for NetKind {
-    type Target = Net;
-    fn deref(&self) -> &Net {
-        use NetKind::*;
-        match self {
-            Default(net) => net,
-            Simulated(net) => net,
-        }
-    }
-}
-
 #[derive(Copy, Clone)]
 struct NodeId {
     kind: NodeKind,
@@ -95,7 +78,7 @@ struct Grab {
 }
 
 struct Editor {
-    net: NetKind,
+    net: DynamicNet,
     place_nodes: Vec<Node>,
     transition_nodes: Vec<Node>,
     window_size: Vector2<f32>,
@@ -129,7 +112,7 @@ impl Editor {
         let marked_stroke = 3.0;
 
         Editor {
-            net: NetKind::Default(net),
+            net: net.dynamic(),
             place_nodes,
             transition_nodes,
             window_size: Vector2::new(W as f32, H as f32),
@@ -181,7 +164,7 @@ impl Editor {
         }
     }
 
-    fn reset<T: IntoIterator<Item = String>>(&mut self, net: Net, names: T) {
+    fn reset<Net: SafeNet, T: IntoIterator<Item = String>>(&mut self, net: Net, names: T) {
         let mut names = names.into_iter();
         let places = net.places();
         let mut place_nodes = Vec::with_capacity(places.len());
@@ -205,7 +188,7 @@ impl Editor {
             place_nodes.push(node);
         }
 
-        for i in 0..(net.transition_count as usize) {
+        for i in 0..(net.transitions().len() as usize) {
             let name = names.next().unwrap_or(String::new());
             let mut text = Text::new(name);
             text.set_bounds(Point2::new(0x80 as f32, 0x20 as f32), Align::Center);
@@ -220,7 +203,7 @@ impl Editor {
             transition_nodes.push(node);
         }
 
-        self.net = NetKind::Default(net);
+        self.net = net.dynamic();
 
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;
@@ -240,15 +223,12 @@ impl Editor {
         NodeEdit::Transition(tid, name)
     }
 
-    fn add_place(&mut self, pid: usize, pos: Point2<f32>) -> Option<NodeEdit> {
-        if let NetKind::Default(net) = &self.net {
-            let mut text = Text::new(net.initial_token_counts()[pid].to_string());
-            text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
-            self.place_nodes.push(Node::new(pos, text));
-            Some(NodeEdit::Place(pid))
-        } else {
-            None
-        }
+    fn add_place(&mut self, pid: usize, pos: Point2<f32>) -> NodeEdit {
+        let net = &mut self.net;
+        let mut text = Text::new(net.safe().initial_token_counts()[pid].to_string());
+        text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
+        self.place_nodes.push(Node::new(pos, text));
+        NodeEdit::Place(pid)
     }
 
     fn click_info(&mut self, pos: Point2<f32>) -> Option<NodeId> {
@@ -277,9 +257,9 @@ impl Editor {
     }
 
     fn switch_mode(&mut self) {
-        use NetKind::*;
+        use DynamicNet::*;
         if let Some(index) = &mut self.simulation {
-            if let NetKind::Simulated(net) = &self.net {
+            if let Simulated(net) = &self.net {
                 *index += 1;
                 if *index == net.len() {
                     *index = 0;
@@ -301,10 +281,10 @@ impl Editor {
 
     fn switch_simulation(&mut self) {
         self.grab = None;
-        if let NetKind::Default(_) = self.net {
+        if let DynamicNet::Default(_) = self.net {
             self.switch_mode();
         }
-        if let NetKind::Simulated(net) = &mut self.net {
+        if let DynamicNet::Simulated(net) = &mut self.net {
             if let Some(_index) = self.simulation {
                 self.simulation = None;
             } else {
@@ -317,18 +297,18 @@ impl Editor {
     }
 
     fn token_count(&self, index: usize) -> u32 {
-        if let (NetKind::Simulated(net), Some(state_index)) = (&self.net, self.simulation) {
+        if let (DynamicNet::Simulated(net), Some(state_index)) = (&self.net, self.simulation) {
             net.states()[state_index].token_counts()[index]
         } else {
-            self.net.initial_token_counts()[index]
+            self.net.safe().initial_token_counts()[index]
         }
     }
 
     fn is_simulated(&self) -> bool {
-        use NetKind::*;
-        match self.net {
-            Simulated(_) => true,
-            _ => false,
+        if let Some(_) = self.net.simulated() {
+            true
+        } else {
+            false
         }
     }
 }
@@ -360,15 +340,14 @@ impl Handler for Editor {
                         if let Some(Edit::Nodes(nodes)) = &self.edit {
                             for node in nodes {
                                 if let &NodeEdit::Place(pid) = node {
-                                    if let NetKind::Default(net) = &mut self.net {
-                                        let new_count = net.start(pid as u32, 1);
-                                        let mut text = Text::new(new_count.to_string());
-                                        text.set_bounds(
-                                            Point2::new(0x20 as f32, 0x20 as f32),
-                                            Align::Center,
-                                        );
-                                        self.place_nodes[pid].text = text;
-                                    }
+                                    let net = self.net.safe_mut();
+                                    let new_count = net.start(pid as u32, 1);
+                                    let mut text = Text::new(new_count.to_string());
+                                    text.set_bounds(
+                                        Point2::new(0x20 as f32, 0x20 as f32),
+                                        Align::Center,
+                                    );
+                                    self.place_nodes[pid].text = text;
                                 }
                             }
                         }
@@ -376,10 +355,10 @@ impl Handler for Editor {
                     Delete => {
                         if let Some(Edit::Nodes(nodes)) = &mut self.edit {
                             for node in nodes {
-                                if let NetKind::Default(net) = &mut self.net {
-                                    match node {
-                                        NodeEdit::Place(pid) => net.remove_place(*pid as u32),
-                                        NodeEdit::Transition(tid, name) => {
+                                match node {
+                                    NodeEdit::Place(pid) => self.net.safe_mut().remove_place(*pid as u32),
+                                    NodeEdit::Transition(tid, name) => {
+                                        if let Some(net) = self.net.default_mut() {
                                             net.remove_transition(*tid as u32);
                                             name.clear()
                                         }
@@ -398,7 +377,7 @@ impl Handler for Editor {
                         R => self.reset(Net::new(), Vec::new()),
                         P => self.switch_simulation(),
                         A => {
-                            if let NetKind::Simulated(net) = &mut self.net {
+                            if let DynamicNet::Simulated(net) = &mut self.net {
                                 net.add_state();
                                 self.simulation = Some(net.states().len() - 1);
                             }
@@ -427,7 +406,7 @@ impl Handler for Editor {
                         use FileAction::*;
                         if let Some(index) = self.simulation {
                             let pni = format!("{}.pni", self.file_path);
-                            if let NetKind::Simulated(net) = &mut self.net {
+                            if let DynamicNet::Simulated(net) = &mut self.net {
                                 match action {
                                     Save => {
                                         net.states()[index].save(&pni);
@@ -453,34 +432,33 @@ impl Handler for Editor {
 
                             match action {
                                 Save => {
-                                    if let NetKind::Default(net) = &self.net {
-                                        if let (Ok(mut keys), Ok(mut layout)) =
-                                            (File::create(pnk), File::create(pnl))
-                                        {
-                                            net.save(&pns);
-                                            for node in self.transition_nodes.iter() {
-                                                let line = &node.text.fragments()[0].text;
-                                                let _failed = writeln!(keys, "{}", line);
-                                                unsafe {
-                                                    let _failed =
-                                                        layout.write_all(&std::mem::transmute::<
-                                                            _,
-                                                            [u8; 8],
-                                                        >(
-                                                            node.pos
-                                                        ));
-                                                }
+                                    let net = self.net.safe();
+                                    if let (Ok(mut keys), Ok(mut layout)) =
+                                        (File::create(pnk), File::create(pnl))
+                                    {
+                                        net.save(&pns);
+                                        for node in self.transition_nodes.iter() {
+                                            let line = &node.text.fragments()[0].text;
+                                            let _failed = writeln!(keys, "{}", line);
+                                            unsafe {
+                                                let _failed =
+                                                    layout.write_all(&std::mem::transmute::<
+                                                        _,
+                                                        [u8; 8],
+                                                    >(
+                                                        node.pos
+                                                    ));
                                             }
-                                            for node in self.place_nodes.iter() {
-                                                unsafe {
-                                                    let _failed =
-                                                        layout.write_all(&std::mem::transmute::<
-                                                            _,
-                                                            [u8; 8],
-                                                        >(
-                                                            node.pos
-                                                        ));
-                                                }
+                                        }
+                                        for node in self.place_nodes.iter() {
+                                            unsafe {
+                                                let _failed =
+                                                    layout.write_all(&std::mem::transmute::<
+                                                        _,
+                                                        [u8; 8],
+                                                    >(
+                                                        node.pos
+                                                    ));
                                             }
                                         }
                                     }
@@ -612,54 +590,58 @@ impl Handler for Editor {
                         }
                         for node_id in node_ids {
                             if let Some(connect_node) = self.click_info(Point2::new(x, y)) {
-                                if let NetKind::Default(net) = &mut self.net {
-                                    if connect_node.kind != node_id.kind {
-                                        use NodeKind::*;
-                                        match node_id.kind {
-                                            Place => {
-                                                if self.ctrl {
-                                                    net.disconnect_in(
-                                                        connect_node.index as u32,
-                                                        node_id.index as u32,
-                                                    );
-                                                } else {
+                                if connect_node.kind != node_id.kind {
+                                    use NodeKind::*;
+                                    match node_id.kind {
+                                        Place => {
+                                            if self.ctrl {
+                                                self.net.safe_mut().disconnect_in(
+                                                    connect_node.index as u32,
+                                                    node_id.index as u32,
+                                                );
+                                            } else {
+                                                if let Some(net) = self.net.default_mut() {
                                                     net.connect_in(
                                                         connect_node.index as u32,
                                                         node_id.index as u32,
                                                     );
                                                 }
                                             }
-                                            Transition => {
-                                                if self.ctrl {
+                                        }
+                                        Transition => {
+                                            if self.ctrl {
+                                                if let Some(net) = self.net.default_mut() {
                                                     net.disconnect_out(
                                                         node_id.index as u32,
                                                         connect_node.index as u32,
                                                     );
-                                                } else {
-                                                    net.connect_out(
-                                                        node_id.index as u32,
-                                                        connect_node.index as u32,
-                                                    );
                                                 }
+                                            } else {
+                                                self.net.safe_mut().connect_out(
+                                                    node_id.index as u32,
+                                                    connect_node.index as u32,
+                                                );
                                             }
-                                        };
-                                    } else {
-                                        use NodeKind::*;
-                                        let nodes = match node_id.kind {
-                                            Place => &mut self.place_nodes,
-                                            Transition => &mut self.transition_nodes,
-                                        };
-                                        let node_pos = nodes[node_id.index].pos;
-                                        let other_pos = nodes[connect_node.index].pos;
-                                        let new_id = match node_id.kind {
-                                            Place => net.add_transition(),
-                                            Transition => net.add_place(),
-                                        };
-                                        let new_pos = node_pos + (other_pos - node_pos) / 2.0;
-                                        match node_id.kind {
-                                            Place => {
-                                                if self.ctrl {
-                                                } else {
+                                        }
+                                    };
+                                } else {
+                                    use NodeKind::*;
+                                    let nodes = match node_id.kind {
+                                        Place => &mut self.place_nodes,
+                                        Transition => &mut self.transition_nodes,
+                                    };
+                                    let node_pos = nodes[node_id.index].pos;
+                                    let other_pos = nodes[connect_node.index].pos;
+                                    let new_id = match node_id.kind {
+                                        Place => self.net.safe_mut().add_transition(),
+                                        Transition => self.net.safe_mut().add_place(),
+                                    };
+                                    let new_pos = node_pos + (other_pos - node_pos) / 2.0;
+                                    match node_id.kind {
+                                        Place => {
+                                            if self.ctrl {
+                                            } else {
+                                                if let Some(net) = self.net.default_mut() {
                                                     net.connect_in(new_id, node_id.index as u32);
                                                     net.connect_out(
                                                         new_id,
@@ -670,46 +652,40 @@ impl Handler for Editor {
                                                     self.edit = Some(Edit::Nodes(vec![transition]));
                                                 }
                                             }
-                                            Transition => {
-                                                if self.ctrl {
-                                                } else {
+                                        }
+                                        Transition => {
+                                            if self.ctrl {
+                                            } else {
+                                                if let Some(net) = self.net.default_mut() {
                                                     net.connect_in(
                                                         connect_node.index as u32,
                                                         new_id,
                                                     );
                                                     net.connect_out(node_id.index as u32, new_id);
-                                                    if let Some(place) =
-                                                        self.add_place(new_id as usize, new_pos)
-                                                    {
-                                                        self.edit = Some(Edit::Nodes(vec![place]));
-                                                    }
+                                                    let place = self.add_place(new_id as usize, new_pos);
+                                                    self.edit = Some(Edit::Nodes(vec![place]));
                                                 }
                                             }
                                         }
                                     }
                                 }
                             } else if self.shift {
-                                if let NetKind::Default(net) = &mut self.net {
-                                    use NodeKind::*;
-                                    match node_id.kind {
-                                        Place => {
-                                            let connect_id = net.add_transition();
-                                            net.connect_in(connect_id, node_id.index as u32);
-                                            let transition = self.add_transition(
-                                                connect_id as usize,
-                                                Point2::new(x, y),
-                                            );
-                                            self.edit = Some(Edit::Nodes(vec![transition]));
-                                        }
-                                        Transition => {
-                                            let connect_id = net.add_place();
-                                            net.connect_out(node_id.index as u32, connect_id);
-                                            if let Some(place) = self
-                                                .add_place(connect_id as usize, Point2::new(x, y))
-                                            {
-                                                self.edit = Some(Edit::Nodes(vec![place]));
-                                            }
-                                        }
+                                use NodeKind::*;
+                                match node_id.kind {
+                                    Place => {
+                                        let connect_id =
+                                            self.net.safe_mut().add_connected_transition(&[node_id.index as u32]);
+                                        let transition = self.add_transition(
+                                            connect_id as usize,
+                                            Point2::new(x, y),
+                                        );
+                                        self.edit = Some(Edit::Nodes(vec![transition]));
+                                    }
+                                    Transition => {
+                                        let connect_id = self.net.safe_mut().add_place();
+                                        self.net.safe_mut().connect_out(node_id.index as u32, connect_id);
+                                        let place = self.add_place(connect_id as usize, Point2::new(x, y));
+                                        self.edit = Some(Edit::Nodes(vec![place]));
                                     }
                                 }
                             }
@@ -736,7 +712,7 @@ impl Handler for Editor {
                     if let Some(index) = self.simulation {
                         self.edit = None;
                         if let NodeKind::Transition = node_id.kind {
-                            if let NetKind::Simulated(net) = &mut self.net {
+                            if let Some(net) = self.net.simulated_mut() {
                                 let state = &mut net.states_mut()[index];
                                 if special == state.forward {
                                     state.reverse();
@@ -767,64 +743,60 @@ impl Handler for Editor {
                         if let (true, Some(Edit::Nodes(nodes))) = (self.shift, &mut self.edit) {
                             nodes.push(new_node.clone());
                         }
-                        if let NetKind::Default(net) = &mut self.net {
-                            if self.shift && !special {
-                                if let Some(Edit::Nodes(nodes)) = &mut self.edit {
-                                    let mut node_infos = Vec::new();
-                                    for node in nodes {
-                                        use NodeEdit::*;
-                                        let node_info = match node {
-                                            Transition(id, _) => {
-                                                let index =
-                                                    net.duplicate_transition(*id as u32) as usize;
-                                                let pos = self.transition_nodes[*id].pos;
-                                                let node_id = NodeId {
-                                                    kind: NodeKind::Transition,
-                                                    index,
-                                                };
-                                                (node_id, pos)
-                                            }
-                                            Place(id) => {
-                                                let index =
-                                                    net.duplicate_place(*id as u32) as usize;
-                                                let pos = self.place_nodes[*id].pos;
-                                                let node_id = NodeId {
-                                                    kind: NodeKind::Place,
-                                                    index,
-                                                };
-                                                (node_id, pos)
-                                            }
-                                        };
-                                        node_infos.push(node_info);
-                                    }
-                                    let mut new_nodes = Vec::new();
-                                    for (node_id, pos) in node_infos {
-                                        use NodeKind::*;
-                                        match node_id.kind {
-                                            Transition => {
-                                                let transition =
-                                                    self.add_transition(node_id.index, pos);
-                                                new_nodes.push(transition);
-                                            }
-                                            Place => {
-                                                if let Some(place) =
-                                                    self.add_place(node_id.index, pos)
-                                                {
-                                                    new_nodes.push(place);
-                                                }
-                                            }
+                        let net = self.net.safe_mut();
+                        if self.shift && !special {
+                            if let Some(Edit::Nodes(nodes)) = &mut self.edit {
+                                let mut node_infos = Vec::new();
+                                for node in nodes {
+                                    use NodeEdit::*;
+                                    let node_info = match node {
+                                        Transition(id, _) => {
+                                            let index =
+                                                net.duplicate_transition(*id as u32) as usize;
+                                            let pos = self.transition_nodes[*id].pos;
+                                            let node_id = NodeId {
+                                                kind: NodeKind::Transition,
+                                                index,
+                                            };
+                                            (node_id, pos)
+                                        }
+                                        Place(id) => {
+                                            let index =
+                                                net.duplicate_place(*id as u32) as usize;
+                                            let pos = self.place_nodes[*id].pos;
+                                            let node_id = NodeId {
+                                                kind: NodeKind::Place,
+                                                index,
+                                            };
+                                            (node_id, pos)
+                                        }
+                                    };
+                                    node_infos.push(node_info);
+                                }
+                                let mut new_nodes = Vec::new();
+                                for (node_id, pos) in node_infos {
+                                    use NodeKind::*;
+                                    match node_id.kind {
+                                        Transition => {
+                                            let transition =
+                                                self.add_transition(node_id.index, pos);
+                                            new_nodes.push(transition);
+                                        }
+                                        Place => {
+                                            let place = self.add_place(node_id.index, pos);
+                                            new_nodes.push(place);
                                         }
                                     }
-                                    self.edit = Some(Edit::Nodes(new_nodes));
                                 }
-                            } else {
-                                use GrabKind::*;
-                                let grab_kind = if special { Connect } else { Move };
-                                self.grab = Some(Grab {
-                                    pos: grab_pos,
-                                    kind: grab_kind,
-                                });
+                                self.edit = Some(Edit::Nodes(new_nodes));
                             }
+                        } else {
+                            use GrabKind::*;
+                            let grab_kind = if special { Connect } else { Move };
+                            self.grab = Some(Grab {
+                                pos: grab_pos,
+                                kind: grab_kind,
+                            });
                         }
                         if let (true, Some(Edit::Nodes(nodes))) = (self.ctrl, &mut self.edit) {
                             let mut found = false;
@@ -844,38 +816,35 @@ impl Handler for Editor {
                         }
                     }
                 } else if self.ctrl {
-                    if let NetKind::Default(net) = &mut self.net {
-                        if special {
-                            let pid = net.add_place() as usize;
-                            if let Some(place) = self.add_place(pid, Point2::new(x, y)) {
-                                self.edit = Some(Edit::Nodes(vec![place]));
-                            }
-                        } else {
-                            let tid = net.add_transition() as usize;
-                            let transition = self.add_transition(tid, Point2::new(x, y));
-                            self.edit = Some(Edit::Nodes(vec![transition]));
-                        };
-                        self.grab = Some(Grab {
-                            pos: Point2::new(x, y),
-                            kind: GrabKind::Move,
-                        });
-                    }
+                    let net = self.net.safe_mut();
+                    if special {
+                        let pid = net.add_place() as usize;
+                        let place = self.add_place(pid, Point2::new(x, y));
+                        self.edit = Some(Edit::Nodes(vec![place]));
+                    } else {
+                        let tid = net.add_transition() as usize;
+                        let transition = self.add_transition(tid, Point2::new(x, y));
+                        self.edit = Some(Edit::Nodes(vec![transition]));
+                    };
+                    self.grab = Some(Grab {
+                        pos: Point2::new(x, y),
+                        kind: GrabKind::Move,
+                    });
                 }
             }
             Update => {
                 if self.pull {
-                    if let NetKind::Default(net) = &self.net {
-                        for (node, place) in self.place_nodes.iter_mut().zip(net.places()) {
-                            for tid in place.next().iter().chain(place.prev()) {
-                                let next_node = &mut self.transition_nodes[*tid as usize];
-                                let disvec = next_node.pos - node.pos;
-                                let dis = disvec.norm();
-                                let dir = disvec / dis;
-                                let acc = (0x80 as f32 - dis) / 0x40 as f32;
-                                let accvec = dir * acc;
-                                node.vel -= accvec;
-                                next_node.vel += accvec;
-                            }
+                    let net = self.net.safe();
+                    for (node, place) in self.place_nodes.iter_mut().zip(net.places()) {
+                        for tid in place.next().iter().chain(place.prev()) {
+                            let next_node = &mut self.transition_nodes[*tid as usize];
+                            let disvec = next_node.pos - node.pos;
+                            let dis = disvec.norm();
+                            let dir = disvec / dis;
+                            let acc = (0x80 as f32 - dis) / 0x40 as f32;
+                            let accvec = dir * acc;
+                            node.vel -= accvec;
+                            next_node.vel += accvec;
                         }
                     }
                 }
@@ -923,7 +892,7 @@ impl Handler for Editor {
 
                 ctx.clear(color);
 
-                for (node, place) in self.place_nodes.iter_mut().zip(self.net.places()) {
+                for (node, place) in self.place_nodes.iter_mut().zip(self.net.safe().places()) {
                     for tid in place.next() {
                         let next_node = &mut self.transition_nodes[*tid as usize];
                         let vp = (next_node.pos - node.pos).normalize();

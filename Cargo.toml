@@ -1,14 +1,15 @@
 [package]
 name = "pn-editor"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["porky11 <Krapohl.f@gmx.de>"]
 edition = "2018"
 repository = "https://gitlab.com/porky11/pn-editor"
 readme = "README.md"
 
 [dependencies]
-ggez = { git = "https://github.com/ggez/ggez" }
+ggez = "0.5.1"
 nalgebra = { version = "0.18", features = ["mint"]}
-pns = { git = "https://gitlab.com/porky11/pnrs" }
+pns = "0.3.0"
+#pns = { git = "https://gitlab.com/porky11/pnrs" }
 #pns = { path = "../pnrs" }
 
