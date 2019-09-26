@@ -318,7 +318,7 @@ impl Handler for Editor {
         use HandlerEvent::*;
         match event {
             Resize { width, height } => {
-                self.window_size = Vector2::new(width, height);
+                ctx.resize(width, height);
                 self.top = ctx.new_rectangle(
                     DrawMode::fill(),
                     Rect::new(0.0, 0.0, width, 0x20 as f32),

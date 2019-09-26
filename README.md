@@ -23,7 +23,7 @@ Here an example of how the editor looks like:
 When you want to save or load a petri net, you have to enter the path and confirm.
 The specified path `/path/to/file` needs to contain for loading or will contain after saving two files: `/path/to/file.pns` and `/path/to/file.pnk`.
 The `.pns`-file stores the petri net (structure and initial state), the `.pnk`-file stores names for the transitions.
-When using the first time, you may want to press `Ctrl + L` and write `examples/example`, in order to load the example.
+When using this for the first time, you may want to press `Ctrl + L` and write `examples/example`, in order to load the example.
 
 ## Editing
 
@@ -41,22 +41,24 @@ When both objects are of the same type (transitions, places), a new object of th
 
 When pressing `Shift` while connecting and releasing in empty regions, a new object will be created to be connected to.
 
+Press `Ctrl` in empty space to add new objects. Use the left mouse button to create new transitons and the right one to create new places.
+
+When clicking objects while holding `Ctrl`, all of them wil be selected. When pressing a selected object while holding `Ctrl` it will be unselected again.
+
 ## Simulation
 
-Pressing `Tab` will switch to simulation mode.
+Pressing `Tab` will switch to simulation mode. In simulation mode editing is limited.
 
 Press `Tab` again to go back to edit mode.
 
-When in simulation mode, to activate and pause the simulation, press `Ctrl + P`.
+When in simulation mode, to play and pause the simulation, press `Ctrl + P`.
 
 When the simulation is active, pressing `Tab` does not go back to edit mode. Instead it just selects the next simulation state.
 
 Also `Ctrl + L` and `Ctrl + S` loads and saves the currently active state as `/path/to/file.pni` instead of the net itself. Loading will add a new state.
 
-Adding a new state is also possible using `Ctrl + A` in simulation mode.
+Adding a new state is possible using `Ctrl + A` in simulation mode.
 
 When the simulation is started, click left on some transition to fire it, if possible.
 Click right to unfire transitions again. Unfireing is possible in any order, that does not create invalid state.
-
-
 

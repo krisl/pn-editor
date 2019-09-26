@@ -27,6 +27,10 @@ impl Context<'_> {
     pub fn draw<T: graphics::Drawable>(&mut self, object: &T, params: DrawParam) {
         graphics::draw(self.ggez, object, params).unwrap();
     }
+    pub fn resize(&mut self, w: f32, h:f32) {
+        let rect = graphics::Rect::new(0.0, 0.0, w, h);
+        graphics::set_screen_coordinates(self.ggez, rect).unwrap();
+    }
 
     pub fn new_circle(
         &mut self,
