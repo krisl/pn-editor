@@ -27,23 +27,38 @@ When using this for the first time, you may want to press `Ctrl + L` and write `
 
 ## Editing
 
-Click a place or transition to select it.
-After selecting a place, you can add initial tokens by pressing `+`.
-After selecting a transition, you can edit the name using the keyboard.
+### General controls
 
-You can move around places and transitions using the left mouse button.
+While editing, the keys `Shift`, `Ctrl` and `Alt` have the following meaning:
+* `Shift`: Edit multiple objects
+* `Ctrl`: Create objects
+* `Alt`: Remove objects
 
-When `Shift` is pressed while grabbing an object, it will be duplicated.
+Both mouse buttons also are used for different tasks:
+* `Left`: Edit nodes
+* `Right`: Edit connections
 
-Use the right mouse button to connect transitions and places. The new arc will point from the clicked object towards the object, over which you release the mouse button.
+### Specific controls
 
-When both objects are of the same type (transitions, places), a new object of the other type is inserted between them. When connecting to oneself, a connection in both directions to a new object of the other type is created.
+When pressing `Ctrl+Left`, a new transition node is created.
+When pressing `Ctrl+Right`, a new place node is created.
 
-When pressing `Shift` while connecting and releasing in empty regions, a new object will be created to be connected to.
+When clicking a node, it will be selected. Selected nodes can be moved around.
+When clicking at some other node or at empty space, the selected nodes will be deselected.
 
-Press `Ctrl` in empty space to add new objects. Use the left mouse button to create new transitons and the right one to create new places.
+When `Shift` is pressed while clicking a node, it will be selected additionally.
+When a new node is created while holding `Shift`, the previously selected nodes won't be deselected.
 
-When clicking objects while holding `Ctrl`, all of them wil be selected. When pressing a selected object while holding `Ctrl` it will be unselected again.
+When clicking `Alt`+`Left` above a node, it will be removed from the currently selected bides.
+
+When clicking a node with `Ctrl+Left`, it will be duplicated. Both nodes will use the same input and output connections.
+
+When clicking a node with `Right` and releasing it above another node, both nodes will be connected.
+If multiple nodes are selected, all will be connected to the last node.
+If both nodes are of the same type, a new node of the other type will be inserted between them.
+When also holding `Ctrl`, releasing in empty space will create a new node of the other type there, when releasing on the same node, a bidirectional connecton to a new node will be created.
+
+`Alt+Right` will remove connections between two nodes. If both nodes are of the same type, all connections to all nodes between them will be removed.
 
 ## Simulation
 
