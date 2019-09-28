@@ -108,7 +108,7 @@ impl Editor {
 
         let outline_color = [0.0, 0.0, 0.0, 1.0];
         let outline_stroke = 1.5;
-        let marked_color = [1.0, 0.5, 0.0, 1.0];
+        let marked_color = [0.5, 0.0, 0.5, 1.0];
         let marked_stroke = 3.0;
 
         Editor {
@@ -624,7 +624,7 @@ impl Handler for Editor {
                                             }
                                         }
                                     };
-                                } else {
+                                } else if node_id.index != connect_node.index || self.shift {
                                     use NodeKind::*;
                                     let nodes = match node_id.kind {
                                         Place => &mut self.place_nodes,
@@ -636,7 +636,9 @@ impl Handler for Editor {
                                         Place => self.net.safe_mut().add_transition(),
                                         Transition => self.net.safe_mut().add_place(),
                                     };
-                                    let new_pos = node_pos + (other_pos - node_pos) / 2.0;
+                                    let new_pos = node_pos
+                                                + (other_pos - node_pos) / 4.0
+                                                + (Into::<Point2<f32>>::into(ctx.mouse_pos()) - node_pos) / 4.0;
                                     match node_id.kind {
                                         Place => {
                                             if self.ctrl {
