@@ -7,7 +7,7 @@ use ggez::{
     conf::WindowMode,
     event::{self, EventHandler, EventsLoop},
     graphics,
-    input::{keyboard::KeyMods},
+    input::keyboard::KeyMods,
     ContextBuilder, GameResult,
 };
 
@@ -64,23 +64,11 @@ impl Context<'_> {
 }
 
 pub enum HandlerEvent {
-    Resize {
-        width: f32,
-        height: f32,
-    },
-    Key {
-        keycode: KeyCode,
-        down: bool,
-    },
+    Resize { width: f32, height: f32 },
+    Key { keycode: KeyCode, down: bool },
     TextInput(char),
-    MouseClick {
-        button: MouseButton,
-        down: bool,
-    },
-    MouseMove {
-        x: f32,
-        y: f32,
-    },
+    MouseClick { button: MouseButton, down: bool },
+    MouseMove { x: f32, y: f32 },
     Update,
     Draw,
 }
@@ -140,13 +128,8 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
         _y: f32,
     ) {
         let ctx = Context { ggez: ctx };
-        self.0.handle(
-            ctx,
-            HandlerEvent::MouseClick {
-                button,
-                down: true,
-            },
-        )
+        self.0
+            .handle(ctx, HandlerEvent::MouseClick { button, down: true })
     }
     fn mouse_button_up_event(
         &mut self,
