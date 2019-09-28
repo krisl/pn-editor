@@ -7,7 +7,7 @@ use ggez::{
     conf::WindowMode,
     event::{self, EventHandler, EventsLoop},
     graphics,
-    input::{keyboard::KeyMods, mouse},
+    input::{keyboard::KeyMods},
     ContextBuilder, GameResult,
 };
 
@@ -27,7 +27,7 @@ impl Context<'_> {
     pub fn draw<T: graphics::Drawable>(&mut self, object: &T, params: DrawParam) {
         graphics::draw(self.ggez, object, params).unwrap();
     }
-    pub fn resize(&mut self, w: f32, h:f32) {
+    pub fn resize(&mut self, w: f32, h: f32) {
         let rect = graphics::Rect::new(0.0, 0.0, w, h);
         graphics::set_screen_coordinates(self.ggez, rect).unwrap();
     }
@@ -61,10 +61,6 @@ impl Context<'_> {
         )
         .unwrap()
     }
-
-    pub fn mouse_pos(&self) -> [f32; 2] {
-        mouse::position(self.ggez).into()
-    }
 }
 
 pub enum HandlerEvent {
@@ -80,6 +76,8 @@ pub enum HandlerEvent {
     MouseClick {
         button: MouseButton,
         down: bool,
+    },
+    MouseMove {
         x: f32,
         y: f32,
     },
@@ -138,8 +136,8 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
         &mut self,
         ctx: &mut ggez::Context,
         button: MouseButton,
-        x: f32,
-        y: f32,
+        _x: f32,
+        _y: f32,
     ) {
         let ctx = Context { ggez: ctx };
         self.0.handle(
@@ -147,8 +145,6 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
             HandlerEvent::MouseClick {
                 button,
                 down: true,
-                x,
-                y,
             },
         )
     }
@@ -156,8 +152,8 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
         &mut self,
         ctx: &mut ggez::Context,
         button: MouseButton,
-        x: f32,
-        y: f32,
+        _x: f32,
+        _y: f32,
     ) {
         let ctx = Context { ggez: ctx };
         self.0.handle(
@@ -165,10 +161,12 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
             HandlerEvent::MouseClick {
                 button,
                 down: false,
-                x,
-                y,
             },
         )
+    }
+    fn mouse_motion_event(&mut self, ctx: &mut ggez::Context, x: f32, y: f32, _dx: f32, _dy: f32) {
+        let ctx = Context { ggez: ctx };
+        self.0.handle(ctx, HandlerEvent::MouseMove { x, y })
     }
 
     fn update(&mut self, ctx: &mut ggez::Context) -> GameResult<()> {

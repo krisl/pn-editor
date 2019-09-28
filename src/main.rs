@@ -3,7 +3,7 @@ use render::*;
 
 use nalgebra::{Point2, Vector2};
 
-use pns::{Net, SimulatedNet, State, SafeNet, DynamicNet};
+use pns::{DynamicNet, Net, SafeNet, SimulatedNet, State};
 
 use std::{
     fs::File,
@@ -96,6 +96,8 @@ struct Editor {
     ctrl: bool,
     file_path: String,
     simulation: Option<usize>,
+    mouse_pos: Point2<f32>,
+    offset: Vector2<f32>,
 }
 
 impl Editor {
@@ -161,6 +163,8 @@ impl Editor {
             ctrl: false,
             file_path: "examples/example".to_string(),
             simulation: None,
+            mouse_pos: Point2::new(0.0, 0.0),
+            offset: Vector2::new(0.0, 0.0),
         }
     }
 
@@ -311,6 +315,10 @@ impl Editor {
             false
         }
     }
+
+    fn relative_mouse_pos(&self) -> Point2<f32> {
+        self.mouse_pos + self.offset
+    }
 }
 
 impl Handler for Editor {
@@ -318,6 +326,7 @@ impl Handler for Editor {
         use HandlerEvent::*;
         match event {
             Resize { width, height } => {
+                self.window_size = Vector2::new(width, height);
                 ctx.resize(width, height);
                 self.top = ctx.new_rectangle(
                     DrawMode::fill(),
@@ -356,7 +365,9 @@ impl Handler for Editor {
                         if let Some(Edit::Nodes(nodes)) = &mut self.edit {
                             for node in nodes {
                                 match node {
-                                    NodeEdit::Place(pid) => self.net.safe_mut().remove_place(*pid as u32),
+                                    NodeEdit::Place(pid) => {
+                                        self.net.safe_mut().remove_place(*pid as u32)
+                                    }
                                     NodeEdit::Transition(tid, name) => {
                                         if let Some(net) = self.net.default_mut() {
                                             net.remove_transition(*tid as u32);
@@ -562,8 +573,6 @@ impl Handler for Editor {
             MouseClick {
                 button,
                 down: false,
-                x,
-                y,
             } => {
                 if button == MouseButton::Right {
                     if let Some(Grab {
@@ -589,7 +598,7 @@ impl Handler for Editor {
                             }
                         }
                         for node_id in node_ids {
-                            if let Some(connect_node) = self.click_info(Point2::new(x, y)) {
+                            if let Some(connect_node) = self.click_info(self.relative_mouse_pos()) {
                                 if connect_node.kind != node_id.kind {
                                     use NodeKind::*;
                                     match node_id.kind {
@@ -637,8 +646,8 @@ impl Handler for Editor {
                                         Transition => self.net.safe_mut().add_place(),
                                     };
                                     let new_pos = node_pos
-                                                + (other_pos - node_pos) / 4.0
-                                                + (Into::<Point2<f32>>::into(ctx.mouse_pos()) - node_pos) / 4.0;
+                                        + (other_pos - node_pos) / 4.0
+                                        + (self.relative_mouse_pos() - node_pos) / 4.0;
                                     match node_id.kind {
                                         Place => {
                                             if self.ctrl {
@@ -664,7 +673,8 @@ impl Handler for Editor {
                                                         new_id,
                                                     );
                                                     net.connect_out(node_id.index as u32, new_id);
-                                                    let place = self.add_place(new_id as usize, new_pos);
+                                                    let place =
+                                                        self.add_place(new_id as usize, new_pos);
                                                     self.edit = Some(Edit::Nodes(vec![place]));
                                                 }
                                             }
@@ -675,18 +685,21 @@ impl Handler for Editor {
                                 use NodeKind::*;
                                 match node_id.kind {
                                     Place => {
-                                        let connect_id =
-                                            self.net.safe_mut().add_connected_transition(&[node_id.index as u32]);
-                                        let transition = self.add_transition(
-                                            connect_id as usize,
-                                            Point2::new(x, y),
-                                        );
+                                        let connect_id = self
+                                            .net
+                                            .safe_mut()
+                                            .add_connected_transition(&[node_id.index as u32]);
+                                        let transition = self
+                                            .add_transition(connect_id as usize, self.relative_mouse_pos());
                                         self.edit = Some(Edit::Nodes(vec![transition]));
                                     }
                                     Transition => {
                                         let connect_id = self.net.safe_mut().add_place();
-                                        self.net.safe_mut().connect_out(node_id.index as u32, connect_id);
-                                        let place = self.add_place(connect_id as usize, Point2::new(x, y));
+                                        self.net
+                                            .safe_mut()
+                                            .connect_out(node_id.index as u32, connect_id);
+                                        let place =
+                                            self.add_place(connect_id as usize, self.relative_mouse_pos());
                                         self.edit = Some(Edit::Nodes(vec![place]));
                                     }
                                 }
@@ -700,8 +713,6 @@ impl Handler for Editor {
             MouseClick {
                 button,
                 down: true,
-                x,
-                y,
             } => {
                 use MouseButton::*;
                 let special = match button {
@@ -710,7 +721,7 @@ impl Handler for Editor {
                     _ => return,
                 };
 
-                if let Some(node_id) = self.click_info(Point2::new(x, y)) {
+                if let Some(node_id) = self.click_info(self.relative_mouse_pos()) {
                     if let Some(index) = self.simulation {
                         self.edit = None;
                         if let NodeKind::Transition = node_id.kind {
@@ -730,11 +741,11 @@ impl Handler for Editor {
                         }
                     } else {
                         use NodeKind::*;
+                        let grab_pos = self.relative_mouse_pos();
                         let node = match node_id.kind {
                             Transition => &mut self.transition_nodes[node_id.index],
                             Place => &mut self.place_nodes[node_id.index],
                         };
-                        let grab_pos = Point2::new(x, y);
                         let new_node = match node_id.kind {
                             Transition => NodeEdit::Transition(
                                 node_id.index,
@@ -763,8 +774,7 @@ impl Handler for Editor {
                                             (node_id, pos)
                                         }
                                         Place(id) => {
-                                            let index =
-                                                net.duplicate_place(*id as u32) as usize;
+                                            let index = net.duplicate_place(*id as u32) as usize;
                                             let pos = self.place_nodes[*id].pos;
                                             let node_id = NodeId {
                                                 kind: NodeKind::Place,
@@ -821,20 +831,42 @@ impl Handler for Editor {
                     let net = self.net.safe_mut();
                     if special {
                         let pid = net.add_place() as usize;
-                        let place = self.add_place(pid, Point2::new(x, y));
+                        let place = self.add_place(pid, self.relative_mouse_pos());
                         self.edit = Some(Edit::Nodes(vec![place]));
                     } else {
                         let tid = net.add_transition() as usize;
-                        let transition = self.add_transition(tid, Point2::new(x, y));
+                        let transition = self.add_transition(tid, self.relative_mouse_pos());
                         self.edit = Some(Edit::Nodes(vec![transition]));
                     };
                     self.grab = Some(Grab {
-                        pos: Point2::new(x, y),
+                        pos: self.relative_mouse_pos(),
                         kind: GrabKind::Move,
                     });
                 }
             }
+
+            MouseMove { x, y } => {
+                self.mouse_pos = Point2::new(x, y);
+            }
+
             Update => {
+                let window_left = self.mouse_pos.x - self.window_size.x / 4.0;
+                if window_left < 0.0 {
+                    self.offset.x += window_left / 0x10 as f32;
+                }
+                let window_right = 1.0 - self.mouse_pos.x + self.window_size.x * 3.0 / 4.0;
+                if window_right < 0.0 {
+                    self.offset.x -= window_right / 0x10 as f32;
+                }
+                let window_up = self.mouse_pos.y - self.window_size.y / 4.0;
+                if window_up < 0.0 {
+                    self.offset.y += window_up / 0x10 as f32;
+                }
+                let window_down = 1.0 - self.mouse_pos.y + self.window_size.y * 3.0 / 4.0;
+                if window_down < 0.0 {
+                    self.offset.y -= window_down / 0x10 as f32;
+                }
+
                 if self.pull {
                     let net = self.net.safe();
                     for (node, place) in self.place_nodes.iter_mut().zip(net.places()) {
@@ -853,14 +885,13 @@ impl Handler for Editor {
 
                 const F: i32 = 4;
 
+                let relative_mouse_pos = self.relative_mouse_pos();
                 if let Some(Grab {
                     pos: grab_pos,
                     kind: GrabKind::Move,
                 }) = &mut self.grab
                 {
-                    let mouse_pos = ctx.mouse_pos();
-
-                    let accvec: Vector2<f32> = Into::<Point2<f32>>::into(mouse_pos) - *grab_pos;
+                    let accvec: Vector2<f32> = relative_mouse_pos - *grab_pos;
 
                     if let Some(Edit::Nodes(nodes)) = &self.edit {
                         for node in nodes {
@@ -909,7 +940,7 @@ impl Handler for Editor {
                                     [1.0, 0.5, 0.0, 1.0],
                                 )
                             };
-                            ctx.draw(&line, DrawParam::default().dest(apos));
+                            ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
                         }
                     }
 
@@ -927,7 +958,7 @@ impl Handler for Editor {
                                     [0.0, 0.5, 1.0, 1.0],
                                 )
                             };
-                            ctx.draw(&line, DrawParam::default().dest(apos));
+                            ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
                         }
                     }
                 }
@@ -943,16 +974,20 @@ impl Handler for Editor {
                     text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
                     ctx.draw(
                         &self.circle,
-                        DrawParam::default().dest(node.pos).color(place_color),
+                        DrawParam::default()
+                            .dest(node.pos - self.offset)
+                            .color(place_color),
                     );
                     ctx.draw(
                         &self.circle_outline,
-                        DrawParam::default().dest(node.pos).color(place_color),
+                        DrawParam::default()
+                            .dest(node.pos - self.offset)
+                            .color(place_color),
                     );
                     ctx.draw(
                         &text,
                         DrawParam::default()
-                            .dest(node.pos - Vector2::new(0x10 as f32, 0x8 as f32))
+                            .dest(node.pos - Vector2::new(0x10 as f32, 0x8 as f32) - self.offset)
                             .color(BLACK),
                     );
                 }
@@ -960,16 +995,20 @@ impl Handler for Editor {
                 for node in self.transition_nodes.iter() {
                     ctx.draw(
                         &self.rectangle,
-                        DrawParam::default().dest(node.pos).color(WHITE),
+                        DrawParam::default()
+                            .dest(node.pos - self.offset)
+                            .color(WHITE),
                     );
                     ctx.draw(
                         &self.rectangle_outline,
-                        DrawParam::default().dest(node.pos).color(WHITE),
+                        DrawParam::default()
+                            .dest(node.pos - self.offset)
+                            .color(WHITE),
                     );
                     ctx.draw(
                         &node.text,
                         DrawParam::default()
-                            .dest(node.pos - Vector2::new(0x40 as f32, 0x10 as f32))
+                            .dest(node.pos - Vector2::new(0x40 as f32, 0x10 as f32) - self.offset)
                             .color(BLACK),
                     )
                 }
@@ -988,14 +1027,14 @@ impl Handler for Editor {
                                         let node = &self.place_nodes[*pid as usize];
                                         ctx.draw(
                                             &self.circle_marked,
-                                            DrawParam::default().dest(node.pos),
+                                            DrawParam::default().dest(node.pos - self.offset),
                                         )
                                     }
                                     NodeEdit::Transition(tid, _) => {
                                         let node = &self.transition_nodes[*tid as usize];
                                         ctx.draw(
                                             &self.rectangle_marked,
-                                            DrawParam::default().dest(node.pos),
+                                            DrawParam::default().dest(node.pos - self.offset),
                                         )
                                     }
                                 }
@@ -1008,17 +1047,16 @@ impl Handler for Editor {
                     ctx.draw(
                         &self.circle,
                         DrawParam::default()
-                            .dest(grab_pos)
+                            .dest(grab_pos - self.offset)
                             .scale(Vector2::new(0.25, 0.25))
                             .color(Color::new(1.0, 0.0, 1.0, 1.0)),
                     )
                 }
 
-                let mouse_pos = ctx.mouse_pos();
                 ctx.draw(
                     &self.circle,
                     DrawParam::default()
-                        .dest(mouse_pos)
+                        .dest(self.mouse_pos)
                         .scale(Vector2::new(0.25, 0.25))
                         .color(Color::new(0.0, 1.0, 0.0, 1.0)),
                 );
