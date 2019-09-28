@@ -170,6 +170,8 @@ impl Editor {
         }
     }
 
+    // helpers
+
     fn reset<Net: SafeNet, T: IntoIterator<Item = String>>(&mut self, net: Net, names: T) {
         let mut names = names.into_iter();
         let places = net.places();
@@ -321,6 +323,205 @@ impl Editor {
     fn relative_mouse_pos(&self) -> Point2<f32> {
         self.mouse_pos + self.offset
     }
+
+    // edit
+
+    fn start_nodes (&mut self) {
+        if let Some(Edit::Nodes(nodes)) = &self.edit {
+            for node in nodes {
+                if let &NodeEdit::Place(pid) = node {
+                    let net = self.net.safe_mut();
+                    let new_count = net.start(pid as u32, 1);
+                    let mut text = Text::new(new_count.to_string());
+                    text.set_bounds(
+                        Point2::new(0x20 as f32, 0x20 as f32),
+                        Align::Center,
+                    );
+                    self.place_nodes[pid].text = text;
+                }
+            }
+        }
+    }
+
+    fn remove_nodes(&mut self) {
+        if let Some(Edit::Nodes(nodes)) = &mut self.edit {
+            for node in nodes {
+                match node {
+                    NodeEdit::Place(pid) => {
+                        self.net.safe_mut().remove_place(*pid as u32)
+                    }
+                    NodeEdit::Transition(tid, name) => {
+                        if let Some(net) = self.net.default_mut() {
+                            net.remove_transition(*tid as u32);
+                            name.clear()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn text_input(&mut self, character: char) {
+        let backspace = character == '\x08';
+
+        if character == '\r' || character == '\n' {
+            if let Some(Edit::File(action)) = &self.edit {
+                use FileAction::*;
+                if let Some(index) = self.simulation {
+                    let pni = format!("{}.pni", self.file_path);
+                    if let DynamicNet::Simulated(net) = &mut self.net {
+                        match action {
+                            Save => {
+                                net.states()[index].save(&pni);
+                            }
+                            Load => {
+                                let mut success = false;
+                                net.with(|net, states| {
+                                    if let Some(state) = State::load(net, &pni) {
+                                        states.push(state);
+                                        success = true;
+                                    }
+                                });
+                                if success {
+                                    self.simulation = Some(net.states().len() - 1);
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    let pns = format!("{}.pns", self.file_path);
+                    let pnk = format!("{}.pnk", self.file_path);
+                    let pnl = format!("{}.pnl", self.file_path);
+
+                    match action {
+                        Save => {
+                            let net = self.net.safe();
+                            if let (Ok(mut keys), Ok(mut layout)) =
+                                (File::create(pnk), File::create(pnl))
+                            {
+                                net.save(&pns);
+                                for node in self.transition_nodes.iter() {
+                                    let line = &node.text.fragments()[0].text;
+                                    let _failed = writeln!(keys, "{}", line);
+                                    unsafe {
+                                        let _failed =
+                                            layout.write_all(&std::mem::transmute::<
+                                                _,
+                                                [u8; 8],
+                                            >(
+                                                node.pos
+                                            ));
+                                    }
+                                }
+                                for node in self.place_nodes.iter() {
+                                    unsafe {
+                                        let _failed =
+                                            layout.write_all(&std::mem::transmute::<
+                                                _,
+                                                [u8; 8],
+                                            >(
+                                                node.pos
+                                            ));
+                                    }
+                                }
+                            }
+                        }
+                        Load => {
+                            let mut names = Vec::new();
+                            if let Ok(file) = File::open(pnk) {
+                                for line in BufReader::new(file).lines() {
+                                    if let Ok(line) = line {
+                                        names.push(line)
+                                    } else {
+                                        return;
+                                    }
+                                }
+                            }
+                            if let Some(net) = Net::load(&pns) {
+                                self.reset(net, names);
+                            }
+                            if let Ok(mut layout) = File::open(pnl) {
+                                for node in self.transition_nodes.iter_mut() {
+                                    use std::io::Read;
+                                    unsafe {
+                                        let mut buffer: [u8; 8] = std::mem::uninitialized();
+                                        let _failed = layout.read(&mut buffer);
+                                        node.pos = std::mem::transmute(buffer);
+                                    }
+                                }
+                                for node in self.place_nodes.iter_mut() {
+                                    use std::io::Read;
+                                    unsafe {
+                                        let mut buffer: [u8; 8] = std::mem::uninitialized();
+                                        let _failed = layout.read(&mut buffer);
+                                        node.pos = std::mem::transmute(buffer);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            self.edit = None;
+        } else if backspace || !self.connect {
+            if let Some(edit) = &mut self.edit {
+                use Edit::*;
+
+                match edit {
+                    File(_) => {
+                        let text = &mut self.file_path;
+                        if character.is_alphanumeric() {
+                            text.push(character);
+                        } else if character.is_whitespace() {
+                            text.push(' ');
+                        } else if backspace {
+                            if self.connect {
+                                while let Some(c) = text.pop() {
+                                    if !c.is_alphanumeric() {
+                                        break;
+                                    }
+                                }
+                            } else {
+                                text.pop();
+                            }
+                        } else {
+                            if "/\\.-_".contains(character) {
+                                text.push(character);
+                            }
+                        }
+                    }
+                    Nodes(nodes) => {
+                        for node in nodes {
+                            if let NodeEdit::Transition(tid, text) = node {
+                                if character.is_alphanumeric() {
+                                    text.push(character);
+                                } else if character.is_whitespace() {
+                                    text.push(' ');
+                                } else if backspace {
+                                    if self.connect {
+                                        while let Some(c) = text.pop() {
+                                            if !c.is_alphanumeric() {
+                                                break;
+                                            }
+                                        }
+                                    } else {
+                                        text.pop();
+                                    }
+                                }
+
+                                let mut text = Text::new(text.clone());
+                                text.set_bounds(
+                                    Point2::new(0x80 as f32, 0x20 as f32),
+                                    Align::Center,
+                                );
+                                self.transition_nodes[*tid].text = text;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 impl Handler for Editor {
@@ -348,39 +549,8 @@ impl Handler for Editor {
                     LShift | RShift => self.multi = true,
                     LAlt | RAlt => self.deselect = true,
                     Tab => self.switch_mode(),
-                    Add => {
-                        if let Some(Edit::Nodes(nodes)) = &self.edit {
-                            for node in nodes {
-                                if let &NodeEdit::Place(pid) = node {
-                                    let net = self.net.safe_mut();
-                                    let new_count = net.start(pid as u32, 1);
-                                    let mut text = Text::new(new_count.to_string());
-                                    text.set_bounds(
-                                        Point2::new(0x20 as f32, 0x20 as f32),
-                                        Align::Center,
-                                    );
-                                    self.place_nodes[pid].text = text;
-                                }
-                            }
-                        }
-                    }
-                    Delete => {
-                        if let Some(Edit::Nodes(nodes)) = &mut self.edit {
-                            for node in nodes {
-                                match node {
-                                    NodeEdit::Place(pid) => {
-                                        self.net.safe_mut().remove_place(*pid as u32)
-                                    }
-                                    NodeEdit::Transition(tid, name) => {
-                                        if let Some(net) = self.net.default_mut() {
-                                            net.remove_transition(*tid as u32);
-                                            name.clear()
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Add => self.start_nodes(),
+                    Delete => self.remove_nodes(),
                     _ => (),
                 }
                 if self.connect {
@@ -390,11 +560,9 @@ impl Handler for Editor {
                         L => self.edit = Some(Edit::File(FileAction::Load)),
                         R => self.reset(Net::new(), Vec::new()),
                         P => self.switch_simulation(),
-                        A => {
-                            if let DynamicNet::Simulated(net) = &mut self.net {
-                                net.add_state();
-                                self.simulation = Some(net.states().len() - 1);
-                            }
+                        A => if let DynamicNet::Simulated(net) = &mut self.net {
+                            net.add_state();
+                            self.simulation = Some(net.states().len() - 1);
                         }
                         _ => (),
                     }
@@ -412,167 +580,7 @@ impl Handler for Editor {
                     _ => (),
                 }
             }
-            TextInput(character) => {
-                let backspace = character == '\x08';
-
-                if character == '\r' || character == '\n' {
-                    if let Some(Edit::File(action)) = &self.edit {
-                        use FileAction::*;
-                        if let Some(index) = self.simulation {
-                            let pni = format!("{}.pni", self.file_path);
-                            if let DynamicNet::Simulated(net) = &mut self.net {
-                                match action {
-                                    Save => {
-                                        net.states()[index].save(&pni);
-                                    }
-                                    Load => {
-                                        let mut success = false;
-                                        net.with(|net, states| {
-                                            if let Some(state) = State::load(net, &pni) {
-                                                states.push(state);
-                                                success = true;
-                                            }
-                                        });
-                                        if success {
-                                            self.simulation = Some(net.states().len() - 1);
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            let pns = format!("{}.pns", self.file_path);
-                            let pnk = format!("{}.pnk", self.file_path);
-                            let pnl = format!("{}.pnl", self.file_path);
-
-                            match action {
-                                Save => {
-                                    let net = self.net.safe();
-                                    if let (Ok(mut keys), Ok(mut layout)) =
-                                        (File::create(pnk), File::create(pnl))
-                                    {
-                                        net.save(&pns);
-                                        for node in self.transition_nodes.iter() {
-                                            let line = &node.text.fragments()[0].text;
-                                            let _failed = writeln!(keys, "{}", line);
-                                            unsafe {
-                                                let _failed =
-                                                    layout.write_all(&std::mem::transmute::<
-                                                        _,
-                                                        [u8; 8],
-                                                    >(
-                                                        node.pos
-                                                    ));
-                                            }
-                                        }
-                                        for node in self.place_nodes.iter() {
-                                            unsafe {
-                                                let _failed =
-                                                    layout.write_all(&std::mem::transmute::<
-                                                        _,
-                                                        [u8; 8],
-                                                    >(
-                                                        node.pos
-                                                    ));
-                                            }
-                                        }
-                                    }
-                                }
-                                Load => {
-                                    let mut names = Vec::new();
-                                    if let Ok(file) = File::open(pnk) {
-                                        for line in BufReader::new(file).lines() {
-                                            if let Ok(line) = line {
-                                                names.push(line)
-                                            } else {
-                                                return;
-                                            }
-                                        }
-                                    }
-                                    if let Some(net) = Net::load(&pns) {
-                                        self.reset(net, names);
-                                    }
-                                    if let Ok(mut layout) = File::open(pnl) {
-                                        for node in self.transition_nodes.iter_mut() {
-                                            use std::io::Read;
-                                            unsafe {
-                                                let mut buffer: [u8; 8] = std::mem::uninitialized();
-                                                let _failed = layout.read(&mut buffer);
-                                                node.pos = std::mem::transmute(buffer);
-                                            }
-                                        }
-                                        for node in self.place_nodes.iter_mut() {
-                                            use std::io::Read;
-                                            unsafe {
-                                                let mut buffer: [u8; 8] = std::mem::uninitialized();
-                                                let _failed = layout.read(&mut buffer);
-                                                node.pos = std::mem::transmute(buffer);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    self.edit = None;
-                } else if backspace || !self.connect {
-                    if let Some(edit) = &mut self.edit {
-                        use Edit::*;
-
-                        match edit {
-                            File(_) => {
-                                let text = &mut self.file_path;
-                                if character.is_alphanumeric() {
-                                    text.push(character);
-                                } else if character.is_whitespace() {
-                                    text.push(' ');
-                                } else if backspace {
-                                    if self.connect {
-                                        while let Some(c) = text.pop() {
-                                            if !c.is_alphanumeric() {
-                                                break;
-                                            }
-                                        }
-                                    } else {
-                                        text.pop();
-                                    }
-                                } else {
-                                    if "/\\.-_".contains(character) {
-                                        text.push(character);
-                                    }
-                                }
-                            }
-                            Nodes(nodes) => {
-                                for node in nodes {
-                                    if let NodeEdit::Transition(tid, text) = node {
-                                        if character.is_alphanumeric() {
-                                            text.push(character);
-                                        } else if character.is_whitespace() {
-                                            text.push(' ');
-                                        } else if backspace {
-                                            if self.connect {
-                                                while let Some(c) = text.pop() {
-                                                    if !c.is_alphanumeric() {
-                                                        break;
-                                                    }
-                                                }
-                                            } else {
-                                                text.pop();
-                                            }
-                                        }
-
-                                        let mut text = Text::new(text.clone());
-                                        text.set_bounds(
-                                            Point2::new(0x80 as f32, 0x20 as f32),
-                                            Align::Center,
-                                        );
-                                        self.transition_nodes[*tid].text = text;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            TextInput(character) => self.text_input(character),
             MouseClick {
                 button,
                 down: false,
