@@ -19,6 +19,9 @@ Here an example of how the editor looks like:
 * `Ctrl + S`: Save petri net to file
 * `Ctrl + R`: Reset and use empty petri net
 * `Ctrl + P`: Start simulation (switches to simulation mode)
+* `Ctrl + 1`: Set view mode to default; see and edit everything
+* `Ctrl + 2`: Set view mode to state; see and edit only places
+* `Ctrl + 3`: Set view mode to actions; see and edit only transitions
 
 When you want to save or load a petri net, you have to enter the path and confirm.
 The specified path `/path/to/file` needs to contain for loading or will contain after saving two files: `/path/to/file.pns` and `/path/to/file.pnk`.

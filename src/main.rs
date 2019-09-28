@@ -77,6 +77,13 @@ struct Grab {
     pos: Point2<f32>,
 }
 
+#[derive(PartialEq)]
+enum ViewMode {
+    Default,
+    State,
+    Actions,
+}
+
 struct Editor {
     net: DynamicNet,
     place_nodes: Vec<Node>,
@@ -95,6 +102,7 @@ struct Editor {
     multi: bool,
     create: bool,
     remove: bool,
+    view_mode: ViewMode,
     file_path: String,
     simulation: Option<usize>,
     mouse_pos: Point2<f32>,
@@ -163,6 +171,7 @@ impl Editor {
             multi: false,
             create: false,
             remove: false,
+            view_mode: ViewMode::Default,
             file_path: "examples/example".to_string(),
             simulation: None,
             mouse_pos: Point2::new(0.0, 0.0),
@@ -240,25 +249,29 @@ impl Editor {
     }
 
     fn click_info(&mut self, pos: Point2<f32>) -> Option<NodeId> {
-        for (id, node) in self.transition_nodes.iter().enumerate().rev() {
-            if node.pos.x - (0x40 as f32) < pos.x
-                && pos.x < node.pos.x + 0x40 as f32
-                && node.pos.y - (0x10 as f32) < pos.y
-                && pos.y < node.pos.y + 0x10 as f32
-            {
-                return Some(NodeId {
-                    kind: NodeKind::Transition,
-                    index: id,
-                });
+        if self.view_mode != ViewMode::State {
+            for (id, node) in self.transition_nodes.iter().enumerate().rev() {
+                if node.pos.x - (0x40 as f32) < pos.x
+                    && pos.x < node.pos.x + 0x40 as f32
+                    && node.pos.y - (0x10 as f32) < pos.y
+                    && pos.y < node.pos.y + 0x10 as f32
+                {
+                    return Some(NodeId {
+                        kind: NodeKind::Transition,
+                        index: id,
+                    });
+                }
             }
         }
 
-        for (id, node) in self.place_nodes.iter().enumerate().rev() {
-            if (node.pos - pos).norm() < 0x10 as f32 {
-                return Some(NodeId {
-                    kind: NodeKind::Place,
-                    index: id,
-                });
+        if self.view_mode != ViewMode::Actions {
+            for (id, node) in self.place_nodes.iter().enumerate().rev() {
+                if (node.pos - pos).norm() < 0x10 as f32 {
+                    return Some(NodeId {
+                        kind: NodeKind::Place,
+                        index: id,
+                    });
+                }
             }
         }
         None
@@ -348,9 +361,11 @@ impl Editor {
             for node in nodes {
                 match node {
                     NodeEdit::Place(pid) => {
+                        if self.view_mode == ViewMode::Actions { continue; }
                         self.net.safe_mut().remove_place(*pid as u32)
                     }
                     NodeEdit::Transition(tid, name) => {
+                        if self.view_mode == ViewMode::State { continue; }
                         if let Some(net) = self.net.default_mut() {
                             net.remove_transition(*tid as u32);
                             name.clear()
@@ -564,6 +579,9 @@ impl Handler for Editor {
                             net.add_state();
                             self.simulation = Some(net.states().len() - 1);
                         }
+                        Key1 => self.view_mode = ViewMode::Default,
+                        Key2 => self.view_mode = ViewMode::State,
+                        Key3 => self.view_mode = ViewMode::Actions,
                         _ => (),
                     }
                 }
@@ -614,6 +632,7 @@ impl Handler for Editor {
                                     use NodeKind::*;
                                     match node_id.kind {
                                         Place => {
+                                            if self.view_mode == ViewMode::Actions { continue; }
                                             if self.remove {
                                                 self.net.safe_mut().disconnect_in(
                                                     connect_node.index as u32,
@@ -629,6 +648,7 @@ impl Handler for Editor {
                                             }
                                         }
                                         Transition => {
+                                            if self.view_mode == ViewMode::State { continue; }
                                             if self.remove {
                                                 if let Some(net) = self.net.default_mut() {
                                                     net.disconnect_out(
@@ -698,6 +718,10 @@ impl Handler for Editor {
                                 use NodeKind::*;
                                 match node_id.kind {
                                     Place => {
+                                        if self.view_mode == ViewMode::State {
+                                            self.grab = None;
+                                            return;
+                                        }
                                         let connect_id = self
                                             .net
                                             .safe_mut()
@@ -707,6 +731,10 @@ impl Handler for Editor {
                                         self.edit = Some(Edit::Nodes(vec![transition]));
                                     }
                                     Transition => {
+                                        if self.view_mode == ViewMode::Actions {
+                                            self.grab = None;
+                                            return;
+                                        }
                                         let connect_id = self.net.safe_mut().add_place();
                                         self.net
                                             .safe_mut()
@@ -777,6 +805,7 @@ impl Handler for Editor {
                                     use NodeEdit::*;
                                     let node_info = match node {
                                         Transition(id, _) => {
+                                            if self.view_mode == ViewMode::State { continue; }
                                             let index =
                                                 net.duplicate_transition(*id as u32) as usize;
                                             let pos = self.transition_nodes[*id].pos;
@@ -787,6 +816,7 @@ impl Handler for Editor {
                                             (node_id, pos)
                                         }
                                         Place(id) => {
+                                            if self.view_mode == ViewMode::Actions { continue; }
                                             let index = net.duplicate_place(*id as u32) as usize;
                                             let pos = self.place_nodes[*id].pos;
                                             let node_id = NodeId {
@@ -803,11 +833,13 @@ impl Handler for Editor {
                                     use NodeKind::*;
                                     match node_id.kind {
                                         Transition => {
+                                            if self.view_mode == ViewMode::State { continue; }
                                             let transition =
                                                 self.add_transition(node_id.index, pos);
                                             new_nodes.push(transition);
                                         }
                                         Place => {
+                                            if self.view_mode == ViewMode::Actions { continue; }
                                             let place = self.add_place(node_id.index, pos);
                                             new_nodes.push(place);
                                         }
@@ -843,9 +875,11 @@ impl Handler for Editor {
                 } else if self.create {
                     let net = self.net.safe_mut();
                     let new_node = if special {
+                        if self.view_mode == ViewMode::Actions { return; }
                         let pid = net.add_place() as usize;
                         self.add_place(pid, self.relative_mouse_pos())
                     } else {
+                        if self.view_mode == ViewMode::State { return; }
                         let tid = net.add_transition() as usize;
                         self.add_transition(tid, self.relative_mouse_pos())
                     };
@@ -979,54 +1013,58 @@ impl Handler for Editor {
                     }
                 }
 
-                for (index, node) in self.place_nodes.iter().enumerate() {
-                    let count = self.token_count(index);
-                    let place_color = if count == 0 {
-                        Color::new(1.0, 0.0, 0.0, 1.0)
-                    } else {
-                        Color::new(0.0, 0.0, 1.0, 1.0)
-                    };
-                    let mut text = Text::new(count.to_string());
-                    text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
-                    ctx.draw(
-                        &self.circle,
-                        DrawParam::default()
-                            .dest(node.pos - self.offset)
-                            .color(place_color),
-                    );
-                    ctx.draw(
-                        &self.circle_outline,
-                        DrawParam::default()
-                            .dest(node.pos - self.offset)
-                            .color(place_color),
-                    );
-                    ctx.draw(
-                        &text,
-                        DrawParam::default()
-                            .dest(node.pos - Vector2::new(0x10 as f32, 0x8 as f32) - self.offset)
-                            .color(BLACK),
-                    );
+                if self.view_mode != ViewMode::Actions {
+                    for (index, node) in self.place_nodes.iter().enumerate() {
+                        let count = self.token_count(index);
+                        let place_color = if count == 0 {
+                            Color::new(1.0, 0.0, 0.0, 1.0)
+                        } else {
+                            Color::new(0.0, 0.0, 1.0, 1.0)
+                        };
+                        let mut text = Text::new(count.to_string());
+                        text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
+                        ctx.draw(
+                            &self.circle,
+                            DrawParam::default()
+                                .dest(node.pos - self.offset)
+                                .color(place_color),
+                        );
+                        ctx.draw(
+                            &self.circle_outline,
+                            DrawParam::default()
+                                .dest(node.pos - self.offset)
+                                .color(place_color),
+                        );
+                        ctx.draw(
+                            &text,
+                            DrawParam::default()
+                                .dest(node.pos - Vector2::new(0x10 as f32, 0x8 as f32) - self.offset)
+                                .color(BLACK),
+                        );
+                    }
                 }
 
-                for node in self.transition_nodes.iter() {
-                    ctx.draw(
-                        &self.rectangle,
-                        DrawParam::default()
-                            .dest(node.pos - self.offset)
-                            .color(WHITE),
-                    );
-                    ctx.draw(
-                        &self.rectangle_outline,
-                        DrawParam::default()
-                            .dest(node.pos - self.offset)
-                            .color(WHITE),
-                    );
-                    ctx.draw(
-                        &node.text,
-                        DrawParam::default()
-                            .dest(node.pos - Vector2::new(0x40 as f32, 0x10 as f32) - self.offset)
-                            .color(BLACK),
-                    )
+                if self.view_mode != ViewMode::State {
+                    for node in self.transition_nodes.iter() {
+                        ctx.draw(
+                            &self.rectangle,
+                            DrawParam::default()
+                                .dest(node.pos - self.offset)
+                                .color(WHITE),
+                        );
+                        ctx.draw(
+                            &self.rectangle_outline,
+                            DrawParam::default()
+                                .dest(node.pos - self.offset)
+                                .color(WHITE),
+                        );
+                        ctx.draw(
+                            &node.text,
+                            DrawParam::default()
+                                .dest(node.pos - Vector2::new(0x40 as f32, 0x10 as f32) - self.offset)
+                                .color(BLACK),
+                        )
+                    }
                 }
 
                 if let Some(edit) = &self.edit {
@@ -1040,6 +1078,7 @@ impl Handler for Editor {
                             for node in nodes {
                                 match node {
                                     NodeEdit::Place(pid) => {
+                                        if self.view_mode == ViewMode::Actions { continue; }
                                         let node = &self.place_nodes[*pid as usize];
                                         ctx.draw(
                                             &self.circle_marked,
@@ -1047,6 +1086,7 @@ impl Handler for Editor {
                                         )
                                     }
                                     NodeEdit::Transition(tid, _) => {
+                                        if self.view_mode == ViewMode::State { continue; }
                                         let node = &self.transition_nodes[*tid as usize];
                                         ctx.draw(
                                             &self.rectangle_marked,
