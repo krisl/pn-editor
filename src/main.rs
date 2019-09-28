@@ -650,8 +650,9 @@ impl Handler for Editor {
                                         + (self.relative_mouse_pos() - node_pos) / 4.0;
                                     match node_id.kind {
                                         Place => {
-                                            if self.ctrl {
-                                            } else {
+                                            /*if self.ctrl {
+                                                unimplemented!();
+                                            } else*/ {
                                                 if let Some(net) = self.net.default_mut() {
                                                     net.connect_in(new_id, node_id.index as u32);
                                                     net.connect_out(
@@ -665,8 +666,9 @@ impl Handler for Editor {
                                             }
                                         }
                                         Transition => {
-                                            if self.ctrl {
-                                            } else {
+                                            /*if self.ctrl {
+                                                unimplemented!();
+                                            } else*/ {
                                                 if let Some(net) = self.net.default_mut() {
                                                     net.connect_in(
                                                         connect_node.index as u32,
