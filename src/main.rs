@@ -592,6 +592,7 @@ impl Handler for Editor {
                     Space => self.pull = false,
                     LControl | RControl => self.create = false,
                     LShift | RShift => self.multi = false,
+                    LAlt | RAlt => self.remove = false,
                     _ => (),
                 }
             }
