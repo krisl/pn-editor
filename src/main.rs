@@ -93,8 +93,8 @@ struct Editor {
     grab: Option<Grab>,
     pull: bool,
     multi: bool,
-    connect: bool,
-    deselect: bool,
+    create: bool,
+    remove: bool,
     file_path: String,
     simulation: Option<usize>,
     mouse_pos: Point2<f32>,
@@ -161,8 +161,8 @@ impl Editor {
             grab: None,
             pull: false,
             multi: false,
-            connect: false,
-            deselect: false,
+            create: false,
+            remove: false,
             file_path: "examples/example".to_string(),
             simulation: None,
             mouse_pos: Point2::new(0.0, 0.0),
@@ -463,7 +463,7 @@ impl Editor {
                 }
             }
             self.edit = None;
-        } else if backspace || !self.connect {
+        } else if backspace || !self.create {
             if let Some(edit) = &mut self.edit {
                 use Edit::*;
 
@@ -475,7 +475,7 @@ impl Editor {
                         } else if character.is_whitespace() {
                             text.push(' ');
                         } else if backspace {
-                            if self.connect {
+                            if self.create {
                                 while let Some(c) = text.pop() {
                                     if !c.is_alphanumeric() {
                                         break;
@@ -498,7 +498,7 @@ impl Editor {
                                 } else if character.is_whitespace() {
                                     text.push(' ');
                                 } else if backspace {
-                                    if self.connect {
+                                    if self.create {
                                         while let Some(c) = text.pop() {
                                             if !c.is_alphanumeric() {
                                                 break;
@@ -545,15 +545,15 @@ impl Handler for Editor {
 
                 match keycode {
                     Escape => self.edit = None,
-                    LControl | RControl => self.connect = true,
+                    LControl | RControl => self.create = true,
                     LShift | RShift => self.multi = true,
-                    LAlt | RAlt => self.deselect = true,
+                    LAlt | RAlt => self.remove = true,
                     Tab => self.switch_mode(),
                     Add => self.start_nodes(),
                     Delete => self.remove_nodes(),
                     _ => (),
                 }
-                if self.connect {
+                if self.create {
                     match keycode {
                         Space => self.pull = true,
                         S => self.edit = Some(Edit::File(FileAction::Save)),
@@ -575,7 +575,7 @@ impl Handler for Editor {
                 use KeyCode::*;
                 match keycode {
                     Space => self.pull = false,
-                    LControl | RControl => self.connect = false,
+                    LControl | RControl => self.create = false,
                     LShift | RShift => self.multi = false,
                     _ => (),
                 }
@@ -614,7 +614,7 @@ impl Handler for Editor {
                                     use NodeKind::*;
                                     match node_id.kind {
                                         Place => {
-                                            if self.connect {
+                                            if self.remove {
                                                 self.net.safe_mut().disconnect_in(
                                                     connect_node.index as u32,
                                                     node_id.index as u32,
@@ -629,7 +629,7 @@ impl Handler for Editor {
                                             }
                                         }
                                         Transition => {
-                                            if self.connect {
+                                            if self.remove {
                                                 if let Some(net) = self.net.default_mut() {
                                                     net.disconnect_out(
                                                         node_id.index as u32,
@@ -644,7 +644,7 @@ impl Handler for Editor {
                                             }
                                         }
                                     };
-                                } else if node_id.index != connect_node.index || self.multi {
+                                } else if node_id.index != connect_node.index || self.create {
                                     use NodeKind::*;
                                     let nodes = match node_id.kind {
                                         Place => &mut self.place_nodes,
@@ -661,7 +661,7 @@ impl Handler for Editor {
                                         + (self.relative_mouse_pos() - node_pos) / 4.0;
                                     match node_id.kind {
                                         Place => {
-                                            /*if self.connect {
+                                            /*if self.create {
                                                 unimplemented!();
                                             } else*/ {
                                                 if let Some(net) = self.net.default_mut() {
@@ -677,7 +677,7 @@ impl Handler for Editor {
                                             }
                                         }
                                         Transition => {
-                                            /*if self.connect {
+                                            /*if self.create {
                                                 unimplemented!();
                                             } else*/ {
                                                 if let Some(net) = self.net.default_mut() {
@@ -694,7 +694,7 @@ impl Handler for Editor {
                                         }
                                     }
                                 }
-                            } else if self.multi {
+                            } else if self.create {
                                 use NodeKind::*;
                                 match node_id.kind {
                                     Place => {
@@ -770,7 +770,7 @@ impl Handler for Editor {
                             nodes.push(new_node.clone());
                         }
                         let net = self.net.safe_mut();
-                        if self.multi && !special {
+                        if self.create && !special {
                             if let Some(Edit::Nodes(nodes)) = &mut self.edit {
                                 let mut node_infos = Vec::new();
                                 for node in nodes {
@@ -823,39 +823,42 @@ impl Handler for Editor {
                                 kind: grab_kind,
                             });
                         }
-                        if let (true, Some(Edit::Nodes(nodes))) = (self.connect, &mut self.edit) {
+                        if let (true, Some(Edit::Nodes(nodes))) = (self.multi || (self.remove && !special), &mut self.edit) {
                             let mut found = false;
                             for (i, node) in nodes.iter().enumerate() {
                                 if *node == new_node {
-                                    nodes.remove(i);
+                                    if self.remove && !special { nodes.remove(i); }
                                     found = true;
                                     self.grab = None;
                                     break;
                                 }
                             }
                             if !found {
-                                nodes.push(new_node);
+                                if self.multi { nodes.push(new_node); }
                             }
                         } else if !self.multi {
                             self.edit = Some(Edit::Nodes(vec![new_node]));
                         }
                     }
-                } else if self.connect {
+                } else if self.create {
                     let net = self.net.safe_mut();
-                    if special {
+                    let new_node = if special {
                         let pid = net.add_place() as usize;
-                        let place = self.add_place(pid, self.relative_mouse_pos());
-                        self.edit = Some(Edit::Nodes(vec![place]));
+                        self.add_place(pid, self.relative_mouse_pos())
                     } else {
                         let tid = net.add_transition() as usize;
-                        let transition = self.add_transition(tid, self.relative_mouse_pos());
-                        self.edit = Some(Edit::Nodes(vec![transition]));
+                        self.add_transition(tid, self.relative_mouse_pos())
                     };
+                    if let (true, Some(Edit::Nodes(nodes))) = (self.multi, &mut self.edit) {
+                        nodes.push(new_node);
+                    } else {
+                        self.edit = Some(Edit::Nodes(vec![new_node]));
+                    }
                     self.grab = Some(Grab {
                         pos: self.relative_mouse_pos(),
                         kind: GrabKind::Move,
                     });
-                }
+                } else { self.edit = None }
             }
 
             MouseMove { x, y } => {
