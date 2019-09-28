@@ -723,33 +723,67 @@ impl Handler for Editor {
                                 match node_id.kind {
                                     Place => {
                                         if self.view_mode == ViewMode::State {
-                                            self.grab = None;
-                                            return;
+                                            let pos = self.place_nodes[node_id.index].pos;
+                                            let new_id = self
+                                                .net
+                                                .safe_mut()
+                                                .add_connected_transition(&[node_id.index as u32]);
+                                            let transition = self.add_transition(
+                                                new_id as usize,
+                                                pos + (self.relative_mouse_pos() - pos) / 2.0,
+                                            );
+                                            let connect_id = self.net.safe_mut().add_place();
+                                            self.net
+                                                .safe_mut()
+                                                .connect_out(new_id as u32, connect_id);
+                                            let place = self.add_place(
+                                                connect_id as usize,
+                                                self.relative_mouse_pos(),
+                                            );
+                                            self.edit = Some(Edit::Nodes(vec![transition, place]));
+                                        } else {
+                                            let connect_id = self
+                                                .net
+                                                .safe_mut()
+                                                .add_connected_transition(&[node_id.index as u32]);
+                                            let transition = self.add_transition(
+                                                connect_id as usize,
+                                                self.relative_mouse_pos(),
+                                            );
+                                            self.edit = Some(Edit::Nodes(vec![transition]));
                                         }
-                                        let connect_id = self
-                                            .net
-                                            .safe_mut()
-                                            .add_connected_transition(&[node_id.index as u32]);
-                                        let transition = self.add_transition(
-                                            connect_id as usize,
-                                            self.relative_mouse_pos(),
-                                        );
-                                        self.edit = Some(Edit::Nodes(vec![transition]));
                                     }
                                     Transition => {
                                         if self.view_mode == ViewMode::Actions {
-                                            self.grab = None;
-                                            return;
+                                            let pos = self.transition_nodes[node_id.index].pos;
+                                            let new_id = self.net.safe_mut().add_place();
+                                            self.net
+                                                .safe_mut()
+                                                .connect_out(node_id.index as u32, new_id);
+                                            let place = self.add_place(
+                                                new_id as usize,
+                                                pos + (self.relative_mouse_pos() - pos) / 2.0,
+                                            );
+                                            let connect_id = self
+                                                .net
+                                                .safe_mut()
+                                                .add_connected_transition(&[new_id as u32]);
+                                            let transition = self.add_transition(
+                                                connect_id as usize,
+                                                self.relative_mouse_pos(),
+                                            );
+                                            self.edit = Some(Edit::Nodes(vec![place, transition]));
+                                        } else {
+                                            let connect_id = self.net.safe_mut().add_place();
+                                            self.net
+                                                .safe_mut()
+                                                .connect_out(node_id.index as u32, connect_id);
+                                            let place = self.add_place(
+                                                connect_id as usize,
+                                                self.relative_mouse_pos(),
+                                            );
+                                            self.edit = Some(Edit::Nodes(vec![place]));
                                         }
-                                        let connect_id = self.net.safe_mut().add_place();
-                                        self.net
-                                            .safe_mut()
-                                            .connect_out(node_id.index as u32, connect_id);
-                                        let place = self.add_place(
-                                            connect_id as usize,
-                                            self.relative_mouse_pos(),
-                                        );
-                                        self.edit = Some(Edit::Nodes(vec![place]));
                                     }
                                 }
                             }
