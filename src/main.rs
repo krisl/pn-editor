@@ -528,9 +528,11 @@ impl Editor {
             }
             Place => NodeEdit::Place(node_id.index),
         };
-        if self.multi {
-            if !self.nodes.contains(&grab_node) {
+        if !self.nodes.contains(&grab_node) {
+            if self.multi {
                 self.nodes.push(grab_node.clone());
+            } else {
+                self.nodes = vec![grab_node.clone()];
             }
         }
         let net = self.net.safe_mut();
@@ -588,13 +590,6 @@ impl Editor {
                 }
             }
             self.nodes = new_nodes;
-        } else {
-            use GrabKind::*;
-            let grab_kind = if special { Connect } else { Move };
-            self.grab = Some(Grab {
-                pos: grab_pos,
-                kind: grab_kind,
-            });
         }
         if self.multi || (self.remove && !special) {
             let mut found = false;
@@ -610,11 +605,18 @@ impl Editor {
             }
             if !found {
                 if self.multi {
-                    self.nodes.push(grab_node);
+                    self.nodes.push(grab_node.clone());
                 }
             }
-        } else if !self.multi {
-            self.nodes = vec![grab_node];
+        }
+
+        if self.nodes.contains(&grab_node) {
+            use GrabKind::*;
+            let grab_kind = if special { Connect } else { Move };
+            self.grab = Some(Grab {
+                pos: grab_pos,
+                kind: grab_kind,
+            });
         }
     }
 
