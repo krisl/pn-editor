@@ -113,9 +113,7 @@ impl Editor {
         let transition_nodes = Vec::new();
 
         let outline_color = [0.0, 0.0, 0.0, 1.0];
-        let outline_stroke = 1.5;
         let marked_color = [0.5, 0.0, 0.5, 1.0];
-        let marked_stroke = 3.0;
 
         Editor {
             net: net.dynamic(),
@@ -129,13 +127,13 @@ impl Editor {
                 [1.0, 1.0, 1.0, 1.0],
             ),
             circle_outline: ctx.new_circle(
-                DrawMode::stroke(outline_stroke),
+                DrawMode::stroke(2.0),
                 [0.0, 0.0],
                 0x10 as f32,
                 outline_color,
             ),
             circle_marked: ctx.new_circle(
-                DrawMode::stroke(marked_stroke),
+                DrawMode::stroke(3.0),
                 [0.0, 0.0],
                 0x10 as f32,
                 marked_color,
@@ -146,12 +144,12 @@ impl Editor {
                 [1.0, 1.0, 1.0, 1.0],
             ),
             rectangle_outline: ctx.new_rectangle(
-                DrawMode::stroke(outline_stroke),
+                DrawMode::stroke(1.0),
                 Rect::new(-0x40 as f32, -0x10 as f32, 0x80 as f32, 0x20 as f32),
                 outline_color,
             ),
             rectangle_marked: ctx.new_rectangle(
-                DrawMode::stroke(marked_stroke),
+                DrawMode::stroke(3.0),
                 Rect::new(-0x40 as f32, -0x10 as f32, 0x80 as f32, 0x20 as f32),
                 marked_color,
             ),
