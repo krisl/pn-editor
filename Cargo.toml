@@ -1,6 +1,6 @@
 [package]
 name = "pn-editor"
-version = "0.2.0"
+version = "0.3.0"
 authors = ["porky11 <Krapohl.f@gmx.de>"]
 edition = "2018"
 repository = "https://gitlab.com/porky11/pn-editor"
