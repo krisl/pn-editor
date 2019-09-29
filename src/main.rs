@@ -903,7 +903,15 @@ impl Handler for Editor {
                                         ),
                                         Place => NodeEdit::Place(node_id.index),
                                     };
-                                    if !self.nodes.contains(&grab_node) {
+                                    if self.remove {
+                                        for node in &mut self.nodes {
+                                            if *node == grab_node {
+                                                self.nodes.remove(&grab_node);
+                                                break;
+                                            }
+                                        }
+                                        self.nodes.remove
+                                    } else if !self.nodes.contains(&grab_node) {
                                         self.nodes.push(grab_node);
                                     }
                                 }
