@@ -541,35 +541,64 @@ impl Editor {
         if self.create && !special {
             let nodes = &mut self.nodes;
             let mut node_infos = Vec::new();
-            for node in nodes {
-                use NodeEdit::*;
-                let node_info = match node {
-                    Transition(id, _) => {
-                        if self.view_mode == ViewMode::State {
-                            continue;
-                        }
-                        let index = net.duplicate_transition(*id as u32) as usize;
-                        let pos = self.transition_nodes[*id].pos;
-                        let node_id = NodeId {
-                            kind: NodeKind::Transition,
-                            index,
+            match self.view_mode {
+                ViewMode::Default => {
+                    for node in nodes {
+                        use NodeEdit::*;
+                        let node_info = match node {
+                            Transition(id, _) => {
+                                let index = net.duplicate_transition(*id as u32) as usize;
+                                let pos = self.transition_nodes[*id].pos;
+                                let node_id = NodeId {
+                                    kind: NodeKind::Transition,
+                                    index,
+                                };
+                                (node_id, pos)
+                            }
+                            Place(id) => {
+                                let index = net.duplicate_place(*id as u32) as usize;
+                                let pos = self.place_nodes[*id].pos;
+                                let node_id = NodeId {
+                                    kind: NodeKind::Place,
+                                    index,
+                                };
+                                (node_id, pos)
+                            }
                         };
-                        (node_id, pos)
+                        node_infos.push(node_info);
                     }
-                    Place(id) => {
-                        if self.view_mode == ViewMode::Actions {
-                            continue;
+                }
+                ViewMode::State => {
+                    for node in nodes {
+                        if let NodeEdit::Place(id) = node {
+                            let index = net.duplicate_place(*id as u32) as usize;
+                            let pos = self.place_nodes[*id].pos;
+                            let node_id = NodeId {
+                                kind: NodeKind::Place,
+                                index,
+                            };
+                            let node_info = (node_id, pos);
+                            node_infos.push(node_info);
                         }
-                        let index = net.duplicate_place(*id as u32) as usize;
-                        let pos = self.place_nodes[*id].pos;
-                        let node_id = NodeId {
-                            kind: NodeKind::Place,
-                            index,
-                        };
-                        (node_id, pos)
                     }
-                };
-                node_infos.push(node_info);
+                }
+                ViewMode::Actions => {
+                    for node in nodes {
+                        if let NodeEdit::Transition(id, _) = node {
+                            if self.view_mode == ViewMode::State {
+                                continue;
+                            }
+                            let index = net.duplicate_transition(*id as u32) as usize;
+                            let pos = self.transition_nodes[*id].pos;
+                            let node_id = NodeId {
+                                kind: NodeKind::Transition,
+                                index,
+                            };
+                            let node_info = (node_id, pos);
+                            node_infos.push(node_info);
+                        }
+                    }
+                }
             }
             let mut new_nodes = Vec::new();
             for (node_id, pos) in node_infos {
