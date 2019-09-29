@@ -34,8 +34,14 @@ enum NodeKind {
 }
 
 #[derive(PartialEq, Copy, Clone)]
+enum MoveType {
+    Nodes,
+    View,
+}
+
+#[derive(PartialEq, Copy, Clone)]
 enum GrabKind {
-    Move,
+    Move(MoveType),
     Connect,
 }
 
@@ -102,7 +108,8 @@ struct Editor {
     file_path: String,
     simulation: Option<usize>,
     mouse_pos: Point2<f32>,
-    offset: Vector2<f32>,
+    view_offset: Vector2<f32>,
+    view_vel: Vector2<f32>,
 }
 
 impl Editor {
@@ -170,7 +177,8 @@ impl Editor {
             file_path: "examples/example".to_string(),
             simulation: None,
             mouse_pos: Point2::new(0.0, 0.0),
-            offset: Vector2::new(0.0, 0.0),
+            view_vel: Vector2::new(0.0, 0.0),
+            view_offset: Vector2::new(0.0, 0.0),
         }
     }
 
@@ -221,7 +229,7 @@ impl Editor {
         self.transition_nodes = transition_nodes;
         self.nodes = Vec::new();
         self.static_nodes = Vec::new();
-        self.offset = Vector2::new(0.0, 0.0);
+        self.view_offset = Vector2::new(0.0, 0.0);
 
         self.simulation = None;
     }
@@ -333,7 +341,7 @@ impl Editor {
     }
 
     fn relative_mouse_pos(&self) -> Point2<f32> {
-        self.mouse_pos + self.offset
+        self.mouse_pos + self.view_offset
     }
 
     // edit
@@ -713,7 +721,11 @@ impl Editor {
 
         if self.create || self.nodes.contains(&grab_node) {
             use GrabKind::*;
-            let grab_kind = if special { Connect } else { Move };
+            let grab_kind = if special {
+                Connect
+            } else {
+                Move(MoveType::Nodes)
+            };
             self.grab = Some(Grab {
                 pos: grab_pos,
                 kind: grab_kind,
@@ -744,10 +756,14 @@ impl Editor {
             }
             self.grab = Some(Grab {
                 pos: self.relative_mouse_pos(),
-                kind: GrabKind::Move,
+                kind: GrabKind::Move(MoveType::Nodes),
             });
         } else {
-            self.nodes = vec![];
+            self.grab = Some(Grab {
+                pos: self.relative_mouse_pos(),
+                kind: GrabKind::Move(MoveType::View),
+            });
+            self.nodes = Vec::new();
         }
     }
 }
@@ -1069,21 +1085,21 @@ impl Handler for Editor {
                 const WS: f32 = 6.0;
                 let window_left = (self.mouse_pos.x - self.window_size.x / WS) / self.window_size.x;
                 if window_left < 0.0 {
-                    self.offset.x -= window_left.powf(2.0) * 0x400 as f32;
+                    self.view_offset.x -= window_left.powf(2.0) * 0x400 as f32;
                 }
                 let window_right = (1.0 - self.mouse_pos.x + self.window_size.x * (WS - 1.0) / WS)
                     / self.window_size.x;
                 if window_right < 0.0 {
-                    self.offset.x += window_right.powf(2.0) * 0x400 as f32;
+                    self.view_offset.x += window_right.powf(2.0) * 0x400 as f32;
                 }
                 let window_up = (self.mouse_pos.y - self.window_size.y / WS) / self.window_size.y;
                 if window_up < 0.0 {
-                    self.offset.y -= window_up.powf(2.0) * 0x400 as f32;
+                    self.view_offset.y -= window_up.powf(2.0) * 0x400 as f32;
                 }
                 let window_down = (1.0 - self.mouse_pos.y + self.window_size.y * (WS - 1.0) / WS)
                     / self.window_size.y;
                 if window_down < 0.0 {
-                    self.offset.y += window_down.powf(2.0) * 0x400 as f32;
+                    self.view_offset.y += window_down.powf(2.0) * 0x400 as f32;
                 }
 
                 const F: i32 = 4;
@@ -1091,20 +1107,27 @@ impl Handler for Editor {
                 let relative_mouse_pos = self.relative_mouse_pos();
                 if let Some(Grab {
                     pos: grab_pos,
-                    kind: GrabKind::Move,
+                    kind: GrabKind::Move(move_type),
                 }) = &mut self.grab
                 {
                     let accvec: Vector2<f32> = relative_mouse_pos - *grab_pos;
 
-                    for node in &mut self.nodes {
-                        use NodeEdit::*;
-                        let node = match node {
-                            Place(index) => &mut self.place_nodes[*index],
-                            Transition(index, _) => &mut self.transition_nodes[*index],
-                        };
-                        node.vel += accvec / F as f32;
+                    match move_type {
+                        MoveType::Nodes => {
+                            for node in &mut self.nodes {
+                                use NodeEdit::*;
+                                let node = match node {
+                                    Place(index) => &mut self.place_nodes[*index],
+                                    Transition(index, _) => &mut self.transition_nodes[*index],
+                                };
+                                node.vel += accvec / F as f32;
+                            }
+                            *grab_pos += accvec;
+                        }
+                        MoveType::View => {
+                            self.view_vel = -accvec / F as f32;
+                        }
                     }
-                    *grab_pos += accvec;
                 }
 
                 for node in self
@@ -1115,6 +1138,8 @@ impl Handler for Editor {
                     node.pos += node.vel;
                     node.vel *= (F - 1) as f32 / F as f32
                 }
+                self.view_offset += self.view_vel;
+                self.view_vel *= (F - 1) as f32 / F as f32
             }
 
             Draw => {
@@ -1164,7 +1189,10 @@ impl Handler for Editor {
                                             [1.0, 0.5, 0.0, 1.0],
                                         )
                                     };
-                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                    ctx.draw(
+                                        &line,
+                                        DrawParam::default().dest(apos - self.view_offset),
+                                    );
                                 }
                             }
 
@@ -1181,7 +1209,10 @@ impl Handler for Editor {
                                             [0.0, 0.5, 1.0, 1.0],
                                         )
                                     };
-                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                    ctx.draw(
+                                        &line,
+                                        DrawParam::default().dest(apos - self.view_offset),
+                                    );
                                 }
                             }
                         }
@@ -1228,7 +1259,10 @@ impl Handler for Editor {
                                             [0.0, 0.5, 1.0, 1.0],
                                         )
                                     };
-                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                    ctx.draw(
+                                        &line,
+                                        DrawParam::default().dest(apos - self.view_offset),
+                                    );
                                 }
                             }
 
@@ -1245,7 +1279,10 @@ impl Handler for Editor {
                                             [1.0, 0.5, 0.0, 1.0],
                                         )
                                     };
-                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                    ctx.draw(
+                                        &line,
+                                        DrawParam::default().dest(apos - self.view_offset),
+                                    );
                                 }
                             }
                         }
@@ -1267,7 +1304,10 @@ impl Handler for Editor {
                                             [1.0, 0.5, 0.0, 1.0],
                                         )
                                     };
-                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                    ctx.draw(
+                                        &line,
+                                        DrawParam::default().dest(apos - self.view_offset),
+                                    );
                                 }
                             }
 
@@ -1285,7 +1325,10 @@ impl Handler for Editor {
                                             [0.0, 0.5, 1.0, 1.0],
                                         )
                                     };
-                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                    ctx.draw(
+                                        &line,
+                                        DrawParam::default().dest(apos - self.view_offset),
+                                    );
                                 }
                             }
                         }
@@ -1305,20 +1348,22 @@ impl Handler for Editor {
                         ctx.draw(
                             &self.circle,
                             DrawParam::default()
-                                .dest(node.pos - self.offset)
+                                .dest(node.pos - self.view_offset)
                                 .color(place_color),
                         );
                         ctx.draw(
                             &self.circle_outline,
                             DrawParam::default()
-                                .dest(node.pos - self.offset)
+                                .dest(node.pos - self.view_offset)
                                 .color(place_color),
                         );
                         ctx.draw(
                             &text,
                             DrawParam::default()
                                 .dest(
-                                    node.pos - Vector2::new(0x10 as f32, 0x8 as f32) - self.offset,
+                                    node.pos
+                                        - Vector2::new(0x10 as f32, 0x8 as f32)
+                                        - self.view_offset,
                                 )
                                 .color(BLACK),
                         );
@@ -1330,20 +1375,22 @@ impl Handler for Editor {
                         ctx.draw(
                             &self.rectangle,
                             DrawParam::default()
-                                .dest(node.pos - self.offset)
+                                .dest(node.pos - self.view_offset)
                                 .color(WHITE),
                         );
                         ctx.draw(
                             &self.rectangle_outline,
                             DrawParam::default()
-                                .dest(node.pos - self.offset)
+                                .dest(node.pos - self.view_offset)
                                 .color(WHITE),
                         );
                         ctx.draw(
                             &node.text,
                             DrawParam::default()
                                 .dest(
-                                    node.pos - Vector2::new(0x40 as f32, 0x10 as f32) - self.offset,
+                                    node.pos
+                                        - Vector2::new(0x40 as f32, 0x10 as f32)
+                                        - self.view_offset,
                                 )
                                 .color(BLACK),
                         )
@@ -1364,7 +1411,7 @@ impl Handler for Editor {
                             let node = &self.place_nodes[*pid as usize];
                             ctx.draw(
                                 &self.circle_marked,
-                                DrawParam::default().dest(node.pos - self.offset),
+                                DrawParam::default().dest(node.pos - self.view_offset),
                             )
                         }
                         NodeEdit::Transition(tid, _) => {
@@ -1374,7 +1421,7 @@ impl Handler for Editor {
                             let node = &self.transition_nodes[*tid as usize];
                             ctx.draw(
                                 &self.rectangle_marked,
-                                DrawParam::default().dest(node.pos - self.offset),
+                                DrawParam::default().dest(node.pos - self.view_offset),
                             )
                         }
                     }
@@ -1384,7 +1431,7 @@ impl Handler for Editor {
                     ctx.draw(
                         &self.circle,
                         DrawParam::default()
-                            .dest(grab_pos - self.offset)
+                            .dest(grab_pos - self.view_offset)
                             .scale(Vector2::new(0.25, 0.25))
                             .color(Color::new(1.0, 0.0, 1.0, 1.0)),
                     )
