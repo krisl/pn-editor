@@ -218,6 +218,8 @@ impl Editor {
 
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;
+        self.nodes = Vec::new();
+        self.static_nodes = Vec::new();
 
         self.simulation = None;
     }
