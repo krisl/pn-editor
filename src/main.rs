@@ -763,7 +763,9 @@ impl Editor {
                 pos: self.relative_mouse_pos(),
                 kind: GrabKind::Move(MoveType::View),
             });
-            self.nodes = Vec::new();
+            if !self.multi {
+                self.nodes = Vec::new();
+            }
         }
     }
 }
