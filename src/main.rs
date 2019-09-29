@@ -220,6 +220,7 @@ impl Editor {
         self.transition_nodes = transition_nodes;
         self.nodes = Vec::new();
         self.static_nodes = Vec::new();
+        self.offset = Vector2::new(0.0, 0.0);
 
         self.simulation = None;
     }
