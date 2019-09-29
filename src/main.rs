@@ -722,14 +722,26 @@ impl Handler for Editor {
                         for node in &mut self.nodes {
                             use NodeEdit::*;
                             let node_id = match node {
-                                Place(index) => NodeId {
-                                    kind: NodeKind::Place,
-                                    index: *index,
-                                },
-                                Transition(index, _) => NodeId {
-                                    kind: NodeKind::Transition,
-                                    index: *index,
-                                },
+                                Place(index) => {
+                                    if self.view_mode != ViewMode::Actions {
+                                        NodeId {
+                                            kind: NodeKind::Place,
+                                            index: *index,
+                                        }
+                                    } else {
+                                        continue;
+                                    }
+                                }
+                                Transition(index, _) => {
+                                    if self.view_mode != ViewMode::State {
+                                        NodeId {
+                                            kind: NodeKind::Transition,
+                                            index: *index,
+                                        }
+                                    } else {
+                                        continue;
+                                    }
+                                }
                             };
                             node_ids.push(node_id);
                         }
@@ -740,9 +752,6 @@ impl Handler for Editor {
                                     use NodeKind::*;
                                     match node_id.kind {
                                         Place => {
-                                            if self.view_mode == ViewMode::Actions {
-                                                continue;
-                                            }
                                             if self.remove {
                                                 self.net.safe_mut().disconnect_in(
                                                     connect_node.index as u32,
@@ -758,9 +767,6 @@ impl Handler for Editor {
                                             }
                                         }
                                         Transition => {
-                                            if self.view_mode == ViewMode::State {
-                                                continue;
-                                            }
                                             if self.remove {
                                                 if let Some(net) = self.net.default_mut() {
                                                     net.disconnect_out(
@@ -830,72 +836,76 @@ impl Handler for Editor {
                                 }
                             }
                         } else if self.create {
-                            for node_id in node_ids {
-                                use NodeKind::*;
-                                match node_id.kind {
-                                    Place => {
-                                        if self.view_mode == ViewMode::State {
-                                            let pos = self.place_nodes[node_id.index].pos;
-                                            let new_id = self
-                                                .net
-                                                .safe_mut()
-                                                .add_connected_transition(&[node_id.index as u32]);
-                                            let transition = self.add_transition(
-                                                new_id as usize,
-                                                pos + (self.relative_mouse_pos() - pos) / 2.0,
-                                            );
-                                            let connect_id = self.net.safe_mut().add_place();
-                                            self.net
-                                                .safe_mut()
-                                                .connect_out(new_id as u32, connect_id);
-                                            let place = self.add_place(
-                                                connect_id as usize,
-                                                self.relative_mouse_pos(),
-                                            );
-                                            new_nodes.extend(vec![transition, place])
-                                        } else {
-                                            let connect_id = self
-                                                .net
-                                                .safe_mut()
-                                                .add_connected_transition(&[node_id.index as u32]);
-                                            let transition = self.add_transition(
-                                                connect_id as usize,
-                                                self.relative_mouse_pos(),
-                                            );
-                                            new_nodes.push(transition);
+                            match self.view_mode {
+                                ViewMode::Default => {
+                                    for node_id in node_ids {
+                                        use NodeKind::*;
+                                        match node_id.kind {
+                                            Place => {
+                                                let connect_id =
+                                                    self.net.safe_mut().add_connected_transition(
+                                                        &[node_id.index as u32],
+                                                    );
+                                                let transition = self.add_transition(
+                                                    connect_id as usize,
+                                                    self.relative_mouse_pos(),
+                                                );
+                                                new_nodes.push(transition);
+                                            }
+                                            Transition => {
+                                                let connect_id = self.net.safe_mut().add_place();
+                                                self.net
+                                                    .safe_mut()
+                                                    .connect_out(node_id.index as u32, connect_id);
+                                                let place = self.add_place(
+                                                    connect_id as usize,
+                                                    self.relative_mouse_pos(),
+                                                );
+                                                new_nodes.push(place);
+                                            }
                                         }
                                     }
-                                    Transition => {
-                                        if self.view_mode == ViewMode::Actions {
-                                            let pos = self.transition_nodes[node_id.index].pos;
-                                            let new_id = self.net.safe_mut().add_place();
-                                            self.net
-                                                .safe_mut()
-                                                .connect_out(node_id.index as u32, new_id);
-                                            let place = self.add_place(
-                                                new_id as usize,
-                                                pos + (self.relative_mouse_pos() - pos) / 2.0,
-                                            );
-                                            let connect_id = self
-                                                .net
-                                                .safe_mut()
-                                                .add_connected_transition(&[new_id as u32]);
-                                            let transition = self.add_transition(
-                                                connect_id as usize,
-                                                self.relative_mouse_pos(),
-                                            );
-                                            new_nodes.extend(vec![place, transition]);
-                                        } else {
-                                            let connect_id = self.net.safe_mut().add_place();
-                                            self.net
-                                                .safe_mut()
-                                                .connect_out(node_id.index as u32, connect_id);
-                                            let place = self.add_place(
-                                                connect_id as usize,
-                                                self.relative_mouse_pos(),
-                                            );
-                                            new_nodes.push(place);
-                                        }
+                                }
+                                ViewMode::State => {
+                                    for node_id in node_ids {
+                                        let pos = self.place_nodes[node_id.index].pos;
+                                        let new_id = self
+                                            .net
+                                            .safe_mut()
+                                            .add_connected_transition(&[node_id.index as u32]);
+                                        let transition = self.add_transition(
+                                            new_id as usize,
+                                            pos + (self.relative_mouse_pos() - pos) / 2.0,
+                                        );
+                                        let connect_id = self.net.safe_mut().add_place();
+                                        self.net.safe_mut().connect_out(new_id as u32, connect_id);
+                                        let place = self.add_place(
+                                            connect_id as usize,
+                                            self.relative_mouse_pos(),
+                                        );
+                                        new_nodes.extend(vec![transition, place])
+                                    }
+                                }
+                                ViewMode::Actions => {
+                                    for node_id in node_ids {
+                                        let pos = self.transition_nodes[node_id.index].pos;
+                                        let new_id = self.net.safe_mut().add_place();
+                                        self.net
+                                            .safe_mut()
+                                            .connect_out(node_id.index as u32, new_id);
+                                        let place = self.add_place(
+                                            new_id as usize,
+                                            pos + (self.relative_mouse_pos() - pos) / 2.0,
+                                        );
+                                        let connect_id = self
+                                            .net
+                                            .safe_mut()
+                                            .add_connected_transition(&[new_id as u32]);
+                                        let transition = self.add_transition(
+                                            connect_id as usize,
+                                            self.relative_mouse_pos(),
+                                        );
+                                        new_nodes.extend(vec![place, transition]);
                                     }
                                 }
                             }
