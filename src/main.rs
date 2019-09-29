@@ -811,7 +811,7 @@ impl Editor {
                     GrabKind::Move(MoveType::View)
                 },
             });
-            if !self.multi {
+            if !self.multi && !special {
                 self.nodes = Vec::new();
             }
         }
@@ -890,6 +890,9 @@ impl Handler for Editor {
                         match kind {
                             GrabKind::Select => {
                                 let node_ids = self.box_info();
+                                if !self.multi && !self.remove {
+                                    self.nodes.clear()
+                                }
                                 for node_id in node_ids {
                                     use NodeKind::*;
                                     let node = match node_id.kind {
@@ -904,13 +907,12 @@ impl Handler for Editor {
                                         Place => NodeEdit::Place(node_id.index),
                                     };
                                     if self.remove {
-                                        for node in &mut self.nodes {
+                                        for (i, node) in &mut self.nodes.iter().enumerate() {
                                             if *node == grab_node {
-                                                self.nodes.remove(&grab_node);
+                                                self.nodes.remove(i);
                                                 break;
                                             }
                                         }
-                                        self.nodes.remove
                                     } else if !self.nodes.contains(&grab_node) {
                                         self.nodes.push(grab_node);
                                     }
