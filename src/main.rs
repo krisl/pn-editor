@@ -867,6 +867,10 @@ impl Handler for Editor {
                                     }
                                 }
                                 ViewMode::State => {
+                                    let connect_id = self.net.safe_mut().add_place();
+                                    let place = self
+                                        .add_place(connect_id as usize, self.relative_mouse_pos());
+                                    new_nodes.push(place);
                                     for node_id in node_ids {
                                         let pos = self.place_nodes[node_id.index].pos;
                                         let new_id = self
@@ -877,16 +881,12 @@ impl Handler for Editor {
                                             new_id as usize,
                                             pos + (self.relative_mouse_pos() - pos) / 2.0,
                                         );
-                                        let connect_id = self.net.safe_mut().add_place();
                                         self.net.safe_mut().connect_out(new_id as u32, connect_id);
-                                        let place = self.add_place(
-                                            connect_id as usize,
-                                            self.relative_mouse_pos(),
-                                        );
-                                        new_nodes.extend(vec![transition, place])
+                                        new_nodes.push(transition);
                                     }
                                 }
                                 ViewMode::Actions => {
+                                    let mut new_ids = Vec::new();
                                     for node_id in node_ids {
                                         let pos = self.transition_nodes[node_id.index].pos;
                                         let new_id = self.net.safe_mut().add_place();
@@ -897,16 +897,16 @@ impl Handler for Editor {
                                             new_id as usize,
                                             pos + (self.relative_mouse_pos() - pos) / 2.0,
                                         );
-                                        let connect_id = self
-                                            .net
-                                            .safe_mut()
-                                            .add_connected_transition(&[new_id as u32]);
-                                        let transition = self.add_transition(
-                                            connect_id as usize,
-                                            self.relative_mouse_pos(),
-                                        );
-                                        new_nodes.extend(vec![place, transition]);
+                                        new_nodes.push(place);
+                                        new_ids.push(new_id);
                                     }
+                                    let connect_id =
+                                        self.net.safe_mut().add_connected_transition(&new_ids[..]);
+                                    let transition = self.add_transition(
+                                        connect_id as usize,
+                                        self.relative_mouse_pos(),
+                                    );
+                                    new_nodes.push(transition);
                                 }
                             }
                         }
