@@ -23,6 +23,8 @@ fn main() {
 struct Node {
     pos: Point2<f32>,
     vel: Vector2<f32>,
+    force: Vector2<f32>,
+    force_count: u32,
     text: Text,
 }
 
@@ -43,8 +45,24 @@ impl Node {
         Node {
             pos,
             vel: Vector2::new(0.0, 0.0),
+            force: Vector2::new(0.0, 0.0),
+            force_count: 0,
             text,
         }
+    }
+
+    fn apply_force(&mut self, force: Vector2<f32>) {
+        self.force += force;
+        self.force_count += 1;
+    }
+
+    fn update(&mut self) {
+        if self.force_count > 0 {
+            self.vel += self.force / self.force_count as f32;
+            self.force = Vector2::new(0.0, 0.0);
+            self.force_count = 0;
+        }
+        self.pos += self.vel;
     }
 }
 
@@ -192,14 +210,11 @@ impl Editor {
         for (i, count) in net.initial_token_counts().iter().enumerate() {
             let mut text = Text::new(count.to_string());
             text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
-            let node = Node {
-                pos: Point2::new(
+            let node = Node::new(Point2::new(
                     (B + i * 0x100 % r) as f32,
-                    (B + i * 0x100 / r * 0x40) as f32,
-                ),
-                vel: Vector2::new(0.0, 0.0),
+                    (B + i * 0x100 / r * 0x40) as f32,),
                 text,
-            };
+            );
             place_nodes.push(node);
         }
 
@@ -207,14 +222,13 @@ impl Editor {
             let name = names.next().unwrap_or(String::new());
             let mut text = Text::new(name);
             text.set_bounds(Point2::new(0x80 as f32, 0x20 as f32), Align::Center);
-            let node = Node {
-                pos: Point2::new(
+            let node = Node::new(
+                Point2::new(
                     (B + (0x80 + i * 0x100) % r) as f32,
                     (B + (0x80 + i * 0x100) / r * 0x40) as f32,
                 ),
-                vel: Vector2::new(0.0, 0.0),
                 text,
-            };
+            );
             transition_nodes.push(node);
         }
 
@@ -970,23 +984,7 @@ impl Handler for Editor {
                     self.offset.y -= window_down / 0x10 as f32;
                 }
 
-                if self.pull {
-                    let net = self.net.safe();
-                    for (node, place) in self.place_nodes.iter_mut().zip(net.places()) {
-                        for tid in place.next().iter().chain(place.prev()) {
-                            let next_node = &mut self.transition_nodes[*tid as usize];
-                            let disvec = next_node.pos - node.pos;
-                            let dis = disvec.norm();
-                            let dir = disvec / dis;
-                            let acc = (0x80 as f32 - dis) / 0x40 as f32;
-                            let accvec = dir * acc;
-                            node.vel -= accvec;
-                            next_node.vel += accvec;
-                        }
-                    }
-                }
-
-                const F: i32 = 4;
+                const F: f32 = 4 as f32;
 
                 let relative_mouse_pos = self.relative_mouse_pos();
                 if let Some(Grab {
@@ -1002,69 +1000,9 @@ impl Handler for Editor {
                             Place(index) => &mut self.place_nodes[*index],
                             Transition(index, _) => &mut self.transition_nodes[*index],
                         };
-                        node.vel += accvec / F as f32;
+                        node.apply_force(accvec / F);
                     }
                     *grab_pos += accvec;
-
-                    match self.view_mode {
-                        ViewMode::Actions => {
-                            for (node, place) in
-                                self.place_nodes.iter_mut().zip(self.net.safe().places())
-                            {
-                                if place.next_count == 0 || place.prev_count == 0 {
-                                    continue;
-                                }
-                                let mut next_offset = Vector2::new(0.0, 0.0);
-                                let mut prev_offset = Vector2::new(0.0, 0.0);
-
-                                for tid in place.next() {
-                                    let next_node = &mut self.transition_nodes[*tid as usize];
-                                    next_offset += next_node.pos - node.pos;
-                                }
-
-                                for tid in place.prev() {
-                                    let prev_node = &mut self.transition_nodes[*tid as usize];
-                                    prev_offset += prev_node.pos - node.pos;
-                                }
-
-                                let offset = (next_offset / place.next_count as f32
-                                    + prev_offset / place.prev_count as f32)
-                                    / 2.0;
-                                node.vel += offset / F as f32;
-                            }
-                        }
-
-                        ViewMode::State => {
-                            for (node, transition) in self
-                                .transition_nodes
-                                .iter_mut()
-                                .zip(self.net.safe().transitions())
-                            {
-                                if transition.next_count == 0 || transition.prev_count == 0 {
-                                    continue;
-                                }
-                                let mut next_offset = Vector2::new(0.0, 0.0);
-                                let mut prev_offset = Vector2::new(0.0, 0.0);
-
-                                for pid in transition.next() {
-                                    let next_node = &mut self.place_nodes[*pid as usize];
-                                    next_offset += next_node.pos - node.pos;
-                                }
-
-                                for pid in transition.prev() {
-                                    let prev_node = &mut self.place_nodes[*pid as usize];
-                                    prev_offset += prev_node.pos - node.pos;
-                                }
-
-                                let offset = (next_offset / transition.next_count as f32
-                                    + prev_offset / transition.prev_count as f32)
-                                    / 2.0;
-                                node.vel += offset / F as f32;
-                            }
-                        }
-
-                        ViewMode::Default => (),
-                    }
                 }
 
                 for node in self
@@ -1072,8 +1010,109 @@ impl Handler for Editor {
                     .iter_mut()
                     .chain(self.transition_nodes.iter_mut())
                 {
-                    node.pos += node.vel;
-                    node.vel *= (F - 1) as f32 / F as f32
+                    node.update();
+                    node.vel *= (F - 1.0) / F
+                }
+                for (node, place) in self.place_nodes.iter_mut().zip(self.net.safe().places()) {
+                    if place.next_count == 0 || place.prev_count == 0 {
+                        continue;
+                    }
+                    let mut next_offset = Vector2::new(0.0, 0.0);
+                    let mut prev_offset = Vector2::new(0.0, 0.0);
+                    let mut avg_offset = Vector2::new(0.0, 0.0);
+
+                    for tid in place.next() {
+                        let next_node = &mut self.transition_nodes[*tid as usize];
+                        let offset = next_node.pos - node.pos;
+                        next_offset += offset;
+                        avg_offset += offset.normalize();
+                    }
+
+                    for tid in place.prev() {
+                        let prev_node = &mut self.transition_nodes[*tid as usize];
+                        let offset = prev_node.pos - node.pos;
+                        prev_offset += offset;
+                        avg_offset += offset.normalize();
+                    }
+
+                    match self.view_mode {
+                        ViewMode::State => {
+                            for tid in place.next() {
+                                let next_node = &mut self.transition_nodes[*tid as usize];
+                                let offset = next_node.pos - node.pos;
+                                let norm = offset.norm();
+                                let goal_offset = (offset / norm - avg_offset).normalize() * norm;
+                                let force = goal_offset - offset;
+                                next_node.apply_force(force / F);
+                            }
+
+                            for tid in place.prev() {
+                                let prev_node = &mut self.transition_nodes[*tid as usize];
+                                let offset = prev_node.pos - node.pos;
+                                let norm = offset.norm();
+                                let goal_offset = (offset / norm - avg_offset).normalize() * norm;
+                                let force = goal_offset - offset;
+                                prev_node.apply_force(force / F);
+                            }
+                        }
+                        ViewMode::Actions => node.apply_force((next_offset / place.next_count as f32
+                            + prev_offset / place.prev_count as f32)
+                            / 2.0 / F),
+                        ViewMode::Default => (),
+                    }
+                }
+
+                for (node, transition) in self
+                    .transition_nodes
+                    .iter_mut()
+                    .zip(self.net.safe().transitions())
+                {
+                    if transition.next_count == 0 || transition.prev_count == 0 {
+                        continue;
+                    }
+                    let mut next_offset = Vector2::new(0.0, 0.0);
+                    let mut prev_offset = Vector2::new(0.0, 0.0);
+                    let mut avg_offset = Vector2::new(0.0, 0.0);
+
+                    for pid in transition.next() {
+                        let next_node = &mut self.place_nodes[*pid as usize];
+                        let offset = next_node.pos - node.pos;
+                        next_offset += offset;
+                        avg_offset += offset.normalize();
+                    }
+
+                    for pid in transition.prev() {
+                        let prev_node = &mut self.place_nodes[*pid as usize];
+                        let offset = prev_node.pos - node.pos;
+                        prev_offset += offset;
+                        avg_offset += offset.normalize();
+                    }
+
+                    match self.view_mode {
+                        ViewMode::Actions => {
+                            for pid in transition.next() {
+                                let next_node = &mut self.place_nodes[*pid as usize];
+                                let offset = next_node.pos - node.pos;
+                                let norm = offset.norm();
+                                let goal_offset = (offset / norm - avg_offset).normalize() * norm;
+                                let force = goal_offset - offset;
+                                next_node.apply_force(force / F);
+                            }
+
+                            for pid in transition.prev() {
+                                let prev_node = &mut self.place_nodes[*pid as usize];
+                                let offset = prev_node.pos - node.pos;
+                                let norm = offset.norm();
+                                let goal_offset = (offset / norm - avg_offset).normalize() * norm;
+                                let force = goal_offset - offset;
+                                prev_node.apply_force(force / F);
+                            }
+                        }
+                        ViewMode::State => node.apply_force((next_offset / transition.next_count as f32
+                            + prev_offset / transition.prev_count as f32)
+                            / 2.0 / F),
+                        ViewMode::Default => (),
+                    }
                 }
             }
 
