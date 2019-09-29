@@ -540,14 +540,16 @@ impl Editor {
             Transition => &mut self.transition_nodes[node_id.index],
             Place => &mut self.place_nodes[node_id.index],
         };
-        let new_node = match node_id.kind {
+        let grab_node = match node_id.kind {
             Transition => {
                 NodeEdit::Transition(node_id.index, node.text.fragments()[0].text.clone())
             }
             Place => NodeEdit::Place(node_id.index),
         };
         if let (true, Some(Edit::Nodes(nodes))) = (self.multi, &mut self.edit) {
-            nodes.push(new_node.clone());
+            if !nodes.contains(&grab_node) {
+                nodes.push(grab_node.clone());
+            }
         }
         let net = self.net.safe_mut();
         if self.create && !special {
@@ -618,7 +620,7 @@ impl Editor {
         {
             let mut found = false;
             for (i, node) in nodes.iter().enumerate() {
-                if *node == new_node {
+                if *node == grab_node {
                     if self.remove && !special {
                         nodes.remove(i);
                     }
@@ -629,13 +631,14 @@ impl Editor {
             }
             if !found {
                 if self.multi {
-                    nodes.push(new_node);
+                    nodes.push(grab_node);
                 }
             }
         } else if !self.multi {
-            self.edit = Some(Edit::Nodes(vec![new_node]));
+            self.edit = Some(Edit::Nodes(vec![grab_node]));
         }
     }
+
     fn grab_empty(&mut self, special: bool) {
         if self.create {
             let net = self.net.safe_mut();
