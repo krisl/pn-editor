@@ -1005,11 +1005,20 @@ impl Handler for Editor {
                     node.pos += node.vel;
                     node.vel *= (F - 1) as f32 / F as f32
                 }
+            }
+
+            Draw => {
+                let color = if self.is_simulated() {
+                    [0.5, 0.5, 0.75, 1.0]
+                } else {
+                    [0.5, 0.5, 0.25, 1.0]
+                };
+
+                ctx.clear(color);
+
                 match self.view_mode {
                     ViewMode::Actions => {
-                        for (node, place) in
-                            self.place_nodes.iter_mut().zip(self.net.safe().places())
-                        {
+                        for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
                             if place.next_count == 0 || place.prev_count == 0 {
                                 continue;
                             }
@@ -1029,14 +1038,49 @@ impl Handler for Editor {
                             let offset = (next_offset / place.next_count as f32
                                 + prev_offset / place.prev_count as f32)
                                 / 2.0;
-                            node.vel += offset / F as f32;
+
+                            let apos = Point2::new(0.0, 0.0);
+
+                            for tid in place.next() {
+                                let next_node = &mut self.transition_nodes[*tid as usize];
+                                let node_pos = node.pos + offset;
+                                next_offset += next_node.pos - node.pos;
+                                if next_node.pos != node_pos {
+                                    let line = unsafe {
+                                        ctx.new_line(
+                                            std::mem::transmute::<_, [f32; 2]>(next_node.pos),
+                                            std::mem::transmute::<_, [f32; 2]>(node_pos),
+                                            4.0,
+                                            [1.0, 0.5, 0.0, 1.0],
+                                        )
+                                    };
+                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                }
+                            }
+
+                            for tid in place.prev() {
+                                let prev_node = &mut self.transition_nodes[*tid as usize];
+                                let node_pos = node.pos + offset;
+                                prev_offset += prev_node.pos - node_pos;
+                                if prev_node.pos != node_pos {
+                                    let line = unsafe {
+                                        ctx.new_line(
+                                            std::mem::transmute::<_, [f32; 2]>(prev_node.pos),
+                                            std::mem::transmute::<_, [f32; 2]>(node_pos),
+                                            4.0,
+                                            [0.0, 0.5, 1.0, 1.0],
+                                        )
+                                    };
+                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                }
+                            }
                         }
                     }
 
                     ViewMode::State => {
                         for (node, transition) in self
                             .transition_nodes
-                            .iter_mut()
+                            .iter()
                             .zip(self.net.safe().transitions())
                         {
                             if transition.next_count == 0 || transition.prev_count == 0 {
@@ -1058,57 +1102,82 @@ impl Handler for Editor {
                             let offset = (next_offset / transition.next_count as f32
                                 + prev_offset / transition.prev_count as f32)
                                 / 2.0;
-                            node.vel += offset / F as f32;
+
+                            let apos = Point2::new(0.0, 0.0);
+
+                            for pid in transition.next() {
+                                let next_node = &mut self.place_nodes[*pid as usize];
+                                let node_pos = node.pos + offset;
+                                next_offset += next_node.pos - node.pos;
+                                if next_node.pos != node_pos {
+                                    let line = unsafe {
+                                        ctx.new_line(
+                                            std::mem::transmute::<_, [f32; 2]>(next_node.pos),
+                                            std::mem::transmute::<_, [f32; 2]>(node_pos),
+                                            4.0,
+                                            [0.0, 0.5, 1.0, 1.0],
+                                        )
+                                    };
+                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                }
+                            }
+
+                            for pid in transition.prev() {
+                                let prev_node = &mut self.place_nodes[*pid as usize];
+                                let node_pos = node.pos + offset;
+                                prev_offset += prev_node.pos - node_pos;
+                                if prev_node.pos != node_pos {
+                                    let line = unsafe {
+                                        ctx.new_line(
+                                            std::mem::transmute::<_, [f32; 2]>(prev_node.pos),
+                                            std::mem::transmute::<_, [f32; 2]>(node_pos),
+                                            4.0,
+                                            [1.0, 0.5, 0.0, 1.0],
+                                        )
+                                    };
+                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                }
+                            }
                         }
                     }
 
-                    ViewMode::Default => (),
-                }
-            }
+                    ViewMode::Default => {
+                        for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
+                            for tid in place.next() {
+                                let next_node = &mut self.transition_nodes[*tid as usize];
+                                let vp = (next_node.pos - node.pos).normalize();
+                                let apos = Point2::new(-vp.y, vp.x) * 4.0;
 
-            Draw => {
-                let color = if self.is_simulated() {
-                    [0.5, 0.5, 0.75, 1.0]
-                } else {
-                    [0.5, 0.5, 0.25, 1.0]
-                };
+                                if next_node.pos != node.pos {
+                                    let line = unsafe {
+                                        ctx.new_line(
+                                            std::mem::transmute::<_, [f32; 2]>(next_node.pos),
+                                            std::mem::transmute::<_, [f32; 2]>(node.pos),
+                                            4.0,
+                                            [1.0, 0.5, 0.0, 1.0],
+                                        )
+                                    };
+                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                }
+                            }
 
-                ctx.clear(color);
+                            for tid in place.prev() {
+                                let prev_node = &mut self.transition_nodes[*tid as usize];
+                                let vp = (prev_node.pos - node.pos).normalize();
+                                let apos = Point2::new(vp.y, -vp.x) * 4.0;
 
-                for (node, place) in self.place_nodes.iter_mut().zip(self.net.safe().places()) {
-                    for tid in place.next() {
-                        let next_node = &mut self.transition_nodes[*tid as usize];
-                        let vp = (next_node.pos - node.pos).normalize();
-                        let apos = Point2::new(-vp.y, vp.x) * 4.0;
-
-                        if next_node.pos != node.pos {
-                            let line = unsafe {
-                                ctx.new_line(
-                                    std::mem::transmute::<_, [f32; 2]>(next_node.pos),
-                                    std::mem::transmute::<_, [f32; 2]>(node.pos),
-                                    4.0,
-                                    [1.0, 0.5, 0.0, 1.0],
-                                )
-                            };
-                            ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
-                        }
-                    }
-
-                    for tid in place.prev() {
-                        let prev_node = &mut self.transition_nodes[*tid as usize];
-                        let vp = (prev_node.pos - node.pos).normalize();
-                        let apos = Point2::new(vp.y, -vp.x) * 4.0;
-
-                        if prev_node.pos != node.pos {
-                            let line = unsafe {
-                                ctx.new_line(
-                                    std::mem::transmute::<_, [f32; 2]>(prev_node.pos),
-                                    std::mem::transmute::<_, [f32; 2]>(node.pos),
-                                    4.0,
-                                    [0.0, 0.5, 1.0, 1.0],
-                                )
-                            };
-                            ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                if prev_node.pos != node.pos {
+                                    let line = unsafe {
+                                        ctx.new_line(
+                                            std::mem::transmute::<_, [f32; 2]>(prev_node.pos),
+                                            std::mem::transmute::<_, [f32; 2]>(node.pos),
+                                            4.0,
+                                            [0.0, 0.5, 1.0, 1.0],
+                                        )
+                                    };
+                                    ctx.draw(&line, DrawParam::default().dest(apos - self.offset));
+                                }
+                            }
                         }
                     }
                 }
