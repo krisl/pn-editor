@@ -6,6 +6,7 @@ use nalgebra::{Point2, Vector2};
 use pns::{DynamicNet, Net, SafeNet, SimulatedNet, State};
 
 use std::{
+    collections::HashMap,
     fs::File,
     io::{BufRead, BufReader, Write},
 };
@@ -552,57 +553,64 @@ impl Editor {
                             Place(pid) => pids.push(*pid as u32),
                         };
                     }
-                    for tid in &tids {
-                        let transition = &net.transitions()[*tid as usize];
-                        let mut duplicate = true;
-                        for pid in transition.prev() {
-                            if pids.contains(pid) {
-                                duplicate = false;
-                                break;
-                            }
-                        }
-                        for pid in transition.next() {
-                            if pids.contains(pid) {
-                                duplicate = false;
-                                break;
-                            }
-                        }
-                        if duplicate {
-                            let index = net.duplicate_transition(*tid) as usize;
-                            let pos = self.transition_nodes[*tid as usize].pos;
-                            let node_id = NodeId {
-                                kind: NodeKind::Transition,
-                                index,
-                            };
-                            let node_info = (node_id, pos);
-                            node_infos.push(node_info);
-                        }
-                    }
+                    let mut place_mappings = HashMap::new();
                     for pid in &pids {
                         let place = &net.places()[*pid as usize];
                         let mut duplicate = true;
-                        for tid in place.prev() {
+                        for tid in place.prev().iter().chain(place.next()) {
                             if tids.contains(tid) {
                                 duplicate = false;
                                 break;
                             }
                         }
-                        for tid in place.next() {
-                            if tids.contains(tid) {
-                                duplicate = false;
-                                break;
-                            }
-                        }
-                        if duplicate {
-                            let index = net.duplicate_place(*pid) as usize;
-                            let pos = self.place_nodes[*pid as usize].pos;
-                            let node_id = NodeId {
-                                kind: NodeKind::Place,
-                                index,
+                        let index = if duplicate {
+                            net.duplicate_place(*pid) as usize
+                        } else {
+                            let index = net.add_place() as usize;
+                            place_mappings.insert(*pid, index);
+                            index
+                        };
+                        let pos = self.place_nodes[*pid as usize].pos;
+                        let node_id = NodeId {
+                            kind: NodeKind::Place,
+                            index,
+                        };
+                        let node_info = (node_id, pos);
+                        node_infos.push(node_info);
+                    }
+                    for tid in &tids {
+                        let transition = &net.transitions()[*tid as usize];
+                        let mut prev_ids = Vec::new();
+                        let mut next_ids = Vec::new();
+                        for pid in transition.prev() {
+                            let mapped_pid = if let Some(pid) = place_mappings.get(pid) {
+                                *pid as u32
+                            } else {
+                                *pid
                             };
-                            let node_info = (node_id, pos);
-                            node_infos.push(node_info);
+                            prev_ids.push(mapped_pid);
                         }
+                        for pid in transition.next() {
+                            let mapped_pid = if let Some(pid) = place_mappings.get(pid) {
+                                *pid as u32
+                            } else {
+                                *pid
+                            };
+                            next_ids.push(mapped_pid);
+                        }
+                        let index = net.add_connected_transition(&prev_ids[..]);
+
+                        for pid in next_ids {
+                            net.connect_out(index, pid);
+                        }
+
+                        let pos = self.transition_nodes[*tid as usize].pos;
+                        let node_id = NodeId {
+                            kind: NodeKind::Transition,
+                            index: index as usize,
+                        };
+                        let node_info = (node_id, pos);
+                        node_infos.push(node_info);
                     }
                 }
                 ViewMode::State => {
