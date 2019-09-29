@@ -538,7 +538,6 @@ impl Editor {
                 self.nodes = vec![grab_node.clone()];
             }
         }
-        let net = self.net.safe_mut();
         if self.create && !special {
             let nodes = &mut self.nodes;
             let mut node_infos = Vec::new();
@@ -554,23 +553,25 @@ impl Editor {
                         };
                     }
                     let mut place_mappings = HashMap::new();
-                    for pid in &pids {
-                        let place = &net.places()[*pid as usize];
+                    let mut connecting_tids = Vec::new();
+                    for pid in pids {
+                        let place = &self.net.safe_mut().places()[pid as usize];
                         let mut duplicate = true;
                         for tid in place.prev().iter().chain(place.next()) {
                             if tids.contains(tid) {
                                 duplicate = false;
-                                break;
+                            } else {
+                                connecting_tids.push(*tid);
                             }
                         }
                         let index = if duplicate {
-                            net.duplicate_place(*pid) as usize
+                            self.net.safe_mut().duplicate_place(pid) as usize
                         } else {
-                            let index = net.add_place() as usize;
-                            place_mappings.insert(*pid, index);
+                            let index = self.net.safe_mut().add_place() as usize;
+                            place_mappings.insert(pid, index);
                             index
                         };
-                        let pos = self.place_nodes[*pid as usize].pos;
+                        let pos = self.place_nodes[pid as usize].pos;
                         let node_id = NodeId {
                             kind: NodeKind::Place,
                             index,
@@ -578,8 +579,8 @@ impl Editor {
                         let node_info = (node_id, pos);
                         node_infos.push(node_info);
                     }
-                    for tid in &tids {
-                        let transition = &net.transitions()[*tid as usize];
+                    for tid in tids {
+                        let transition = &self.net.safe_mut().transitions()[tid as usize];
                         let mut prev_ids = Vec::new();
                         let mut next_ids = Vec::new();
                         for pid in transition.prev() {
@@ -598,13 +599,13 @@ impl Editor {
                             };
                             next_ids.push(mapped_pid);
                         }
-                        let index = net.add_connected_transition(&prev_ids[..]);
+                        let index = self.net.safe_mut().add_connected_transition(&prev_ids[..]);
 
                         for pid in next_ids {
-                            net.connect_out(index, pid);
+                            self.net.safe_mut().connect_out(index, pid);
                         }
 
-                        let pos = self.transition_nodes[*tid as usize].pos;
+                        let pos = self.transition_nodes[tid as usize].pos;
                         let node_id = NodeId {
                             kind: NodeKind::Transition,
                             index: index as usize,
@@ -612,11 +613,40 @@ impl Editor {
                         let node_info = (node_id, pos);
                         node_infos.push(node_info);
                     }
+                    for tid in connecting_tids {
+                        let transition = &self.net.safe_mut().transitions()[tid as usize];
+                        let mut prev_ids = Vec::new();
+                        let mut next_ids = Vec::new();
+                        for pid in transition.prev() {
+                            let mapped_pid = if let Some(pid) = place_mappings.get(pid) {
+                                *pid as u32
+                            } else {
+                                *pid
+                            };
+                            prev_ids.push(mapped_pid);
+                        }
+                        for pid in transition.next() {
+                            let mapped_pid = if let Some(pid) = place_mappings.get(pid) {
+                                *pid as u32
+                            } else {
+                                *pid
+                            };
+                            next_ids.push(mapped_pid);
+                        }
+                        if let Some(net) = self.net.default_mut() {
+                            for pid in prev_ids {
+                                net.connect_in(tid, pid);
+                            }
+                        }
+                        for pid in next_ids {
+                            self.net.safe_mut().connect_out(tid, pid);
+                        }
+                    }
                 }
                 ViewMode::State => {
                     for node in nodes {
                         if let NodeEdit::Place(id) = node {
-                            let index = net.duplicate_place(*id as u32) as usize;
+                            let index = self.net.safe_mut().duplicate_place(*id as u32) as usize;
                             let pos = self.place_nodes[*id].pos;
                             let node_id = NodeId {
                                 kind: NodeKind::Place,
@@ -633,7 +663,8 @@ impl Editor {
                             if self.view_mode == ViewMode::State {
                                 continue;
                             }
-                            let index = net.duplicate_transition(*id as u32) as usize;
+                            let index =
+                                self.net.safe_mut().duplicate_transition(*id as u32) as usize;
                             let pos = self.transition_nodes[*id].pos;
                             let node_id = NodeId {
                                 kind: NodeKind::Transition,
