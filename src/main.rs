@@ -960,21 +960,24 @@ impl Handler for Editor {
             }
 
             Update => {
-                let window_left = self.mouse_pos.x - self.window_size.x / 4.0;
+                const WS: f32 = 6.0;
+                let window_left = (self.mouse_pos.x - self.window_size.x / WS) / self.window_size.x;
                 if window_left < 0.0 {
-                    self.offset.x += window_left / 0x10 as f32;
+                    self.offset.x -= window_left.powf(2.0) * 0x400 as f32;
                 }
-                let window_right = 1.0 - self.mouse_pos.x + self.window_size.x * 3.0 / 4.0;
+                let window_right = (1.0 - self.mouse_pos.x + self.window_size.x * (WS - 1.0) / WS)
+                    / self.window_size.x;
                 if window_right < 0.0 {
-                    self.offset.x -= window_right / 0x10 as f32;
+                    self.offset.x += window_right.powf(2.0) * 0x400 as f32;
                 }
-                let window_up = self.mouse_pos.y - self.window_size.y / 4.0;
+                let window_up = (self.mouse_pos.y - self.window_size.y / WS) / self.window_size.y;
                 if window_up < 0.0 {
-                    self.offset.y += window_up / 0x10 as f32;
+                    self.offset.y -= window_up.powf(2.0) * 0x400 as f32;
                 }
-                let window_down = 1.0 - self.mouse_pos.y + self.window_size.y * 3.0 / 4.0;
+                let window_down = (1.0 - self.mouse_pos.y + self.window_size.y * (WS - 1.0) / WS)
+                    / self.window_size.y;
                 if window_down < 0.0 {
-                    self.offset.y -= window_down / 0x10 as f32;
+                    self.offset.y += window_down.powf(2.0) * 0x400 as f32;
                 }
 
                 const F: i32 = 4;
