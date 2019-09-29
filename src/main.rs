@@ -314,6 +314,7 @@ impl Editor {
     fn token_count(&self, index: usize) -> u32 {
         if let (DynamicNet::Simulated(net), Some(state_index)) = (&self.net, self.simulation) {
             net.states()[state_index].token_counts()[index]
+                + self.net.safe().initial_token_counts()[index]
         } else {
             self.net.safe().initial_token_counts()[index]
         }
