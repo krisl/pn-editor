@@ -548,29 +548,61 @@ impl Editor {
                     for node in nodes {
                         use NodeEdit::*;
                         match node {
-                            Transition(tid, _) => tids.push(tid),
-                            Place(pid) => pids.push(pid),
+                            Transition(tid, _) => tids.push(*tid as u32),
+                            Place(pid) => pids.push(*pid as u32),
                         };
                     }
-                    for tid in tids {
-                        let index = net.duplicate_transition(*tid as u32) as usize;
-                        let pos = self.transition_nodes[*tid].pos;
-                        let node_id = NodeId {
-                            kind: NodeKind::Transition,
-                            index,
-                        };
-                        let node_info = (node_id, pos);
-                        node_infos.push(node_info);
+                    for tid in &tids {
+                        let transition = &net.transitions()[*tid as usize];
+                        let mut duplicate = true;
+                        for pid in transition.prev() {
+                            if pids.contains(pid) {
+                                duplicate = false;
+                                break;
+                            }
+                        }
+                        for pid in transition.next() {
+                            if pids.contains(pid) {
+                                duplicate = false;
+                                break;
+                            }
+                        }
+                        if duplicate {
+                            let index = net.duplicate_transition(*tid) as usize;
+                            let pos = self.transition_nodes[*tid as usize].pos;
+                            let node_id = NodeId {
+                                kind: NodeKind::Transition,
+                                index,
+                            };
+                            let node_info = (node_id, pos);
+                            node_infos.push(node_info);
+                        }
                     }
-                    for pid in pids {
-                        let index = net.duplicate_place(*pid as u32) as usize;
-                        let pos = self.place_nodes[*pid].pos;
-                        let node_id = NodeId {
-                            kind: NodeKind::Place,
-                            index,
-                        };
-                        let node_info = (node_id, pos);
-                        node_infos.push(node_info);
+                    for pid in &pids {
+                        let place = &net.places()[*pid as usize];
+                        let mut duplicate = true;
+                        for tid in place.prev() {
+                            if tids.contains(tid) {
+                                duplicate = false;
+                                break;
+                            }
+                        }
+                        for tid in place.next() {
+                            if tids.contains(tid) {
+                                duplicate = false;
+                                break;
+                            }
+                        }
+                        if duplicate {
+                            let index = net.duplicate_place(*pid) as usize;
+                            let pos = self.place_nodes[*pid as usize].pos;
+                            let node_id = NodeId {
+                                kind: NodeKind::Place,
+                                index,
+                            };
+                            let node_info = (node_id, pos);
+                            node_infos.push(node_info);
+                        }
                     }
                 }
                 ViewMode::State => {
