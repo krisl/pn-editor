@@ -714,7 +714,8 @@ impl Handler for Editor {
                 button,
                 down: false,
             } => {
-                self.nodes.extend(std::mem::replace(&mut self.static_nodes, Vec::new()));
+                self.nodes
+                    .extend(std::mem::replace(&mut self.static_nodes, Vec::new()));
                 if button == MouseButton::Right {
                     if let Some(Grab {
                         kind: GrabKind::Connect,
@@ -736,8 +737,9 @@ impl Handler for Editor {
                             };
                             node_ids.push(node_id);
                         }
-                        for node_id in node_ids {
-                            if let Some(connect_node) = self.click_info(self.relative_mouse_pos()) {
+                        let mut new_nodes = Vec::new();
+                        if let Some(connect_node) = self.click_info(self.relative_mouse_pos()) {
+                            for node_id in node_ids {
                                 if connect_node.kind != node_id.kind {
                                     use NodeKind::*;
                                     match node_id.kind {
@@ -807,7 +809,7 @@ impl Handler for Editor {
                                                     );
                                                     let transition = self
                                                         .add_transition(new_id as usize, new_pos);
-                                                    self.nodes = vec![transition];
+                                                    new_nodes.push(transition);
                                                 }
                                             }
                                         }
@@ -824,13 +826,15 @@ impl Handler for Editor {
                                                     net.connect_out(node_id.index as u32, new_id);
                                                     let place =
                                                         self.add_place(new_id as usize, new_pos);
-                                                    self.nodes = vec![place];
+                                                    new_nodes.push(place);
                                                 }
                                             }
                                         }
                                     }
                                 }
-                            } else if self.create {
+                            }
+                        } else if self.create {
+                            for node_id in node_ids {
                                 use NodeKind::*;
                                 match node_id.kind {
                                     Place => {
@@ -852,7 +856,7 @@ impl Handler for Editor {
                                                 connect_id as usize,
                                                 self.relative_mouse_pos(),
                                             );
-                                            self.nodes = vec![transition, place];
+                                            new_nodes.extend(vec![transition, place])
                                         } else {
                                             let connect_id = self
                                                 .net
@@ -862,7 +866,7 @@ impl Handler for Editor {
                                                 connect_id as usize,
                                                 self.relative_mouse_pos(),
                                             );
-                                            self.nodes = vec![transition];
+                                            new_nodes.push(transition);
                                         }
                                     }
                                     Transition => {
@@ -884,7 +888,7 @@ impl Handler for Editor {
                                                 connect_id as usize,
                                                 self.relative_mouse_pos(),
                                             );
-                                            self.nodes = vec![place, transition];
+                                            new_nodes.extend(vec![place, transition]);
                                         } else {
                                             let connect_id = self.net.safe_mut().add_place();
                                             self.net
@@ -894,11 +898,16 @@ impl Handler for Editor {
                                                 connect_id as usize,
                                                 self.relative_mouse_pos(),
                                             );
-                                            self.nodes = vec![place];
+                                            new_nodes.push(place);
                                         }
                                     }
                                 }
                             }
+                        }
+                        if self.multi {
+                            self.nodes.extend(new_nodes);
+                        } else {
+                            self.nodes = new_nodes;
                         }
                     }
                 }
