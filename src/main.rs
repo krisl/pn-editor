@@ -591,26 +591,16 @@ impl Editor {
             }
             self.nodes = new_nodes;
         }
-        if self.multi || (self.remove && !special) {
-            let mut found = false;
+        if self.remove && !special {
             for (i, node) in self.nodes.iter().enumerate() {
                 if *node == grab_node {
-                    if self.remove && !special {
-                        self.nodes.remove(i);
-                    }
-                    found = true;
-                    self.grab = None;
+                    self.nodes.remove(i);
                     break;
-                }
-            }
-            if !found {
-                if self.multi {
-                    self.nodes.push(grab_node.clone());
                 }
             }
         }
 
-        if self.nodes.contains(&grab_node) {
+        if self.create || self.nodes.contains(&grab_node) {
             use GrabKind::*;
             let grab_kind = if special { Connect } else { Move };
             self.grab = Some(Grab {
