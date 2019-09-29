@@ -91,6 +91,7 @@ struct Editor {
     rectangle_marked: Mesh,
     top: Mesh,
     nodes: Vec<NodeEdit>,
+    static_nodes: Vec<NodeEdit>,
     file_action: Option<FileAction>,
     grab: Option<Grab>,
     pull: bool,
@@ -161,6 +162,7 @@ impl Editor {
                 [0.0, 0.0, 0.0, 1.0],
             ),
             nodes: Vec::new(),
+            static_nodes: Vec::new(),
             file_action: None,
             grab: None,
             pull: false,
@@ -589,7 +591,11 @@ impl Editor {
                     }
                 }
             }
-            self.nodes = new_nodes;
+            if self.multi {
+                self.static_nodes = std::mem::replace(&mut self.nodes, new_nodes);
+            } else {
+                self.nodes = new_nodes;
+            }
         }
         if self.remove && !special {
             for (i, node) in self.nodes.iter().enumerate() {
@@ -708,6 +714,7 @@ impl Handler for Editor {
                 button,
                 down: false,
             } => {
+                self.nodes.extend(std::mem::replace(&mut self.static_nodes, Vec::new()));
                 if button == MouseButton::Right {
                     if let Some(Grab {
                         kind: GrabKind::Connect,
