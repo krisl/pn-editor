@@ -32,12 +32,6 @@ struct Node {
 }
 
 #[derive(PartialEq, Copy, Clone)]
-enum NodeKind {
-    Transition,
-    Place,
-}
-
-#[derive(PartialEq, Copy, Clone)]
 enum MoveType {
     Nodes,
     View,
@@ -60,25 +54,62 @@ impl Node {
     }
 }
 
-struct EditList {
-    nodes: Vec<NodeId>,
-    names: Vec<Option<String>>,
-}
+mod edit_list {
+    #[derive(PartialEq, Copy, Clone)]
+    pub enum NodeKind {
+        Transition,
+        Place,
+    }
 
-impl EditList {
-    fn new() -> EditList {
-        EditList {
-            nodes: Vec::new(),
-            names: Vec::new(),
+    #[derive(Copy, Clone, PartialEq)]
+    pub struct NodeId {
+        pub kind: NodeKind,
+        pub index: usize,
+    }
+
+    pub struct EditList {
+        pub nodes: Vec<NodeId>,
+        pub names: Vec<Option<String>>,
+    }
+
+    impl EditList {
+        pub fn new() -> EditList {
+            EditList {
+                nodes: Vec::new(),
+                names: Vec::new(),
+            }
+        }
+
+        pub fn is_empty(&self) -> bool {
+            self.nodes.is_empty()
+        }
+
+        pub fn clear(&mut self) {
+            self.nodes.clear();
+            self.names.clear();
+        }
+
+        pub fn add(&mut self, node: NodeId, name: Option<String>) {
+            self.nodes.push(node);
+            self.names.push(name);
+        }
+
+        pub fn contains(&mut self, node: &NodeId) -> bool {
+            self.nodes.contains(node)
+        }
+
+        pub fn remove_node(&mut self, node_id: NodeId) {
+            for (i, node) in self.nodes.iter().enumerate() {
+                if *node == node_id {
+                    self.nodes.remove(i);
+                    break;
+                }
+            }
         }
     }
 }
 
-#[derive(Copy, Clone, PartialEq)]
-struct NodeId {
-    kind: NodeKind,
-    index: usize,
-}
+use edit_list::{EditList, NodeId, NodeKind};
 
 struct Grab {
     kind: GrabKind,
@@ -234,8 +265,7 @@ impl Editor {
 
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;
-        self.edit.nodes = Vec::new();
-        self.static_edit.nodes = Vec::new();
+        self.edit = EditList::new();
         self.view_offset = Vector2::new(0.0, 0.0);
 
         self.simulation = None;
@@ -608,7 +638,7 @@ impl Editor {
     }
 
     fn copy_data(&self) -> Option<String> {
-        if self.edit.nodes.is_empty() {
+        if self.edit.is_empty() {
             None
         } else {
             let mut result = "".to_string();
@@ -730,12 +760,10 @@ impl Editor {
                     }
                 }
                 if !self.multi {
-                    self.edit.nodes.clear();
-                    self.edit.names.clear();
+                    self.edit.clear();
                 }
                 for (node, name) in new_nodes {
-                    self.edit.nodes.push(node);
-                    self.edit.names.push(name);
+                    self.edit.add(node, name);
                 }
             }
             _ => (),
@@ -754,14 +782,11 @@ impl Editor {
             ),
             Place => None,
         };
-        if !self.edit.nodes.contains(&node_id) {
-            if self.multi {
-                self.edit.nodes.push(node_id);
-                self.edit.names.push(node_name);
-            } else {
-                self.edit.nodes = vec![node_id];
-                self.edit.names = vec![node_name];
+        if !self.edit.contains(&node_id) {
+            if !self.multi {
+                self.edit.clear();
             }
+            self.edit.add(node_id, node_name);
         }
         if self.create && !special {
             let nodes = &mut self.edit.nodes;
@@ -937,8 +962,7 @@ impl Editor {
             }
             let mut new_edit = EditList::new();
             for (node, name) in new_nodes {
-                new_edit.nodes.push(node);
-                new_edit.names.push(name);
+                new_edit.add(node, name);
             }
             if self.multi {
                 self.static_edit = std::mem::replace(&mut self.edit, new_edit);
@@ -947,15 +971,10 @@ impl Editor {
             }
         }
         if self.remove && !special {
-            for (i, node) in self.edit.nodes.iter().enumerate() {
-                if *node == node_id {
-                    self.edit.nodes.remove(i);
-                    break;
-                }
-            }
+            self.edit.remove_node(node_id);
         }
 
-        if self.create || self.edit.nodes.contains(&node_id) {
+        if self.create || self.edit.contains(&node_id) {
             use GrabKind::*;
             let grab_kind = if special {
                 Connect
@@ -986,14 +1005,13 @@ impl Editor {
                 self.add_transition(tid, self.relative_mouse_pos())
             };
             if !self.multi && !self.remove {
-                self.edit.nodes.clear();
+                self.edit.clear();
             }
             if self.remove {
                 self.grab = None
             } else {
                 let (new_node, name) = new_node;
-                self.edit.nodes.push(new_node);
-                self.edit.names.push(name);
+                self.edit.add(new_node, name);
                 self.grab = Some(Grab {
                     pos: self.relative_mouse_pos(),
                     kind: GrabKind::Move(MoveType::Nodes),
@@ -1009,7 +1027,7 @@ impl Editor {
                 },
             });
             if !self.multi && !special {
-                self.edit.nodes = Vec::new();
+                self.edit.clear();
             }
         }
     }
@@ -1109,8 +1127,7 @@ impl Handler for Editor {
                             GrabKind::Select => {
                                 let node_ids = self.box_info();
                                 if !self.multi && !self.remove {
-                                    self.edit.nodes.clear();
-                                    self.edit.names.clear();
+                                    self.edit.clear();
                                 }
                                 for node_id in node_ids {
                                     use NodeKind::*;
@@ -1124,15 +1141,9 @@ impl Handler for Editor {
                                         Place => None,
                                     };
                                     if self.remove {
-                                        for (i, node) in &mut self.edit.nodes.iter().enumerate() {
-                                            if *node == node_id {
-                                                self.edit.nodes.remove(i);
-                                                break;
-                                            }
-                                        }
-                                    } else if !self.edit.nodes.contains(&node_id) {
-                                        self.edit.nodes.push(node_id);
-                                        self.edit.names.push(node_name);
+                                        self.edit.remove_node(node_id);
+                                    } else if !self.edit.contains(&node_id) {
+                                        self.edit.add(node_id, node_name);
                                     }
                                 }
                             }
@@ -1357,8 +1368,7 @@ impl Handler for Editor {
                                 }
                                 let mut new_edit = EditList::new();
                                 for (node, name) in new_nodes {
-                                    new_edit.nodes.push(node);
-                                    new_edit.names.push(name);
+                                    new_edit.add(node, name);
                                 }
                                 if self.multi {
                                     self.static_edit = std::mem::replace(&mut self.edit, new_edit);
@@ -1383,7 +1393,7 @@ impl Handler for Editor {
 
                 if let Some(node_id) = self.click_info(self.relative_mouse_pos()) {
                     if let Some(index) = self.simulation {
-                        self.edit.nodes = Vec::new();
+                        self.edit.clear();
                         if let NodeKind::Transition = node_id.kind {
                             if let Some(net) = self.net.simulated_mut() {
                                 let state = &mut net.states_mut()[index];
