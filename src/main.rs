@@ -3,7 +3,7 @@ use render::*;
 
 use nalgebra::{Point2, Vector2};
 
-use tinyfiledialogs::open_file_dialog;
+use tinyfiledialogs::{open_file_dialog, save_file_dialog_with_filter};
 
 use copypasta::{ClipboardContext, ClipboardProvider};
 
@@ -455,10 +455,11 @@ impl Editor {
 
     fn save(&mut self) {
         if let Some(index) = self.simulation {
-            if let Some(path) = open_file_dialog(
+            if let Some(path) = save_file_dialog_with_filter(
                 "Choose a file to save",
                 &self.file_path,
-                Some((&["*.pni"], "Petri net interactive files")),
+                &["*.pni"],
+                "Petri net interactive files",
             ) {
                 self.file_path = path[..(path.len() - 4)].to_string();
             }
@@ -467,10 +468,11 @@ impl Editor {
                 net.states()[index].save(&pni);
             }
         } else {
-            if let Some(path) = open_file_dialog(
+            if let Some(path) = save_file_dialog_with_filter(
                 "Choose a file to save",
                 &self.file_path,
-                Some((&["*.pns", "*.pnl", "*.pnk"], "Petri net files")),
+                &["*.pns", "*.pnl", "*.pnk"],
+                "Petri net files",
             ) {
                 self.file_path = path[..(path.len() - 4)].to_string();
             }
