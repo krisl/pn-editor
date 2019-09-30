@@ -539,10 +539,10 @@ impl Editor {
                 "Petri net interactive files",
             ) {
                 self.file_path = path[..(path.len() - 4)].to_string();
-            }
-            let pni = format!("{}.pni", self.file_path);
-            if let DynamicNet::Simulated(net) = &mut self.net {
-                net.states()[index].save(&pni);
+                let pni = format!("{}.pni", self.file_path);
+                if let DynamicNet::Simulated(net) = &mut self.net {
+                    net.states()[index].save(&pni);
+                }
             }
         } else {
             if let Some(path) = save_file_dialog_with_filter(
@@ -552,26 +552,26 @@ impl Editor {
                 "Petri net files",
             ) {
                 self.file_path = path[..(path.len() - 4)].to_string();
-            }
-            let pns = format!("{}.pns", self.file_path);
-            let pnk = format!("{}.pnk", self.file_path);
-            let pnl = format!("{}.pnl", self.file_path);
+                let pns = format!("{}.pns", self.file_path);
+                let pnk = format!("{}.pnk", self.file_path);
+                let pnl = format!("{}.pnl", self.file_path);
 
-            let net = self.net.safe();
-            if let (Ok(mut keys), Ok(mut layout)) = (File::create(pnk), File::create(pnl)) {
-                net.save(&pns);
-                for node in self.transition_nodes.iter() {
-                    let line = &node.text.fragments()[0].text;
-                    let _failed = writeln!(keys, "{}", line);
-                    unsafe {
-                        let _failed =
-                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                let net = self.net.safe();
+                if let (Ok(mut keys), Ok(mut layout)) = (File::create(pnk), File::create(pnl)) {
+                    net.save(&pns);
+                    for node in self.transition_nodes.iter() {
+                        let line = &node.text.fragments()[0].text;
+                        let _failed = writeln!(keys, "{}", line);
+                        unsafe {
+                            let _failed =
+                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                        }
                     }
-                }
-                for node in self.place_nodes.iter() {
-                    unsafe {
-                        let _failed =
-                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                    for node in self.place_nodes.iter() {
+                        unsafe {
+                            let _failed =
+                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                        }
                     }
                 }
             }
@@ -586,18 +586,18 @@ impl Editor {
                 Some((&["*.pni"], "Petri net interactive files")),
             ) {
                 self.file_path = path[..(path.len() - 4)].to_string();
-            }
-            let pni = format!("{}.pni", self.file_path);
-            if let DynamicNet::Simulated(net) = &mut self.net {
-                let mut success = false;
-                net.with(|net, states| {
-                    if let Some(state) = State::load(net, &pni) {
-                        states.push(state);
-                        success = true;
+                let pni = format!("{}.pni", self.file_path);
+                if let DynamicNet::Simulated(net) = &mut self.net {
+                    let mut success = false;
+                    net.with(|net, states| {
+                        if let Some(state) = State::load(net, &pni) {
+                            states.push(state);
+                            success = true;
+                        }
+                    });
+                    if success {
+                        self.simulation = Some(net.states().len() - 1);
                     }
-                });
-                if success {
-                    self.simulation = Some(net.states().len() - 1);
                 }
             }
         } else {
@@ -607,39 +607,39 @@ impl Editor {
                 Some((&["*.pns", "*.pnl", "*.pnk"], "Petri net files")),
             ) {
                 self.file_path = path[..(path.len() - 4)].to_string();
-            }
-            let pns = format!("{}.pns", self.file_path);
-            let pnk = format!("{}.pnk", self.file_path);
-            let pnl = format!("{}.pnl", self.file_path);
+                let pns = format!("{}.pns", self.file_path);
+                let pnk = format!("{}.pnk", self.file_path);
+                let pnl = format!("{}.pnl", self.file_path);
 
-            let mut names = Vec::new();
-            if let Ok(file) = File::open(pnk) {
-                for line in BufReader::new(file).lines() {
-                    if let Ok(line) = line {
-                        names.push(line)
-                    } else {
-                        return;
+                let mut names = Vec::new();
+                if let Ok(file) = File::open(pnk) {
+                    for line in BufReader::new(file).lines() {
+                        if let Ok(line) = line {
+                            names.push(line)
+                        } else {
+                            return;
+                        }
                     }
                 }
-            }
-            if let Some(net) = Net::load(&pns) {
-                self.reset(net, names);
-            }
-            if let Ok(mut layout) = File::open(pnl) {
-                for node in self.transition_nodes.iter_mut() {
-                    use std::io::Read;
-                    unsafe {
-                        let mut buffer: [u8; 8] = std::mem::uninitialized();
-                        let _failed = layout.read(&mut buffer);
-                        node.pos = std::mem::transmute(buffer);
-                    }
+                if let Some(net) = Net::load(&pns) {
+                    self.reset(net, names);
                 }
-                for node in self.place_nodes.iter_mut() {
-                    use std::io::Read;
-                    unsafe {
-                        let mut buffer: [u8; 8] = std::mem::uninitialized();
-                        let _failed = layout.read(&mut buffer);
-                        node.pos = std::mem::transmute(buffer);
+                if let Ok(mut layout) = File::open(pnl) {
+                    for node in self.transition_nodes.iter_mut() {
+                        use std::io::Read;
+                        unsafe {
+                            let mut buffer: [u8; 8] = std::mem::uninitialized();
+                            let _failed = layout.read(&mut buffer);
+                            node.pos = std::mem::transmute(buffer);
+                        }
+                    }
+                    for node in self.place_nodes.iter_mut() {
+                        use std::io::Read;
+                        unsafe {
+                            let mut buffer: [u8; 8] = std::mem::uninitialized();
+                            let _failed = layout.read(&mut buffer);
+                            node.pos = std::mem::transmute(buffer);
+                        }
                     }
                 }
             }
