@@ -1630,27 +1630,12 @@ impl Handler for Editor {
                     }
                 }
 
-                ctx.draw(
-                    &self.circle,
-                    DrawParam::default()
-                        .dest(self.mouse_pos)
-                        .scale(Vector2::new(0.25, 0.25))
-                        .color(Color::new(0.0, 1.0, 0.0, 1.0)),
-                );
-
                 if let Some(Grab {
                     pos: grab_pos,
                     kind: grab_kind,
                 }) = self.grab
                 {
                     let local_grab_pos = grab_pos - self.view_offset;
-                    ctx.draw(
-                        &self.circle,
-                        DrawParam::default()
-                            .dest(local_grab_pos)
-                            .scale(Vector2::new(0.25, 0.25))
-                            .color(Color::new(1.0, 0.0, 1.0, 1.0)),
-                    );
                     if grab_kind == GrabKind::Select {
                         let area = ctx.new_rectangle(
                             DrawMode::stroke(4.0),
