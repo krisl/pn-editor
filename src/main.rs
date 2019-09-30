@@ -573,12 +573,16 @@ impl Editor {
         } else {
             let mut result = "".to_string();
             let mut place_mappings = HashMap::new();
-            let mut transition_mappings = HashMap::new();
+            let mut transition_count = 0;
             for node in &self.nodes {
                 use NodeEdit::*;
                 match node {
-                    Place(pid) => place_mappings.insert(pid, place_mappings.len()),
-                    Transition(tid, _) => transition_mappings.insert(tid, place_mappings.len()),
+                    Place(pid) => {
+                        place_mappings.insert(pid, place_mappings.len());
+                    }
+                    Transition(_tid, _) => {
+                        transition_count += 1;
+                    }
                 };
             }
             result = format!("{}{}\n", result, place_mappings.len());
@@ -589,7 +593,7 @@ impl Editor {
                     result = format!("{}{} {} {}\n", result, count, pos.x, pos.y);
                 }
             }
-            result = format!("{}{}\n", result, transition_mappings.len());
+            result = format!("{}{}\n", result, transition_count);
             for node in &self.nodes {
                 if let NodeEdit::Transition(tid, name) = node {
                     let pos = self.transition_nodes[*tid as usize].pos - self.relative_mouse_pos();
