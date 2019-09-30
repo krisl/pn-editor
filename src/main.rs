@@ -1020,6 +1020,8 @@ impl Editor {
                             new_nodes.push(transition);
                         }
                     }
+                } else {
+                    new_nodes.push((connect_node, None));
                 }
             }
             for tid in self.edit.tids.clone() {
@@ -1051,6 +1053,15 @@ impl Editor {
                             new_nodes.push(place);
                         }
                     }
+                } else {
+                    new_nodes.push((
+                        connect_node,
+                        Some(
+                            self.transition_nodes[connect_node.index].text.fragments()[0]
+                                .text
+                                .clone(),
+                        ),
+                    ));
                 }
             }
         } else if self.create {
