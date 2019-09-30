@@ -1612,7 +1612,7 @@ impl Handler for Editor {
                                         - Vector2::new(0x10 as f32, 0x8 as f32)
                                         - self.view_offset,
                                 )
-                                .color(BLACK),
+                                .color(WHITE),
                         );
                     }
                 }
