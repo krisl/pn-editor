@@ -571,12 +571,113 @@ impl Editor {
         if self.nodes.is_empty() {
             None
         } else {
-            Some("".to_string())
+            let mut result = "".to_string();
+            let mut place_mappings = HashMap::new();
+            let mut transition_mappings = HashMap::new();
+            for node in &self.nodes {
+                use NodeEdit::*;
+                match node {
+                    Place(pid) => place_mappings.insert(pid, place_mappings.len()),
+                    Transition(tid, _) => transition_mappings.insert(tid, place_mappings.len()),
+                };
+            }
+            result = format!("{}{}\n", result, place_mappings.len());
+            for node in &self.nodes {
+                if let NodeEdit::Place(pid) = node {
+                    let count = self.net.safe().initial_token_counts()[*pid as usize];
+                    let pos = self.place_nodes[*pid as usize].pos - self.relative_mouse_pos();
+                    result = format!("{}{} {} {}\n", result, count, pos.x, pos.y);
+                }
+            }
+            result = format!("{}{}\n", result, transition_mappings.len());
+            for node in &self.nodes {
+                if let NodeEdit::Transition(tid, name) = node {
+                    let pos = self.transition_nodes[*tid as usize].pos - self.relative_mouse_pos();
+                    result = format!("{}{}\n{} {}\n", result, name, pos.x, pos.y);
+                    let transition = &self.net.safe().transitions()[*tid];
+                    for pid in transition.prev() {
+                        if let Some(mapped_pid) = place_mappings.get(&(*pid as usize)) {
+                            result = format!("{}{} ", result, mapped_pid);
+                        }
+                    }
+                    result = format!("{}\n", result);
+                    for pid in transition.next() {
+                        if let Some(mapped_pid) = place_mappings.get(&(*pid as usize)) {
+                            result = format!("{}{} ", result, mapped_pid);
+                        }
+                    }
+                    result = format!("{}\n", result);
+                }
+            }
+            Some(format!("Petri Net:\n{}", result))
         }
     }
 
-    fn paste_data(&mut self, data: &str) {
-        println!("{}", data);
+    fn paste_data(&mut self, data: &str) -> Option<()> {
+        let mut lines = data.lines();
+        let kind = lines.next()?;
+        match kind.trim_end() {
+            "Petri Net:" => {
+                let mut new_nodes = Vec::new();
+                if let Ok(place_count) = lines.next()?.parse::<u32>() {
+                    let mut new_places = HashMap::new();
+                    for i in 0..place_count {
+                        let mut pos_line = lines.next()?.split_whitespace();
+                        if let (Ok(count), Ok(offset_x), Ok(offset_y)) = (
+                            pos_line.next()?.parse::<u32>(),
+                            pos_line.next()?.parse::<f32>(),
+                            pos_line.next()?.parse::<f32>(),
+                        ) {
+                            let offset = Vector2::new(offset_x, offset_y);
+                            let pos = self.relative_mouse_pos() + offset;
+                            let index = self.net.safe_mut().add_place();
+                            self.net.safe_mut().start(index, count);
+                            let node = self.add_place(index as usize, pos);
+                            new_places.insert(i, index);
+                            new_nodes.push(node);
+                        }
+                    }
+                    if let Ok(transition_count) = lines.next()?.parse::<u32>() {
+                        for _i in 0..transition_count {
+                            let name = lines.next()?;
+                            let mut pos_line = lines.next()?.split_whitespace();
+                            let ins: Vec<u32> = lines
+                                .next()?
+                                .split_whitespace()
+                                .map(|index| new_places[&index.parse::<u32>().unwrap()])
+                                .collect();
+                            let outs = lines
+                                .next()?
+                                .split_whitespace()
+                                .map(|index| new_places[&index.parse::<u32>().unwrap()]);
+                            if let (Ok(offset_x), Ok(offset_y)) = (
+                                pos_line.next()?.parse::<f32>(),
+                                pos_line.next()?.parse::<f32>(),
+                            ) {
+                                let offset = Vector2::new(offset_x, offset_y);
+                                let pos = self.relative_mouse_pos() + offset;
+                                let net = &mut self.net.safe_mut();
+                                let index = net.add_connected_transition(&ins[..]);
+                                for out in outs {
+                                    net.connect_out(index, out);
+                                }
+                                let node = self.add_transition(index as usize, pos);
+                                self.transition_nodes[index as usize].text.fragments_mut()[0]
+                                    .text = name.to_string();
+                                new_nodes.push(node);
+                            }
+                        }
+                    }
+                }
+                if self.multi {
+                    self.nodes.extend(new_nodes)
+                } else {
+                    self.nodes = new_nodes;
+                }
+            }
+            _ => (),
+        }
+        Some(())
     }
 
     fn grab_node(&mut self, node_id: NodeId, special: bool) {
