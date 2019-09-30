@@ -622,7 +622,21 @@ impl Editor {
                     }
                 }
                 if let Some(net) = Net::load(&pns) {
-                    self.reset(net, names);
+                    if names.is_empty() {
+                        let count = net.transitions().len();
+                        self.reset(
+                            net,
+                            (0..count).map(|tid| {
+                                if tid == 0 {
+                                    "Intro".to_string()
+                                } else {
+                                    format!("Act {}", tid)
+                                }
+                            }),
+                        );
+                    } else {
+                        self.reset(net, names);
+                    }
                 }
                 if let Ok(mut layout) = File::open(pnl) {
                     for node in self.transition_nodes.iter_mut() {
