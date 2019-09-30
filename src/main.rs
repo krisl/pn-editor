@@ -68,8 +68,8 @@ mod edit_list {
     }
 
     pub struct EditList {
-        pub nodes: Vec<NodeId>,
-        pub names: Vec<Option<String>>,
+        nodes: Vec<NodeId>,
+        names: Vec<Option<String>>,
     }
 
     impl EditList {
@@ -105,6 +105,26 @@ mod edit_list {
                     break;
                 }
             }
+        }
+
+        pub fn merge_into(&mut self, other: EditList) {
+            let EditList { names, nodes } = other;
+            for (node, name) in nodes.into_iter().zip(names.into_iter()) {
+                self.nodes.push(node);
+                self.names.push(name);
+            }
+        }
+
+        pub fn nodes(&self) -> impl Iterator<Item = &NodeId> {
+            self.nodes.iter()
+        }
+
+        pub fn named_nodes(&self) -> impl Iterator<Item = (&NodeId, &Option<String>)> {
+            self.nodes.iter().zip(&self.names)
+        }
+
+        pub fn named_nodes_mut(&mut self) -> impl Iterator<Item = (&NodeId, &mut Option<String>)> {
+            self.nodes.iter().zip(&mut self.names)
         }
     }
 }
@@ -439,7 +459,7 @@ impl Editor {
     // edit
 
     fn start_nodes(&mut self) {
-        for node in &self.edit.nodes {
+        for node in self.edit.nodes() {
             if let &NodeId {
                 kind: NodeKind::Place,
                 index: pid,
@@ -455,7 +475,7 @@ impl Editor {
     }
 
     fn remove_nodes(&mut self) {
-        for (node, name) in self.edit.nodes.iter().zip(&mut self.edit.names) {
+        for (node, name) in self.edit.named_nodes_mut() {
             if let Some(name) = name {
                 match node {
                     NodeId {
@@ -489,7 +509,7 @@ impl Editor {
 
         if character == '\r' || character == '\n' {
         } else if backspace || !self.create {
-            for (node, text) in self.edit.nodes.iter().zip(&mut self.edit.names) {
+            for (node, text) in self.edit.named_nodes_mut() {
                 if let Some(text) = text {
                     if let NodeId {
                         kind: NodeKind::Transition,
@@ -644,7 +664,7 @@ impl Editor {
             let mut result = "".to_string();
             let mut place_mappings = HashMap::new();
             let mut transition_count = 0;
-            for node in &self.edit.nodes {
+            for node in self.edit.nodes() {
                 use NodeKind::*;
                 match node {
                     NodeId {
@@ -661,7 +681,7 @@ impl Editor {
                 };
             }
             result = format!("{}{}\n", result, place_mappings.len());
-            for node in &self.edit.nodes {
+            for node in self.edit.nodes() {
                 if let NodeId {
                     kind: NodeKind::Place,
                     index: pid,
@@ -673,7 +693,7 @@ impl Editor {
                 }
             }
             result = format!("{}{}\n", result, transition_count);
-            for (node, name) in self.edit.nodes.iter().zip(&self.edit.names) {
+            for (node, name) in self.edit.named_nodes() {
                 if let Some(name) = name {
                     if let NodeId {
                         kind: NodeKind::Transition,
@@ -789,7 +809,7 @@ impl Editor {
             self.edit.add(node_id, node_name);
         }
         if self.create && !special {
-            let nodes = &mut self.edit.nodes;
+            let nodes = self.edit.nodes();
             let mut node_infos = Vec::new();
             match self.view_mode {
                 ViewMode::Default => {
@@ -1119,8 +1139,7 @@ impl Handler for Editor {
                 down: false,
             } => {
                 self.edit
-                    .nodes
-                    .extend(std::mem::replace(&mut self.static_edit.nodes, Vec::new()));
+                    .merge_into(std::mem::replace(&mut self.static_edit, EditList::new()));
                 if button == MouseButton::Right {
                     if let Some(Grab { kind, .. }) = self.grab {
                         match kind {
@@ -1149,7 +1168,7 @@ impl Handler for Editor {
                             }
                             GrabKind::Connect => {
                                 let mut node_ids = Vec::new();
-                                for node in &mut self.edit.nodes {
+                                for node in self.edit.nodes() {
                                     use NodeKind::*;
                                     let node_id = match node {
                                         NodeId { kind: Place, index } => {
@@ -1464,7 +1483,7 @@ impl Handler for Editor {
 
                     match move_type {
                         MoveType::Nodes => {
-                            for node in &mut self.edit.nodes {
+                            for node in self.edit.nodes() {
                                 use NodeKind::*;
                                 let node = match node {
                                     NodeId { kind: Place, index } => &mut self.place_nodes[*index],
@@ -1750,7 +1769,7 @@ impl Handler for Editor {
                     }
                 }
 
-                for node in &mut self.edit.nodes {
+                for node in self.edit.nodes() {
                     match node {
                         NodeId {
                             kind: NodeKind::Place,
