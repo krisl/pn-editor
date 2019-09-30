@@ -967,11 +967,15 @@ impl Handler for Editor {
                     match keycode {
                         S => {
                             self.create = false;
+                            self.multi = false;
+                            self.remove = false;
                             self.save();
                         }
 
                         L => {
                             self.create = false;
+                            self.multi = false;
+                            self.remove = false;
                             self.load();
                         }
                         R => self.reset(Net::new(), Vec::new()),
