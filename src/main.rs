@@ -903,15 +903,18 @@ impl Editor {
                 let tid = net.add_transition() as usize;
                 self.add_transition(tid, self.relative_mouse_pos())
             };
-            if self.multi {
-                self.nodes.push(new_node);
-            } else {
-                self.nodes = vec![new_node];
+            if !self.multi && !self.remove {
+                self.nodes.clear();
             }
-            self.grab = Some(Grab {
-                pos: self.relative_mouse_pos(),
-                kind: GrabKind::Move(MoveType::Nodes),
-            });
+            if self.remove {
+                self.grab = None
+            } else {
+                self.nodes.push(new_node);
+                self.grab = Some(Grab {
+                    pos: self.relative_mouse_pos(),
+                    kind: GrabKind::Move(MoveType::Nodes),
+                });
+            }
         } else {
             self.grab = Some(Grab {
                 pos: self.relative_mouse_pos(),
