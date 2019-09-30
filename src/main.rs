@@ -5,6 +5,8 @@ use nalgebra::{Point2, Vector2};
 
 use tinyfiledialogs::open_file_dialog;
 
+use copypasta::{ClipboardContext, ClipboardProvider};
+
 use pns::{DynamicNet, Net, SafeNet, SimulatedNet, State};
 
 use std::{
@@ -106,6 +108,7 @@ struct Editor {
     mouse_pos: Point2<f32>,
     view_offset: Vector2<f32>,
     view_vel: Vector2<f32>,
+    clipboard: ClipboardContext,
 }
 
 impl Editor {
@@ -174,6 +177,7 @@ impl Editor {
             mouse_pos: Point2::new(0.0, 0.0),
             view_vel: Vector2::new(0.0, 0.0),
             view_offset: Vector2::new(0.0, 0.0),
+            clipboard: ClipboardContext::new().unwrap(),
         }
     }
 
@@ -563,6 +567,18 @@ impl Editor {
         }
     }
 
+    fn copy_data(&self) -> Option<String> {
+        if self.nodes.is_empty() {
+            None
+        } else {
+            Some("".to_string())
+        }
+    }
+
+    fn paste_data(&mut self, data: &str) {
+        println!("{}", data);
+    }
+
     fn grab_node(&mut self, node_id: NodeId, special: bool) {
         use NodeKind::*;
         let grab_pos = self.relative_mouse_pos();
@@ -856,6 +872,16 @@ impl Handler for Editor {
                             if let DynamicNet::Simulated(net) = &mut self.net {
                                 net.add_state();
                                 self.simulation = Some(net.states().len() - 1);
+                            }
+                        }
+                        C => {
+                            if let Some(data) = self.copy_data() {
+                                let _result = self.clipboard.set_contents(data);
+                            }
+                        }
+                        V => {
+                            if let Ok(content) = self.clipboard.get_contents() {
+                                self.paste_data(&content);
                             }
                         }
                         Key1 => self.view_mode = ViewMode::Default,
