@@ -126,6 +126,7 @@ mod edit_list {
                     for (i, node) in self.tids.iter().enumerate() {
                         if *node == node_id.index {
                             self.tids.remove(i);
+                            self.names.remove(i);
                             break;
                         }
                     }
