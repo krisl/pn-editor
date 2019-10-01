@@ -1249,6 +1249,12 @@ impl Handler for Editor {
                                 let _result = self.clipboard.set_contents(data);
                             }
                         }
+                        X => {
+                            if let Some(data) = self.copy_data() {
+                                let _result = self.clipboard.set_contents(data);
+                            }
+                            self.remove_nodes()
+                        }
                         V => {
                             if let Ok(content) = self.clipboard.get_contents() {
                                 self.paste_data(&content);
