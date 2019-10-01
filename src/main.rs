@@ -328,11 +328,15 @@ impl Editor {
         self.simulation = None;
     }
 
-    fn add_transition(&mut self, tid: usize, pos: Point2<f32>) -> NodeId {
-        let name = if tid == 0 {
-            "Intro".to_string()
+    fn add_transition(&mut self, tid: usize, pos: Point2<f32>, name: Option<String>) -> NodeId {
+        let name = if let Some(name) = name {
+            name
         } else {
-            format!("Act {}", tid)
+            if tid == 0 {
+                "Intro".to_string()
+            } else {
+                format!("Act {}", tid)
+            }
         };
         self.transition_nodes.push(Node::new(pos, name));
         NodeId {
@@ -341,8 +345,15 @@ impl Editor {
         }
     }
 
-    fn add_place(&mut self, pid: usize, pos: Point2<f32>) -> NodeId {
-        self.place_nodes.push(Node::new(pos, String::new()));
+    fn add_place(&mut self, pid: usize, pos: Point2<f32>, name: Option<String>) -> NodeId {
+        self.place_nodes.push(Node::new(
+            pos,
+            if let Some(name) = name {
+                name
+            } else {
+                String::new()
+            },
+        ));
         NodeId {
             kind: NodeKind::Place,
             index: pid,
@@ -754,7 +765,7 @@ impl Editor {
                             let pos = self.relative_mouse_pos() + offset;
                             let index = self.net.safe_mut().add_place();
                             self.net.safe_mut().start(index, count);
-                            let node = self.add_place(index as usize, pos);
+                            let node = self.add_place(index as usize, pos, None);
                             new_places.insert(i, index);
                             *self.place_nodes[index as usize].name.text_mut() = name.to_string();
                             new_nodes.push(node);
@@ -784,7 +795,7 @@ impl Editor {
                                 for out in outs {
                                     net.connect_out(index, out);
                                 }
-                                let node = self.add_transition(index as usize, pos);
+                                let node = self.add_transition(index as usize, pos, None);
                                 *self.transition_nodes[index as usize].name.text_mut() =
                                     name.to_string();
                                 new_nodes.push(node);
@@ -838,12 +849,14 @@ impl Editor {
                             place_mappings.insert(*pid as usize, index);
                             index
                         };
-                        let pos = self.place_nodes[*pid].pos;
+                        let node = &self.place_nodes[*pid];
+                        let pos = node.pos;
+                        let name = node.name.text();
                         let node_id = NodeId {
                             kind: NodeKind::Place,
                             index,
                         };
-                        let node_info = (node_id, pos);
+                        let node_info = (node_id, pos, name.clone());
                         node_infos.push(node_info);
                     }
                     for tid in tids {
@@ -874,12 +887,14 @@ impl Editor {
                             self.net.safe_mut().connect_out(index, pid);
                         }
 
-                        let pos = self.transition_nodes[*tid].pos;
+                        let node = &self.transition_nodes[*tid];
+                        let pos = node.pos;
+                        let name = node.name.text();
                         let node_id = NodeId {
                             kind: NodeKind::Transition,
                             index: index as usize,
                         };
-                        let node_info = (node_id, pos);
+                        let node_info = (node_id, pos, name.clone());
                         node_infos.push(node_info);
                     }
                     for tid in connecting_tids {
@@ -917,44 +932,48 @@ impl Editor {
                 ViewMode::State => {
                     for pid in &self.edit.pids {
                         let index = self.net.safe_mut().duplicate_place(*pid as u32) as usize;
-                        let pos = self.place_nodes[*pid].pos;
                         let node_id = NodeId {
                             kind: NodeKind::Place,
                             index,
                         };
-                        let node_info = (node_id, pos);
+                        let node = &self.place_nodes[*pid];
+                        let pos = node.pos;
+                        let name = node.name.text();
+                        let node_info = (node_id, pos, name.clone());
                         node_infos.push(node_info);
                     }
                 }
                 ViewMode::Actions => {
                     for tid in &self.edit.tids {
                         let index = self.net.safe_mut().duplicate_transition(*tid as u32) as usize;
-                        let pos = self.transition_nodes[*tid].pos;
                         let node_id = NodeId {
                             kind: NodeKind::Transition,
                             index,
                         };
-                        let node_info = (node_id, pos);
+                        let node = &self.transition_nodes[*tid];
+                        let pos = node.pos;
+                        let name = node.name.text();
+                        let node_info = (node_id, pos, name.clone());
                         node_infos.push(node_info);
                     }
                 }
             }
             let mut new_nodes = Vec::new();
-            for (node_id, pos) in node_infos {
+            for (node_id, pos, name) in node_infos {
                 use NodeKind::*;
                 match node_id.kind {
                     Transition => {
                         if self.view_mode == ViewMode::State {
                             continue;
                         }
-                        let transition = self.add_transition(node_id.index, pos);
+                        let transition = self.add_transition(node_id.index, pos, Some(name));
                         new_nodes.push(transition);
                     }
                     Place => {
                         if self.view_mode == ViewMode::Actions {
                             continue;
                         }
-                        let place = self.add_place(node_id.index, pos);
+                        let place = self.add_place(node_id.index, pos, Some(name));
                         new_nodes.push(place);
                     }
                 }
@@ -995,13 +1014,13 @@ impl Editor {
                     return;
                 }
                 let pid = net.add_place() as usize;
-                self.add_place(pid, self.relative_mouse_pos())
+                self.add_place(pid, self.relative_mouse_pos(), None)
             } else {
                 if self.view_mode == ViewMode::State {
                     return;
                 }
                 let tid = net.add_transition() as usize;
-                self.add_transition(tid, self.relative_mouse_pos())
+                self.add_transition(tid, self.relative_mouse_pos(), None)
             };
             if !self.multi && !self.remove {
                 self.edit.clear();
@@ -1059,7 +1078,7 @@ impl Editor {
                         if let Some(net) = self.net.default_mut() {
                             net.connect_in(new_id, pid as u32);
                             net.connect_out(new_id, connect_node.index as u32);
-                            let transition = self.add_transition(new_id as usize, new_pos);
+                            let transition = self.add_transition(new_id as usize, new_pos, None);
                             new_nodes.push(transition);
                         }
                     }
@@ -1092,7 +1111,7 @@ impl Editor {
                         if let Some(net) = self.net.default_mut() {
                             net.connect_in(connect_node.index as u32, new_id);
                             net.connect_out(tid as u32, new_id);
-                            let place = self.add_place(new_id as usize, new_pos);
+                            let place = self.add_place(new_id as usize, new_pos, None);
                             new_nodes.push(place);
                         }
                     }
@@ -1106,20 +1125,25 @@ impl Editor {
                     for pid in self.edit.pids.clone() {
                         let connect_id =
                             self.net.safe_mut().add_connected_transition(&[pid as u32]);
-                        let transition =
-                            self.add_transition(connect_id as usize, self.relative_mouse_pos());
+                        let transition = self.add_transition(
+                            connect_id as usize,
+                            self.relative_mouse_pos(),
+                            None,
+                        );
                         new_nodes.push(transition);
                     }
                     for tid in self.edit.tids.clone() {
                         let connect_id = self.net.safe_mut().add_place();
                         self.net.safe_mut().connect_out(tid as u32, connect_id);
-                        let place = self.add_place(connect_id as usize, self.relative_mouse_pos());
+                        let place =
+                            self.add_place(connect_id as usize, self.relative_mouse_pos(), None);
                         new_nodes.push(place);
                     }
                 }
                 ViewMode::State => {
                     let connect_id = self.net.safe_mut().add_place();
-                    let place = self.add_place(connect_id as usize, self.relative_mouse_pos());
+                    let place =
+                        self.add_place(connect_id as usize, self.relative_mouse_pos(), None);
                     new_nodes.push(place);
                     for pid in self.edit.pids.clone() {
                         let pos = self.place_nodes[pid].pos;
@@ -1127,6 +1151,7 @@ impl Editor {
                         let transition = self.add_transition(
                             new_id as usize,
                             pos + (self.relative_mouse_pos() - pos) / 2.0,
+                            None,
                         );
                         self.net.safe_mut().connect_out(new_id as u32, connect_id);
                         new_nodes.push(transition);
@@ -1141,13 +1166,14 @@ impl Editor {
                         let place = self.add_place(
                             new_id as usize,
                             pos + (self.relative_mouse_pos() - pos) / 2.0,
+                            None,
                         );
                         new_nodes.push(place);
                         new_ids.push(new_id);
                     }
                     let connect_id = self.net.safe_mut().add_connected_transition(&new_ids[..]);
                     let transition =
-                        self.add_transition(connect_id as usize, self.relative_mouse_pos());
+                        self.add_transition(connect_id as usize, self.relative_mouse_pos(), None);
                     new_nodes.push(transition);
                 }
             }
