@@ -32,7 +32,7 @@ fn main() {
 struct Node {
     pos: Point2<f32>,
     vel: Vector2<f32>,
-    text: Text,
+    name: Text,
 }
 
 #[derive(PartialEq, Copy, Clone)]
@@ -49,11 +49,11 @@ enum GrabKind {
 }
 
 impl Node {
-    fn new(pos: Point2<f32>, text: Text) -> Node {
+    fn new(pos: Point2<f32>, name: Text) -> Node {
         Node {
             pos,
             vel: Vector2::new(0.0, 0.0),
-            text,
+            name,
         }
     }
 }
@@ -264,30 +264,30 @@ impl Editor {
         let r = self.window_size.x as usize - B;
 
         for (i, count) in net.initial_token_counts().iter().enumerate() {
-            let mut text = Text::new(count.to_string());
-            text.limit_region(RAD * 2.0, RAD * 2.0);
+            let mut name = Text::new(count.to_string());
+            name.limit_region(RAD * 2.0, RAD * 2.0);
             let node = Node {
                 pos: Point2::new(
                     (B + i * 0x100 % r) as f32,
                     (B + i * 0x100 / r * 0x40) as f32,
                 ),
                 vel: Vector2::new(0.0, 0.0),
-                text,
+                name,
             };
             place_nodes.push(node);
         }
 
         for i in 0..(net.transitions().len() as usize) {
             let name = names.next().unwrap_or(String::new());
-            let mut text = Text::new(name);
-            text.limit_region(WSIZE, HSIZE);
+            let mut name = Text::new(name);
+            name.limit_region(WSIZE, HSIZE);
             let node = Node {
                 pos: Point2::new(
                     (B + (0x80 + i * 0x100) % r) as f32,
                     (B + (0x80 + i * 0x100) / r * 0x40) as f32,
                 ),
                 vel: Vector2::new(0.0, 0.0),
-                text,
+                name,
             };
             transition_nodes.push(node);
         }
@@ -318,9 +318,8 @@ impl Editor {
     }
 
     fn add_place(&mut self, pid: usize, pos: Point2<f32>) -> NodeId {
-        let net = &mut self.net;
-        let mut text = Text::new(net.safe().initial_token_counts()[pid].to_string());
-        text.limit_region(RAD * 2.0, RAD * 2.0);
+        let mut text = Text::new("".to_string());
+        text.limit_region(WSIZE, HSIZE);
         self.place_nodes.push(Node::new(pos, text));
         NodeId {
             kind: NodeKind::Place,
@@ -466,10 +465,7 @@ impl Editor {
     fn start_nodes(&mut self) {
         for pid in &self.edit.pids {
             let net = self.net.safe_mut();
-            let new_count = net.start(*pid as u32, 1);
-            let mut text = Text::new(new_count.to_string());
-            text.limit_region(RAD * 2.0, RAD * 2.0);
-            self.place_nodes[*pid].text = text;
+            net.start(*pid as u32, 1);
         }
     }
 
@@ -481,7 +477,7 @@ impl Editor {
         }
         if self.view_mode != ViewMode::State {
             for tid in self.edit.tids.iter() {
-                let name = self.transition_nodes[*tid].text.text_mut();
+                let name = self.transition_nodes[*tid].name.text_mut();
                 if let Some(net) = self.net.default_mut() {
                     net.remove_transition(*tid as u32);
                     name.clear()
@@ -496,7 +492,7 @@ impl Editor {
         if character == '\r' || character == '\n' {
         } else if backspace || !self.create {
             for tid in self.edit.tids.iter() {
-                let text = self.transition_nodes[*tid].text.text_mut();
+                let text = self.transition_nodes[*tid].name.text_mut();
                 if character.is_alphanumeric() {
                     text.push(character);
                 } else if character.is_whitespace() {
@@ -546,7 +542,7 @@ impl Editor {
                 if let (Ok(mut keys), Ok(mut layout)) = (File::create(pnk), File::create(pnl)) {
                     net.save(&pns);
                     for node in self.transition_nodes.iter() {
-                        let line = node.text.text();
+                        let line = node.name.text();
                         let _failed = writeln!(keys, "{}", line);
                         unsafe {
                             let _failed =
@@ -664,7 +660,7 @@ impl Editor {
             }
             result = format!("{}{}\n", result, transition_count);
             for tid in self.edit.tids.iter() {
-                let name = self.transition_nodes[*tid].text.text();
+                let name = self.transition_nodes[*tid].name.text();
                 let pos = self.transition_nodes[*tid as usize].pos - self.relative_mouse_pos();
                 result = format!("{}{}\n{} {}\n", result, name, pos.x, pos.y);
                 let transition = &self.net.safe().transitions()[*tid];
@@ -734,7 +730,7 @@ impl Editor {
                                     net.connect_out(index, out);
                                 }
                                 let node = self.add_transition(index as usize, pos);
-                                *self.transition_nodes[index as usize].text.text_mut() =
+                                *self.transition_nodes[index as usize].name.text_mut() =
                                     name.to_string();
                                 new_nodes.push(node);
                             }
@@ -1577,7 +1573,7 @@ impl Handler for Editor {
                                 .color(WHITE),
                         );
                         ctx.draw_text(
-                            &node.text,
+                            &node.name,
                             DrawParam::default()
                                 .dest(
                                     node.pos
