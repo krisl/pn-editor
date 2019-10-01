@@ -272,7 +272,7 @@ impl Editor {
 
         for (i, count) in net.initial_token_counts().iter().enumerate() {
             let mut text = Text::new(count.to_string());
-            text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
+            text.limit_region(0x20 as f32, 0x20 as f32);
             let node = Node {
                 pos: Point2::new(
                     (B + i * 0x100 % r) as f32,
@@ -287,7 +287,7 @@ impl Editor {
         for i in 0..(net.transitions().len() as usize) {
             let name = names.next().unwrap_or(String::new());
             let mut text = Text::new(name);
-            text.set_bounds(Point2::new(0x80 as f32, 0x20 as f32), Align::Center);
+            text.limit_region(0x80 as f32, 0x20 as f32);
             let node = Node {
                 pos: Point2::new(
                     (B + (0x80 + i * 0x100) % r) as f32,
@@ -316,7 +316,7 @@ impl Editor {
             format!("Act {}", tid)
         };
         let mut text = Text::new(name.clone());
-        text.set_bounds(Point2::new(0x80 as f32, 0x20 as f32), Align::Center);
+        text.limit_region(0x80 as f32, 0x20 as f32);
         self.transition_nodes.push(Node::new(pos, text));
         (
             NodeId {
@@ -330,7 +330,7 @@ impl Editor {
     fn add_place(&mut self, pid: usize, pos: Point2<f32>) -> (NodeId, Option<String>) {
         let net = &mut self.net;
         let mut text = Text::new(net.safe().initial_token_counts()[pid].to_string());
-        text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
+        text.limit_region(0x20 as f32, 0x20 as f32);
         self.place_nodes.push(Node::new(pos, text));
         (
             NodeId {
@@ -481,7 +481,7 @@ impl Editor {
             let net = self.net.safe_mut();
             let new_count = net.start(*pid as u32, 1);
             let mut text = Text::new(new_count.to_string());
-            text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
+            text.limit_region(0x20 as f32, 0x20 as f32);
             self.place_nodes[*pid].text = text;
         }
     }
@@ -525,7 +525,7 @@ impl Editor {
                 }
 
                 let mut text = Text::new(text.clone());
-                text.set_bounds(Point2::new(0x80 as f32, 0x20 as f32), Align::Center);
+                text.limit_region(0x80 as f32, 0x20 as f32);
                 self.transition_nodes[*tid].text = text;
             }
         }
@@ -561,7 +561,7 @@ impl Editor {
                 if let (Ok(mut keys), Ok(mut layout)) = (File::create(pnk), File::create(pnl)) {
                     net.save(&pns);
                     for node in self.transition_nodes.iter() {
-                        let line = &node.text.fragments()[0].text;
+                        let line = node.text.text();
                         let _failed = writeln!(keys, "{}", line);
                         unsafe {
                             let _failed =
@@ -748,8 +748,8 @@ impl Editor {
                                     net.connect_out(index, out);
                                 }
                                 let node = self.add_transition(index as usize, pos);
-                                self.transition_nodes[index as usize].text.fragments_mut()[0]
-                                    .text = name.to_string();
+                                *self.transition_nodes[index as usize].text.text_mut() =
+                                    name.to_string();
                                 new_nodes.push(node);
                             }
                         }
@@ -771,11 +771,7 @@ impl Editor {
         use NodeKind::*;
         let grab_pos = self.relative_mouse_pos();
         let node_name = match node_id.kind {
-            Transition => Some(
-                self.transition_nodes[node_id.index].text.fragments()[0]
-                    .text
-                    .clone(),
-            ),
+            Transition => Some(self.transition_nodes[node_id.index].text.text().clone()),
             Place => None,
         };
         if !self.edit.contains(&node_id) {
@@ -1072,8 +1068,9 @@ impl Editor {
                     new_nodes.push((
                         connect_node,
                         Some(
-                            self.transition_nodes[connect_node.index].text.fragments()[0]
+                            self.transition_nodes[connect_node.index]
                                 .text
+                                .text()
                                 .clone(),
                         ),
                     ));
@@ -1242,10 +1239,10 @@ impl Handler for Editor {
                                     use NodeKind::*;
                                     let node_name = match node_id.kind {
                                         Transition => Some(
-                                            self.transition_nodes[node_id.index].text.fragments()
-                                                [0]
-                                            .text
-                                            .clone(),
+                                            self.transition_nodes[node_id.index]
+                                                .text
+                                                .text()
+                                                .clone(),
                                         ),
                                         Place => None,
                                     };
@@ -1573,7 +1570,7 @@ impl Handler for Editor {
                             Color::new(0.0, 0.0, 1.0, 1.0)
                         };
                         let mut text = Text::new(count.to_string());
-                        text.set_bounds(Point2::new(0x20 as f32, 0x20 as f32), Align::Center);
+                        text.limit_region(0x20 as f32, 0x20 as f32);
                         ctx.draw(
                             &self.circle,
                             DrawParam::default()
@@ -1586,7 +1583,7 @@ impl Handler for Editor {
                                 .dest(node.pos - self.view_offset)
                                 .color(place_color),
                         );
-                        ctx.draw(
+                        ctx.draw_text(
                             &text,
                             DrawParam::default()
                                 .dest(
@@ -1613,7 +1610,7 @@ impl Handler for Editor {
                                 .dest(node.pos - self.view_offset)
                                 .color(WHITE),
                         );
-                        ctx.draw(
+                        ctx.draw_text(
                             &node.text,
                             DrawParam::default()
                                 .dest(

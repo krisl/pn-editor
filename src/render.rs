@@ -1,5 +1,5 @@
 pub use ggez::{
-    graphics::{Align, Color, DrawMode, DrawParam, Mesh, Rect, Text, BLACK, WHITE},
+    graphics::{Color, DrawMode, DrawParam, Mesh, Rect, BLACK, WHITE},
     input::{keyboard::KeyCode, mouse::MouseButton},
 };
 
@@ -7,9 +7,27 @@ use ggez::{
     conf::WindowMode,
     event::{self, EventHandler, EventsLoop},
     graphics,
+    graphics::{Align, Text as Text0},
     input::keyboard::KeyMods,
     ContextBuilder, GameResult,
 };
+
+pub struct Text(Text0);
+
+impl Text {
+    pub fn new(text: String) -> Text {
+        Text(Text0::new(text))
+    }
+    pub fn limit_region(&mut self, x: f32, y: f32) {
+        self.0.set_bounds([x, y], Align::Center);
+    }
+    pub fn text(&self) -> &String {
+        &self.0.fragments()[0].text
+    }
+    pub fn text_mut(&mut self) -> &mut String {
+        &mut self.0.fragments_mut()[0].text
+    }
+}
 
 pub struct Context<'a> {
     pub ggez: &'a mut ggez::Context,
@@ -24,6 +42,9 @@ impl Context<'_> {
     }
     pub fn draw<T: graphics::Drawable>(&mut self, object: &T, params: DrawParam) {
         graphics::draw(self.ggez, object, params).unwrap();
+    }
+    pub fn draw_text(&mut self, object: &Text, params: DrawParam) {
+        graphics::draw(self.ggez, &object.0, params).unwrap();
     }
     pub fn resize(&mut self, w: f32, h: f32) {
         let rect = graphics::Rect::new(0.0, 0.0, w, h);
@@ -181,4 +202,3 @@ pub fn context(
 pub fn start<H: Handler>(handler: H, mut ctx: ggez::Context, mut event_loop: EventsLoop) {
     event::run(&mut ctx, &mut event_loop, &mut HandlerWrapper(handler)).expect("Execution");
 }
-
