@@ -3,7 +3,9 @@ use render::*;
 
 use nalgebra::{Point2, Vector2};
 
-use tinyfiledialogs::{open_file_dialog, save_file_dialog_with_filter};
+use tinyfiledialogs::{
+    message_box_yes_no, open_file_dialog, save_file_dialog_with_filter, MessageBoxIcon, YesNo,
+};
 
 use copypasta::{ClipboardContext, ClipboardProvider};
 
@@ -409,6 +411,18 @@ impl Editor {
                 }
             }
         } else {
+            if let Simulated(net) = &self.net {
+                if net.len() > 0 {
+                    use YesNo::*;
+                    if No == message_box_yes_no("Warning!",
+                        "This will destory simulation states\nAre you sure, you want to switch to edit mode?", 
+                        MessageBoxIcon::Warning,
+                        No
+                    ) {
+                        return;
+                    }
+                }
+            }
             unsafe {
                 let mut old_net = std::mem::uninitialized();
                 std::mem::swap(&mut self.net, &mut old_net);
