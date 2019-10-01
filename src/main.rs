@@ -74,7 +74,6 @@ mod edit_list {
     pub struct EditList {
         pub tids: Vec<usize>,
         pub pids: Vec<usize>,
-        pub names: Vec<String>,
     }
 
     impl EditList {
@@ -82,7 +81,6 @@ mod edit_list {
             EditList {
                 pids: Vec::new(),
                 tids: Vec::new(),
-                names: Vec::new(),
             }
         }
 
@@ -93,17 +91,13 @@ mod edit_list {
         pub fn clear(&mut self) {
             self.pids.clear();
             self.tids.clear();
-            self.names.clear();
         }
 
-        pub fn add(&mut self, node: NodeId, name: Option<String>) {
+        pub fn add(&mut self, node: NodeId) {
             use NodeKind::*;
             match node.kind {
                 Place => self.pids.push(node.index),
                 Transition => self.tids.push(node.index),
-            }
-            if let Some(name) = name {
-                self.names.push(name);
             }
         }
 
@@ -130,7 +124,6 @@ mod edit_list {
                     for (i, node) in self.tids.iter().enumerate() {
                         if *node == node_id.index {
                             self.tids.remove(i);
-                            self.names.remove(i);
                             break;
                         }
                     }
@@ -139,13 +132,12 @@ mod edit_list {
         }
 
         pub fn merge_into(&mut self, other: EditList) {
-            let EditList { pids, tids, names } = other;
+            let EditList { pids, tids } = other;
             for pid in pids {
                 self.pids.push(pid);
             }
-            for (tid, name) in tids.into_iter().zip(names.into_iter()) {
+            for tid in tids {
                 self.tids.push(tid);
-                self.names.push(name);
             }
         }
     }
@@ -310,36 +302,30 @@ impl Editor {
         self.simulation = None;
     }
 
-    fn add_transition(&mut self, tid: usize, pos: Point2<f32>) -> (NodeId, Option<String>) {
+    fn add_transition(&mut self, tid: usize, pos: Point2<f32>) -> NodeId {
         let name = if tid == 0 {
             "Intro".to_string()
         } else {
             format!("Act {}", tid)
         };
-        let mut text = Text::new(name.clone());
+        let mut text = Text::new(name);
         text.limit_region(WSIZE, HSIZE);
         self.transition_nodes.push(Node::new(pos, text));
-        (
-            NodeId {
-                kind: NodeKind::Transition,
-                index: tid,
-            },
-            Some(name),
-        )
+        NodeId {
+            kind: NodeKind::Transition,
+            index: tid,
+        }
     }
 
-    fn add_place(&mut self, pid: usize, pos: Point2<f32>) -> (NodeId, Option<String>) {
+    fn add_place(&mut self, pid: usize, pos: Point2<f32>) -> NodeId {
         let net = &mut self.net;
         let mut text = Text::new(net.safe().initial_token_counts()[pid].to_string());
         text.limit_region(RAD * 2.0, RAD * 2.0);
         self.place_nodes.push(Node::new(pos, text));
-        (
-            NodeId {
-                kind: NodeKind::Place,
-                index: pid,
-            },
-            None,
-        )
+        NodeId {
+            kind: NodeKind::Place,
+            index: pid,
+        }
     }
 
     fn click_info(&mut self, pos: Point2<f32>) -> Option<NodeId> {
@@ -494,7 +480,8 @@ impl Editor {
             }
         }
         if self.view_mode != ViewMode::State {
-            for (tid, name) in self.edit.tids.iter().zip(&mut self.edit.names) {
+            for tid in self.edit.tids.iter() {
+                let name = self.transition_nodes[*tid].text.text_mut();
                 if let Some(net) = self.net.default_mut() {
                     net.remove_transition(*tid as u32);
                     name.clear()
@@ -508,7 +495,8 @@ impl Editor {
 
         if character == '\r' || character == '\n' {
         } else if backspace || !self.create {
-            for (tid, text) in self.edit.tids.iter().zip(&mut self.edit.names) {
+            for tid in self.edit.tids.iter() {
+                let text = self.transition_nodes[*tid].text.text_mut();
                 if character.is_alphanumeric() {
                     text.push(character);
                 } else if character.is_whitespace() {
@@ -524,10 +512,6 @@ impl Editor {
                         text.pop();
                     }
                 }
-
-                let mut text = Text::new(text.clone());
-                text.limit_region(WSIZE, HSIZE);
-                self.transition_nodes[*tid].text = text;
             }
         }
     }
@@ -679,7 +663,8 @@ impl Editor {
                 result = format!("{}{} {} {}\n", result, count, pos.x, pos.y);
             }
             result = format!("{}{}\n", result, transition_count);
-            for (tid, name) in self.edit.tids.iter().zip(&self.edit.names) {
+            for tid in self.edit.tids.iter() {
+                let name = self.transition_nodes[*tid].text.text();
                 let pos = self.transition_nodes[*tid as usize].pos - self.relative_mouse_pos();
                 result = format!("{}{}\n{} {}\n", result, name, pos.x, pos.y);
                 let transition = &self.net.safe().transitions()[*tid];
@@ -759,8 +744,8 @@ impl Editor {
                 if !self.multi {
                     self.edit.clear();
                 }
-                for (node, name) in new_nodes {
-                    self.edit.add(node, name);
+                for node in new_nodes {
+                    self.edit.add(node);
                 }
             }
             _ => (),
@@ -769,17 +754,12 @@ impl Editor {
     }
 
     fn grab_node(&mut self, node_id: NodeId, special: bool) {
-        use NodeKind::*;
         let grab_pos = self.relative_mouse_pos();
-        let node_name = match node_id.kind {
-            Transition => Some(self.transition_nodes[node_id.index].text.text().clone()),
-            Place => None,
-        };
         if !self.edit.contains(&node_id) {
             if !self.multi {
                 self.edit.clear();
             }
-            self.edit.add(node_id, node_name);
+            self.edit.add(node_id);
         }
         if self.create && !special {
             let mut node_infos = Vec::new();
@@ -929,8 +909,8 @@ impl Editor {
                 }
             }
             let mut new_edit = EditList::new();
-            for (node, name) in new_nodes {
-                new_edit.add(node, name);
+            for node in new_nodes {
+                new_edit.add(node);
             }
             if self.multi {
                 self.static_edit = std::mem::replace(&mut self.edit, new_edit);
@@ -978,8 +958,8 @@ impl Editor {
             if self.remove {
                 self.grab = None
             } else {
-                let (new_node, name) = new_node;
-                self.edit.add(new_node, name);
+                let new_node = new_node;
+                self.edit.add(new_node);
                 self.grab = Some(Grab {
                     pos: self.relative_mouse_pos(),
                     kind: GrabKind::Move(MoveType::Nodes),
@@ -1033,7 +1013,7 @@ impl Editor {
                         }
                     }
                 } else {
-                    new_nodes.push((connect_node, None));
+                    new_nodes.push(connect_node);
                 }
             }
             for tid in self.edit.tids.clone() {
@@ -1066,15 +1046,7 @@ impl Editor {
                         }
                     }
                 } else {
-                    new_nodes.push((
-                        connect_node,
-                        Some(
-                            self.transition_nodes[connect_node.index]
-                                .text
-                                .text()
-                                .clone(),
-                        ),
-                    ));
+                    new_nodes.push(connect_node);
                 }
             }
         } else if self.create {
@@ -1130,8 +1102,8 @@ impl Editor {
             }
         }
         let mut new_edit = EditList::new();
-        for (node, name) in new_nodes {
-            new_edit.add(node, name);
+        for node in new_nodes {
+            new_edit.add(node);
         }
         if self.multi {
             self.static_edit = std::mem::replace(&mut self.edit, new_edit);
@@ -1240,20 +1212,10 @@ impl Handler for Editor {
                                     self.edit.clear();
                                 }
                                 for node_id in node_ids {
-                                    use NodeKind::*;
-                                    let node_name = match node_id.kind {
-                                        Transition => Some(
-                                            self.transition_nodes[node_id.index]
-                                                .text
-                                                .text()
-                                                .clone(),
-                                        ),
-                                        Place => None,
-                                    };
                                     if self.remove {
                                         self.edit.remove_node(node_id);
                                     } else if !self.edit.contains(&node_id) {
-                                        self.edit.add(node_id, node_name);
+                                        self.edit.add(node_id);
                                     }
                                 }
                             }
