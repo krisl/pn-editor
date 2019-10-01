@@ -11,8 +11,6 @@ use ggez::{
     ContextBuilder, GameResult,
 };
 
-use std::{env, path};
-
 pub struct Context<'a> {
     pub ggez: &'a mut ggez::Context,
 }
@@ -170,21 +168,12 @@ pub fn context(
     app_name: &'static str,
     user_name: &'static str,
 ) -> (ggez::Context, EventsLoop) {
-    let resource_dir = if let Ok(manifest_dir) = env::var("CARGO_MANIFEST_DIR") {
-        let mut path = path::PathBuf::from(manifest_dir);
-        path.push("resources");
-        path
-    } else {
-        path::PathBuf::from("./resources")
-    };
-
     ContextBuilder::new(app_name, user_name)
         .window_mode(
             WindowMode::default()
                 .dimensions(width, height)
                 .resizable(true),
         )
-        .add_resource_path(resource_dir)
         .build()
         .expect("Build")
 }
@@ -192,3 +181,4 @@ pub fn context(
 pub fn start<H: Handler>(handler: H, mut ctx: ggez::Context, mut event_loop: EventsLoop) {
     event::run(&mut ctx, &mut event_loop, &mut HandlerWrapper(handler)).expect("Execution");
 }
+
