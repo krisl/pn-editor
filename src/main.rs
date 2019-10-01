@@ -472,13 +472,15 @@ impl Editor {
     fn remove_nodes(&mut self) {
         if self.view_mode != ViewMode::Actions {
             for pid in &self.edit.pids {
-                self.net.safe_mut().remove_place(*pid as u32)
+                let name = self.place_nodes[*pid].name.text_mut();
+                self.net.safe_mut().remove_place(*pid as u32);
+                name.clear()
             }
         }
         if self.view_mode != ViewMode::State {
             for tid in self.edit.tids.iter() {
-                let name = self.transition_nodes[*tid].name.text_mut();
                 if let Some(net) = self.net.default_mut() {
+                    let name = self.transition_nodes[*tid].name.text_mut();
                     net.remove_transition(*tid as u32);
                     name.clear()
                 }
@@ -487,27 +489,39 @@ impl Editor {
     }
 
     fn text_input(&mut self, character: char) {
-        let backspace = character == '\x08';
+        fn edit_string(back_multi: bool, text: &mut String, character: char) {
+            if character.is_alphanumeric() {
+                text.push(character);
+            } else if character.is_whitespace() {
+                text.push(' ');
+            } else if character == '\x08' {
+                if back_multi {
+                    while let Some(c) = text.pop() {
+                        if !c.is_alphanumeric() {
+                            break;
+                        }
+                    }
+                } else {
+                    text.pop();
+                }
+            }
+        }
 
         if character == '\r' || character == '\n' {
-        } else if backspace || !self.create {
+        } else if character == '\x08' || !self.create {
             for tid in self.edit.tids.iter() {
-                let text = self.transition_nodes[*tid].name.text_mut();
-                if character.is_alphanumeric() {
-                    text.push(character);
-                } else if character.is_whitespace() {
-                    text.push(' ');
-                } else if backspace {
-                    if self.create {
-                        while let Some(c) = text.pop() {
-                            if !c.is_alphanumeric() {
-                                break;
-                            }
-                        }
-                    } else {
-                        text.pop();
-                    }
-                }
+                edit_string(
+                    self.create,
+                    self.transition_nodes[*tid].name.text_mut(),
+                    character,
+                );
+            }
+            for pid in self.edit.pids.iter() {
+                edit_string(
+                    self.create,
+                    self.place_nodes[*pid].name.text_mut(),
+                    character,
+                );
             }
         }
     }
@@ -1548,12 +1562,18 @@ impl Handler for Editor {
                         ctx.draw_text(
                             &text,
                             DrawParam::default()
+                                .dest(node.pos - Vector2::new(RAD, 8.0) - self.view_offset)
+                                .color(WHITE),
+                        );
+                        ctx.draw_text(
+                            &node.name,
+                            DrawParam::default()
                                 .dest(
                                     node.pos
-                                        - Vector2::new(HSIZE / 2.0, 0x8 as f32)
+                                        - Vector2::new(WSIZE / 2.0, HSIZE / -2.0)
                                         - self.view_offset,
                                 )
-                                .color(WHITE),
+                                .color(BLACK),
                         );
                     }
                 }
