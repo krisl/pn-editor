@@ -274,8 +274,14 @@ impl Editor {
 
     // helpers
 
-    fn reset<Net: SafeNet, T: IntoIterator<Item = String>>(&mut self, net: Net, names: T) {
+    fn reset<Net: SafeNet, T: IntoIterator<Item = String>, U: IntoIterator<Item = String>>(
+        &mut self,
+        net: Net,
+        names: T,
+        place_names: U,
+    ) {
         let mut names = names.into_iter();
+        let mut place_names = place_names.into_iter();
         let places = net.places();
         let mut place_nodes = Vec::with_capacity(places.len());
 
@@ -285,18 +291,23 @@ impl Editor {
         let r = self.window_size.x as usize - B;
 
         for i in 0..net.places().len() {
+            let name = place_names.next().unwrap_or(String::new());
             let node = Node::new(
                 Point2::new(
                     (B + i * 0x100 % r) as f32,
                     (B + i * 0x100 / r * 0x40) as f32,
                 ),
-                "".to_string(),
+                name,
             );
             place_nodes.push(node);
         }
 
         for i in 0..(net.transitions().len() as usize) {
-            let name = names.next().unwrap_or(String::new());
+            let name = names.next().unwrap_or(if i == 0 {
+                "Intro".to_string()
+            } else {
+                format!("Act {}", i)
+            });
             let node = Node::new(
                 Point2::new(
                     (B + (0x80 + i * 0x100) % r) as f32,
@@ -567,16 +578,19 @@ impl Editor {
             if let Some(path) = save_file_dialog_with_filter(
                 "Choose a file to save",
                 &self.file_path,
-                &["*.pns", "*.pnl", "*.pnk"],
+                &["*.pns", "*.pnl", "*.pnk", "*.pnkp"],
                 "Petri net files",
             ) {
                 self.file_path = ending_less_path(path);
                 let pns = format!("{}.pns", self.file_path);
                 let pnk = format!("{}.pnk", self.file_path);
+                let pnkp = format!("{}.pnkp", self.file_path);
                 let pnl = format!("{}.pnl", self.file_path);
 
                 let net = self.net.safe();
-                if let (Ok(mut keys), Ok(mut layout)) = (File::create(pnk), File::create(pnl)) {
+                if let (Ok(mut keys), Ok(mut place_keys), Ok(mut layout)) =
+                    (File::create(pnk), File::create(pnkp), File::create(pnl))
+                {
                     net.save(&pns);
                     for node in self.transition_nodes.iter() {
                         let line = node.name.text();
@@ -587,6 +601,8 @@ impl Editor {
                         }
                     }
                     for node in self.place_nodes.iter() {
+                        let line = node.name.text();
+                        let _failed = writeln!(place_keys, "{}", line);
                         unsafe {
                             let _failed =
                                 layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
@@ -623,11 +639,12 @@ impl Editor {
             if let Some(path) = open_file_dialog(
                 "Choose a file to load",
                 &self.file_path,
-                Some((&["*.pns", "*.pnl", "*.pnk"], "Petri net files")),
+                Some((&["*.pns", "*.pnl", "*.pnk", "*.pnk"], "Petri net files")),
             ) {
                 self.file_path = ending_less_path(path);
                 let pns = format!("{}.pns", self.file_path);
                 let pnk = format!("{}.pnk", self.file_path);
+                let pnkp = format!("{}.pnkp", self.file_path);
                 let pnl = format!("{}.pnl", self.file_path);
 
                 let mut names = Vec::new();
@@ -640,22 +657,18 @@ impl Editor {
                         }
                     }
                 }
-                if let Some(net) = Net::load(&pns) {
-                    if names.is_empty() {
-                        let count = net.transitions().len();
-                        self.reset(
-                            net,
-                            (0..count).map(|tid| {
-                                if tid == 0 {
-                                    "Intro".to_string()
-                                } else {
-                                    format!("Act {}", tid)
-                                }
-                            }),
-                        );
-                    } else {
-                        self.reset(net, names);
+                let mut place_names = Vec::new();
+                if let Ok(file) = File::open(pnkp) {
+                    for line in BufReader::new(file).lines() {
+                        if let Ok(line) = line {
+                            place_names.push(line)
+                        } else {
+                            return;
+                        }
                     }
+                }
+                if let Some(net) = Net::load(&pns) {
+                    self.reset(net, names, place_names);
                 }
                 if let Ok(mut layout) = File::open(pnl) {
                     for node in self.transition_nodes.iter_mut() {
@@ -1197,7 +1210,7 @@ impl Handler for Editor {
                             self.remove = false;
                             self.load();
                         }
-                        R => self.reset(Net::new(), Vec::new()),
+                        R => self.reset(Net::new(), None, None),
                         P => self.switch_simulation(),
                         A => {
                             if let DynamicNet::Simulated(net) = &mut self.net {
