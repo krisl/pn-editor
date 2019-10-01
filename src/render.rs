@@ -7,7 +7,7 @@ use ggez::{
     conf::WindowMode,
     event::{self, EventHandler, EventsLoop},
     graphics,
-    graphics::{Align, Text as Text0, Rect},
+    graphics::{Align, Rect, Text as Text0},
     input::keyboard::KeyMods,
     ContextBuilder, GameResult,
 };

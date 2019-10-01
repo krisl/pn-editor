@@ -19,6 +19,10 @@ const W: usize = 16 * 60;
 const B: usize = 0x40;
 const H: usize = 9 * 60;
 
+const RAD: f32 = 0x10 as f32;
+const HSIZE: f32 = 0x20 as f32;
+const WSIZE: f32 = 0x80 as f32;
+
 fn main() {
     let (mut ctx, event_loop) = context(W as f32, H as f32, "Petri netidor", "porky11");
     let editor = Editor::new(Context { ggez: &mut ctx });
@@ -204,46 +208,31 @@ impl Editor {
             place_nodes,
             transition_nodes,
             window_size: Vector2::new(W as f32, H as f32),
-            circle: ctx.new_circle(
-                DrawMode::fill(),
-                [0.0, 0.0],
-                0x10 as f32,
-                [1.0, 1.0, 1.0, 1.0],
-            ),
-            circle_outline: ctx.new_circle(
-                DrawMode::stroke(2.0),
-                [0.0, 0.0],
-                0x10 as f32,
-                outline_color,
-            ),
-            circle_marked: ctx.new_circle(
-                DrawMode::stroke(3.0),
-                [0.0, 0.0],
-                0x10 as f32,
-                marked_color,
-            ),
+            circle: ctx.new_circle(DrawMode::fill(), [0.0, 0.0], RAD, [1.0, 1.0, 1.0, 1.0]),
+            circle_outline: ctx.new_circle(DrawMode::stroke(2.0), [0.0, 0.0], RAD, outline_color),
+            circle_marked: ctx.new_circle(DrawMode::stroke(3.0), [0.0, 0.0], RAD, marked_color),
             rectangle: ctx.new_rectangle(
                 DrawMode::fill(),
-                -0x40 as f32,
-                -0x10 as f32,
-                0x80 as f32,
-                0x20 as f32,
+                -WSIZE / 2.0,
+                -HSIZE / 2.0,
+                WSIZE,
+                HSIZE,
                 [1.0, 1.0, 1.0, 1.0],
             ),
             rectangle_outline: ctx.new_rectangle(
                 DrawMode::stroke(1.0),
-                -0x40 as f32,
-                -0x10 as f32,
-                0x80 as f32,
-                0x20 as f32,
+                -WSIZE / 2.0,
+                -HSIZE / 2.0,
+                WSIZE,
+                HSIZE,
                 outline_color,
             ),
             rectangle_marked: ctx.new_rectangle(
                 DrawMode::stroke(3.0),
-                -0x40 as f32,
-                -0x10 as f32,
-                0x80 as f32,
-                0x20 as f32,
+                -WSIZE / 2.0,
+                -HSIZE / 2.0,
+                WSIZE,
+                HSIZE,
                 marked_color,
             ),
             top: ctx.new_rectangle(
@@ -251,7 +240,7 @@ impl Editor {
                 0.0,
                 0.0,
                 W as f32,
-                0x20 as f32,
+                HSIZE,
                 [0.0, 0.0, 0.0, 1.0],
             ),
             edit: EditList::new(),
@@ -284,7 +273,7 @@ impl Editor {
 
         for (i, count) in net.initial_token_counts().iter().enumerate() {
             let mut text = Text::new(count.to_string());
-            text.limit_region(0x20 as f32, 0x20 as f32);
+            text.limit_region(RAD * 2.0, RAD * 2.0);
             let node = Node {
                 pos: Point2::new(
                     (B + i * 0x100 % r) as f32,
@@ -299,7 +288,7 @@ impl Editor {
         for i in 0..(net.transitions().len() as usize) {
             let name = names.next().unwrap_or(String::new());
             let mut text = Text::new(name);
-            text.limit_region(0x80 as f32, 0x20 as f32);
+            text.limit_region(WSIZE, HSIZE);
             let node = Node {
                 pos: Point2::new(
                     (B + (0x80 + i * 0x100) % r) as f32,
@@ -328,7 +317,7 @@ impl Editor {
             format!("Act {}", tid)
         };
         let mut text = Text::new(name.clone());
-        text.limit_region(0x80 as f32, 0x20 as f32);
+        text.limit_region(WSIZE, HSIZE);
         self.transition_nodes.push(Node::new(pos, text));
         (
             NodeId {
@@ -342,7 +331,7 @@ impl Editor {
     fn add_place(&mut self, pid: usize, pos: Point2<f32>) -> (NodeId, Option<String>) {
         let net = &mut self.net;
         let mut text = Text::new(net.safe().initial_token_counts()[pid].to_string());
-        text.limit_region(0x20 as f32, 0x20 as f32);
+        text.limit_region(RAD * 2.0, RAD * 2.0);
         self.place_nodes.push(Node::new(pos, text));
         (
             NodeId {
@@ -356,10 +345,10 @@ impl Editor {
     fn click_info(&mut self, pos: Point2<f32>) -> Option<NodeId> {
         if self.view_mode != ViewMode::State {
             for (id, node) in self.transition_nodes.iter().enumerate().rev() {
-                if node.pos.x - (0x40 as f32) < pos.x
-                    && pos.x < node.pos.x + 0x40 as f32
-                    && node.pos.y - (0x10 as f32) < pos.y
-                    && pos.y < node.pos.y + 0x10 as f32
+                if node.pos.x - WSIZE / 2.0 < pos.x
+                    && pos.x < node.pos.x + WSIZE / 2.0
+                    && node.pos.y - HSIZE / 2.0 < pos.y
+                    && pos.y < node.pos.y + HSIZE / 2.0
                 {
                     return Some(NodeId {
                         kind: NodeKind::Transition,
@@ -371,7 +360,7 @@ impl Editor {
 
         if self.view_mode != ViewMode::Actions {
             for (id, node) in self.place_nodes.iter().enumerate().rev() {
-                if (node.pos - pos).norm() < 0x10 as f32 {
+                if (node.pos - pos).norm() < RAD {
                     return Some(NodeId {
                         kind: NodeKind::Place,
                         index: id,
@@ -394,10 +383,10 @@ impl Editor {
 
             if self.view_mode != ViewMode::State {
                 for (id, node) in self.transition_nodes.iter().enumerate().rev() {
-                    if node.pos.x - (0x40 as f32) < right
-                        && left < node.pos.x + 0x40 as f32
-                        && node.pos.y - (0x10 as f32) < top
-                        && bottom < node.pos.y + 0x10 as f32
+                    if node.pos.x - WSIZE / 2.0 < right
+                        && left < node.pos.x + WSIZE / 2.0
+                        && node.pos.y - HSIZE / 2.0 < top
+                        && bottom < node.pos.y + HSIZE / 2.0
                     {
                         result.push(NodeId {
                             kind: NodeKind::Transition,
@@ -409,10 +398,10 @@ impl Editor {
 
             if self.view_mode != ViewMode::Actions {
                 for (id, node) in self.place_nodes.iter().enumerate().rev() {
-                    if node.pos.x - (0x10 as f32) < right
-                        && left < node.pos.x + 0x10 as f32
-                        && node.pos.y - (0x10 as f32) < top
-                        && bottom < node.pos.y + 0x10 as f32
+                    if node.pos.x - RAD < right
+                        && left < node.pos.x + RAD
+                        && node.pos.y - RAD < top
+                        && bottom < node.pos.y + RAD
                     {
                         result.push(NodeId {
                             kind: NodeKind::Place,
@@ -493,7 +482,7 @@ impl Editor {
             let net = self.net.safe_mut();
             let new_count = net.start(*pid as u32, 1);
             let mut text = Text::new(new_count.to_string());
-            text.limit_region(0x20 as f32, 0x20 as f32);
+            text.limit_region(RAD * 2.0, RAD * 2.0);
             self.place_nodes[*pid].text = text;
         }
     }
@@ -537,7 +526,7 @@ impl Editor {
                 }
 
                 let mut text = Text::new(text.clone());
-                text.limit_region(0x80 as f32, 0x20 as f32);
+                text.limit_region(WSIZE, HSIZE);
                 self.transition_nodes[*tid].text = text;
             }
         }
@@ -1164,7 +1153,7 @@ impl Handler for Editor {
                     0.0,
                     0.0,
                     width,
-                    0x20 as f32,
+                    HSIZE,
                     [0.0, 0.0, 0.0, 1.0],
                 )
             }
@@ -1585,7 +1574,7 @@ impl Handler for Editor {
                             Color::new(0.0, 0.0, 1.0, 1.0)
                         };
                         let mut text = Text::new(count.to_string());
-                        text.limit_region(0x20 as f32, 0x20 as f32);
+                        text.limit_region(RAD * 2.0, RAD * 2.0);
                         ctx.draw(
                             &self.circle,
                             DrawParam::default()
@@ -1603,7 +1592,7 @@ impl Handler for Editor {
                             DrawParam::default()
                                 .dest(
                                     node.pos
-                                        - Vector2::new(0x10 as f32, 0x8 as f32)
+                                        - Vector2::new(HSIZE / 2.0, 0x8 as f32)
                                         - self.view_offset,
                                 )
                                 .color(WHITE),
@@ -1630,7 +1619,7 @@ impl Handler for Editor {
                             DrawParam::default()
                                 .dest(
                                     node.pos
-                                        - Vector2::new(0x40 as f32, 0x10 as f32)
+                                        - Vector2::new(WSIZE / 2.0, HSIZE / 2.0)
                                         - self.view_offset,
                                 )
                                 .color(BLACK),
