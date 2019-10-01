@@ -16,25 +16,30 @@ Here an example of how the editor looks like:
 
 ## Standard Options
 
+* `Del`: Remove selected
 * `Ctrl + L`: Load petri net from file
 * `Ctrl + S`: Save petri net to file
 * `Ctrl + R`: Reset and use empty petri net
-* `Ctrl + P`: Start simulation (switches to simulation mode)
-* `Ctrl + C`: Copy
-* `Ctrl + V`: Paste
+* `Ctrl + P`: Play simulation (also switches to simulation mode)
+* `Ctrl + C`: Copy selected
+* `Ctrl + V`: Paste selected
+* `Ctrl + X`: Cut selected
 * `Ctrl + 1`: Set view mode to default; see and edit everything
 * `Ctrl + 2`: Set view mode to state; see and edit only places
 * `Ctrl + 3`: Set view mode to actions; see and edit only transitions
 
 ## Saving and loading
 
-Three files are generated when saving and loaded when loading:
+Multiple files are generated when saving and loaded when loading:
 * Petri net simulation `.pns`:
   - contains the logical contents of the petri net
   - the exact format is described [here](https://gitlab.com/porky11/pns#initializing-a-petri-net)
 * Petri net keys `.pnk`:
   - a list of names for all the transitions
   - if it's missing when loading, the names will be generated automatically
+* Petri net keys for places `.pnkp`:
+  - a list of names for all the places
+  - if it's missing when loading, the names will be empty
 * Petri net layout `.pnl`:
   - describes the layout of the petri net
   - if it's missing when loading, the layout will be generated automatically
