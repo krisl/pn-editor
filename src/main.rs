@@ -224,22 +224,34 @@ impl Editor {
             ),
             rectangle: ctx.new_rectangle(
                 DrawMode::fill(),
-                Rect::new(-0x40 as f32, -0x10 as f32, 0x80 as f32, 0x20 as f32),
+                -0x40 as f32,
+                -0x10 as f32,
+                0x80 as f32,
+                0x20 as f32,
                 [1.0, 1.0, 1.0, 1.0],
             ),
             rectangle_outline: ctx.new_rectangle(
                 DrawMode::stroke(1.0),
-                Rect::new(-0x40 as f32, -0x10 as f32, 0x80 as f32, 0x20 as f32),
+                -0x40 as f32,
+                -0x10 as f32,
+                0x80 as f32,
+                0x20 as f32,
                 outline_color,
             ),
             rectangle_marked: ctx.new_rectangle(
                 DrawMode::stroke(3.0),
-                Rect::new(-0x40 as f32, -0x10 as f32, 0x80 as f32, 0x20 as f32),
+                -0x40 as f32,
+                -0x10 as f32,
+                0x80 as f32,
+                0x20 as f32,
                 marked_color,
             ),
             top: ctx.new_rectangle(
                 DrawMode::fill(),
-                Rect::new(0.0, 0.0, W as f32, 0x20 as f32),
+                0.0,
+                0.0,
+                W as f32,
+                0x20 as f32,
                 [0.0, 0.0, 0.0, 1.0],
             ),
             edit: EditList::new(),
@@ -1149,7 +1161,10 @@ impl Handler for Editor {
                 ctx.resize(width, height);
                 self.top = ctx.new_rectangle(
                     DrawMode::fill(),
-                    Rect::new(0.0, 0.0, width, 0x20 as f32),
+                    0.0,
+                    0.0,
+                    width,
+                    0x20 as f32,
                     [0.0, 0.0, 0.0, 1.0],
                 )
             }
@@ -1649,23 +1664,27 @@ impl Handler for Editor {
                 {
                     let local_grab_pos = grab_pos - self.view_offset;
                     if grab_kind == GrabKind::Select {
+                        let (x, y, w, h) = if local_grab_pos.y < self.mouse_pos.y {
+                            (
+                                local_grab_pos.x,
+                                local_grab_pos.y,
+                                self.mouse_pos.x - local_grab_pos.x,
+                                self.mouse_pos.y - local_grab_pos.y,
+                            )
+                        } else {
+                            (
+                                self.mouse_pos.x,
+                                self.mouse_pos.y,
+                                local_grab_pos.x - self.mouse_pos.x,
+                                local_grab_pos.y - self.mouse_pos.y,
+                            )
+                        };
                         let area = ctx.new_rectangle(
                             DrawMode::stroke(4.0),
-                            if local_grab_pos.y < self.mouse_pos.y {
-                                Rect::new(
-                                    local_grab_pos.x,
-                                    local_grab_pos.y,
-                                    self.mouse_pos.x - local_grab_pos.x,
-                                    self.mouse_pos.y - local_grab_pos.y,
-                                )
-                            } else {
-                                Rect::new(
-                                    self.mouse_pos.x,
-                                    self.mouse_pos.y,
-                                    local_grab_pos.x - self.mouse_pos.x,
-                                    local_grab_pos.y - self.mouse_pos.y,
-                                )
-                            },
+                            x,
+                            y,
+                            w,
+                            h,
                             [0.0, 0.0, 0.0, 1.0],
                         );
                         ctx.draw(&area, DrawParam::default())

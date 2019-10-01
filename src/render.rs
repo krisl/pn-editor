@@ -1,5 +1,5 @@
 pub use ggez::{
-    graphics::{Color, DrawMode, DrawParam, Mesh, Rect, BLACK, WHITE},
+    graphics::{Color, DrawMode, DrawParam, Mesh, BLACK, WHITE},
     input::{keyboard::KeyCode, mouse::MouseButton},
 };
 
@@ -7,7 +7,7 @@ use ggez::{
     conf::WindowMode,
     event::{self, EventHandler, EventsLoop},
     graphics,
-    graphics::{Align, Text as Text0},
+    graphics::{Align, Text as Text0, Rect},
     input::keyboard::KeyMods,
     ContextBuilder, GameResult,
 };
@@ -61,8 +61,16 @@ impl Context<'_> {
         Mesh::new_circle(self.ggez, mode, offset, size, 1.0, color.into()).unwrap()
     }
 
-    pub fn new_rectangle(&mut self, mode: DrawMode, rect: Rect, color: [f32; 4]) -> Mesh {
-        Mesh::new_rectangle(self.ggez, mode, rect, color.into()).unwrap()
+    pub fn new_rectangle(
+        &mut self,
+        mode: DrawMode,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        color: [f32; 4],
+    ) -> Mesh {
+        Mesh::new_rectangle(self.ggez, mode, Rect::new(x, y, w, h), color.into()).unwrap()
     }
 
     pub fn new_line<T: Into<[f32; 2]>, U: Into<[f32; 2]>>(
