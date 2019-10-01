@@ -282,17 +282,14 @@ impl Editor {
 
         let r = self.window_size.x as usize - B;
 
-        for (i, count) in net.initial_token_counts().iter().enumerate() {
-            let mut name = Text::new(count.to_string());
-            name.limit_region(RAD * 2.0, RAD * 2.0);
-            let node = Node {
-                pos: Point2::new(
+        for i in 0..net.places().len() {
+            let node = Node::new(
+                Point2::new(
                     (B + i * 0x100 % r) as f32,
                     (B + i * 0x100 / r * 0x40) as f32,
                 ),
-                vel: Vector2::new(0.0, 0.0),
-                name,
-            };
+                Text::new("".to_string()),
+            );
             place_nodes.push(node);
         }
 
@@ -300,14 +297,13 @@ impl Editor {
             let name = names.next().unwrap_or(String::new());
             let mut name = Text::new(name);
             name.limit_region(WSIZE, HSIZE);
-            let node = Node {
-                pos: Point2::new(
+            let node = Node::new(
+                Point2::new(
                     (B + (0x80 + i * 0x100) % r) as f32,
                     (B + (0x80 + i * 0x100) / r * 0x40) as f32,
                 ),
-                vel: Vector2::new(0.0, 0.0),
                 name,
-            };
+            );
             transition_nodes.push(node);
         }
 
