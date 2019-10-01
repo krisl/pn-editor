@@ -31,6 +31,23 @@ fn main() {
     start(editor, ctx, event_loop);
 }
 
+fn ending_less_path(path: String) -> String {
+    if let Some(pos) = path.rfind('.') {
+        let split = if let Some(sep) = path.rfind("/\\") {
+            sep < pos
+        } else {
+            true
+        };
+        if split {
+            path[0..pos].to_string()
+        } else {
+            path
+        }
+    } else {
+        path
+    }
+}
+
 struct Node {
     pos: Point2<f32>,
     vel: Vector2<f32>,
@@ -548,7 +565,7 @@ impl Editor {
                 &["*.pni"],
                 "Petri net interactive files",
             ) {
-                self.file_path = path[..(path.len() - 4)].to_string();
+                self.file_path = ending_less_path(path);
                 let pni = format!("{}.pni", self.file_path);
                 if let DynamicNet::Simulated(net) = &mut self.net {
                     net.states()[index].save(&pni);
@@ -561,7 +578,7 @@ impl Editor {
                 &["*.pns", "*.pnl", "*.pnk"],
                 "Petri net files",
             ) {
-                self.file_path = path[..(path.len() - 4)].to_string();
+                self.file_path = ending_less_path(path);
                 let pns = format!("{}.pns", self.file_path);
                 let pnk = format!("{}.pnk", self.file_path);
                 let pnl = format!("{}.pnl", self.file_path);
@@ -595,7 +612,7 @@ impl Editor {
                 &self.file_path,
                 Some((&["*.pni"], "Petri net interactive files")),
             ) {
-                self.file_path = path[..(path.len() - 4)].to_string();
+                self.file_path = ending_less_path(path);
                 let pni = format!("{}.pni", self.file_path);
                 if let DynamicNet::Simulated(net) = &mut self.net {
                     let mut success = false;
@@ -616,7 +633,7 @@ impl Editor {
                 &self.file_path,
                 Some((&["*.pns", "*.pnl", "*.pnk"], "Petri net files")),
             ) {
-                self.file_path = path[..(path.len() - 4)].to_string();
+                self.file_path = ending_less_path(path);
                 let pns = format!("{}.pns", self.file_path);
                 let pnk = format!("{}.pnk", self.file_path);
                 let pnl = format!("{}.pnl", self.file_path);
