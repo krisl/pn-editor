@@ -682,14 +682,17 @@ impl Editor {
             }
             result = format!("{}{}\n", result, place_mappings.len());
             for pid in &self.edit.pids {
+                let node = &self.place_nodes[*pid];
+                let name = node.name.text();
+                let pos = node.pos - self.relative_mouse_pos();
                 let count = self.net.safe().initial_token_counts()[*pid as usize];
-                let pos = self.place_nodes[*pid as usize].pos - self.relative_mouse_pos();
-                result = format!("{}{} {} {}\n", result, count, pos.x, pos.y);
+                result = format!("{}{}\n{} {} {}\n", result, name, pos.x, pos.y, count);
             }
             result = format!("{}{}\n", result, transition_count);
             for tid in self.edit.tids.iter() {
-                let name = self.transition_nodes[*tid].name.text();
-                let pos = self.transition_nodes[*tid as usize].pos - self.relative_mouse_pos();
+                let node = &self.transition_nodes[*tid];
+                let name = node.name.text();
+                let pos = node.pos - self.relative_mouse_pos();
                 result = format!("{}{}\n{} {}\n", result, name, pos.x, pos.y);
                 let transition = &self.net.safe().transitions()[*tid];
                 for pid in transition.prev() {
@@ -718,11 +721,12 @@ impl Editor {
                 if let Ok(place_count) = lines.next()?.parse::<u32>() {
                     let mut new_places = HashMap::new();
                     for i in 0..place_count {
+                        let name = lines.next()?;
                         let mut pos_line = lines.next()?.split_whitespace();
-                        if let (Ok(count), Ok(offset_x), Ok(offset_y)) = (
+                        if let (Ok(offset_x), Ok(offset_y), Ok(count)) = (
+                            pos_line.next()?.parse::<f32>(),
+                            pos_line.next()?.parse::<f32>(),
                             pos_line.next()?.parse::<u32>(),
-                            pos_line.next()?.parse::<f32>(),
-                            pos_line.next()?.parse::<f32>(),
                         ) {
                             let offset = Vector2::new(offset_x, offset_y);
                             let pos = self.relative_mouse_pos() + offset;
@@ -730,6 +734,7 @@ impl Editor {
                             self.net.safe_mut().start(index, count);
                             let node = self.add_place(index as usize, pos);
                             new_places.insert(i, index);
+                            *self.place_nodes[index as usize].name.text_mut() = name.to_string();
                             new_nodes.push(node);
                         }
                     }
