@@ -68,7 +68,9 @@ enum GrabKind {
 }
 
 impl Node {
-    fn new(pos: Point2<f32>, name: Text) -> Node {
+    fn new(pos: Point2<f32>, name: String) -> Node {
+        let mut name = Text::new(name);
+        name.limit_region(WSIZE, HSIZE);
         Node {
             pos,
             vel: Vector2::new(0.0, 0.0),
@@ -288,15 +290,13 @@ impl Editor {
                     (B + i * 0x100 % r) as f32,
                     (B + i * 0x100 / r * 0x40) as f32,
                 ),
-                Text::new("".to_string()),
+                "".to_string(),
             );
             place_nodes.push(node);
         }
 
         for i in 0..(net.transitions().len() as usize) {
             let name = names.next().unwrap_or(String::new());
-            let mut name = Text::new(name);
-            name.limit_region(WSIZE, HSIZE);
             let node = Node::new(
                 Point2::new(
                     (B + (0x80 + i * 0x100) % r) as f32,
@@ -323,9 +323,7 @@ impl Editor {
         } else {
             format!("Act {}", tid)
         };
-        let mut text = Text::new(name);
-        text.limit_region(WSIZE, HSIZE);
-        self.transition_nodes.push(Node::new(pos, text));
+        self.transition_nodes.push(Node::new(pos, name));
         NodeId {
             kind: NodeKind::Transition,
             index: tid,
@@ -333,9 +331,7 @@ impl Editor {
     }
 
     fn add_place(&mut self, pid: usize, pos: Point2<f32>) -> NodeId {
-        let mut text = Text::new("".to_string());
-        text.limit_region(WSIZE, HSIZE);
-        self.place_nodes.push(Node::new(pos, text));
+        self.place_nodes.push(Node::new(pos, String::new()));
         NodeId {
             kind: NodeKind::Place,
             index: pid,
