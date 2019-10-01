@@ -90,7 +90,7 @@ impl Context<'_> {
     }
 }
 
-pub enum HandlerEvent {
+pub enum HandlerEvent<'a> {
     Resize { width: f32, height: f32 },
     Key { keycode: KeyCode, down: bool },
     TextInput(char),
@@ -98,6 +98,7 @@ pub enum HandlerEvent {
     MouseMove { x: f32, y: f32 },
     Update,
     Draw,
+    Quit(&'a mut bool),
 }
 
 pub trait Handler {
@@ -188,6 +189,12 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
         let ctx = Context { ggez: ctx };
         self.0.handle(ctx, HandlerEvent::Draw);
         Ok(())
+    }
+    fn quit_event(&mut self, ctx: &mut ggez::Context) -> bool {
+        let mut result = true;
+        let ctx = Context { ggez: ctx };
+        self.0.handle(ctx, HandlerEvent::Quit(&mut result));
+        result
     }
 }
 

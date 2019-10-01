@@ -203,6 +203,7 @@ struct Editor {
     view_offset: Vector2<f32>,
     view_vel: Vector2<f32>,
     clipboard: ClipboardContext,
+    changes: bool,
 }
 
 impl Editor {
@@ -269,6 +270,7 @@ impl Editor {
             view_vel: Vector2::new(0.0, 0.0),
             view_offset: Vector2::new(0.0, 0.0),
             clipboard: ClipboardContext::new().unwrap(),
+            changes: false,
         }
     }
 
@@ -326,9 +328,11 @@ impl Editor {
         self.view_offset = Vector2::new(0.0, 0.0);
 
         self.simulation = None;
+        self.changes = false;
     }
 
     fn add_transition(&mut self, tid: usize, pos: Point2<f32>, name: Option<String>) -> NodeId {
+        self.changes = true;
         let name = if let Some(name) = name {
             name
         } else {
@@ -346,6 +350,7 @@ impl Editor {
     }
 
     fn add_place(&mut self, pid: usize, pos: Point2<f32>, name: Option<String>) -> NodeId {
+        self.changes = true;
         self.place_nodes.push(Node::new(
             pos,
             if let Some(name) = name {
@@ -508,6 +513,7 @@ impl Editor {
     // edit
 
     fn start_nodes(&mut self) {
+        self.changes = true;
         for pid in &self.edit.pids {
             let net = self.net.safe_mut();
             net.start(*pid as u32, 1);
@@ -515,6 +521,7 @@ impl Editor {
     }
 
     fn remove_nodes(&mut self) {
+        self.changes = true;
         if self.view_mode != ViewMode::Actions {
             for pid in &self.edit.pids {
                 let name = self.place_nodes[*pid].name.text_mut();
@@ -619,8 +626,23 @@ impl Editor {
                                 layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
                         }
                     }
+                    self.changes = false;
                 }
             }
+        }
+    }
+
+    fn ensure_saved(&mut self) -> bool {
+        if self.changes {
+            use YesNo::*;
+            Yes == message_box_yes_no(
+                "Warning!",
+                "There are unsaved changes, that will be lost\nAre you sure?",
+                MessageBoxIcon::Warning,
+                No,
+            )
+        } else {
+            true
         }
     }
 
@@ -647,12 +669,16 @@ impl Editor {
                 }
             }
         } else {
+            if !self.ensure_saved() {
+                return;
+            }
             if let Some(path) = open_file_dialog(
                 "Choose a file to load",
                 &self.file_path,
                 Some((&["*.pns", "*.pnl", "*.pnk", "*.pnk"], "Petri net files")),
             ) {
                 self.file_path = ending_less_path(path);
+
                 let pns = format!("{}.pns", self.file_path);
                 let pnk = format!("{}.pnk", self.file_path);
                 let pnkp = format!("{}.pnkp", self.file_path);
@@ -746,6 +772,7 @@ impl Editor {
     }
 
     fn paste_data(&mut self, data: &str) -> Option<()> {
+        self.changes = true;
         let mut lines = data.lines();
         let kind = lines.next()?;
         match kind.trim_end() {
@@ -816,6 +843,7 @@ impl Editor {
     }
 
     fn grab_node(&mut self, node_id: NodeId, special: bool) {
+        self.changes = true;
         let grab_pos = self.relative_mouse_pos();
         if !self.edit.contains(&node_id) {
             if !self.multi {
@@ -1008,6 +1036,7 @@ impl Editor {
 
     fn grab_empty(&mut self, special: bool) {
         if self.create {
+            self.changes = true;
             let net = self.net.safe_mut();
             let new_node = if special {
                 if self.view_mode == ViewMode::Actions {
@@ -1236,7 +1265,11 @@ impl Handler for Editor {
                             self.remove = false;
                             self.load();
                         }
-                        R => self.reset(Net::new(), None, None),
+                        R => {
+                            if self.ensure_saved() {
+                                self.reset(Net::new(), None, None)
+                            }
+                        }
                         P => self.switch_simulation(),
                         A => {
                             if let DynamicNet::Simulated(net) = &mut self.net {
@@ -1347,7 +1380,7 @@ impl Handler for Editor {
             MouseMove { x, y } => {
                 self.mouse_pos = Point2::new(x, y);
             }
-
+            Quit(quit) => *quit = !self.ensure_saved(),
             Update => {
                 if let Some(Grab { kind, .. }) = self.grab {
                     if let GrabKind::Move(MoveType::Nodes) | GrabKind::Connect | GrabKind::Select =
