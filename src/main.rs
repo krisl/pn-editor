@@ -198,6 +198,7 @@ struct Editor {
     remove: bool,
     view_mode: ViewMode,
     file_path: String,
+    save_path: bool,
     simulation: Option<usize>,
     mouse_pos: Point2<f32>,
     view_offset: Vector2<f32>,
@@ -265,6 +266,7 @@ impl Editor {
             remove: false,
             view_mode: ViewMode::Default,
             file_path: "examples/example".to_string(),
+            save_path: false,
             simulation: None,
             mouse_pos: Point2::new(0.0, 0.0),
             view_vel: Vector2::new(0.0, 0.0),
@@ -578,7 +580,7 @@ impl Editor {
         }
     }
 
-    fn save(&mut self) {
+    fn save(&mut self, force_path: bool) {
         if let Some(index) = self.simulation {
             if let Some(path) = save_file_dialog_with_filter(
                 "Choose a file to save",
@@ -593,41 +595,46 @@ impl Editor {
                 }
             }
         } else {
-            if let Some(path) = save_file_dialog_with_filter(
-                "Choose a file to save",
-                &self.file_path,
-                &["*.pns", "*.pnl", "*.pnk", "*.pnkp"],
-                "Petri net files",
-            ) {
-                self.file_path = ending_less_path(path);
-                let pns = format!("{}.pns", self.file_path);
-                let pnk = format!("{}.pnk", self.file_path);
-                let pnkp = format!("{}.pnkp", self.file_path);
-                let pnl = format!("{}.pnl", self.file_path);
-
-                let net = self.net.safe();
-                if let (Ok(mut keys), Ok(mut place_keys), Ok(mut layout)) =
-                    (File::create(pnk), File::create(pnkp), File::create(pnl))
-                {
-                    net.save(&pns);
-                    for node in self.transition_nodes.iter() {
-                        let line = node.name.text();
-                        let _failed = writeln!(keys, "{}", line);
-                        unsafe {
-                            let _failed =
-                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
-                        }
-                    }
-                    for node in self.place_nodes.iter() {
-                        let line = node.name.text();
-                        let _failed = writeln!(place_keys, "{}", line);
-                        unsafe {
-                            let _failed =
-                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
-                        }
-                    }
-                    self.changes = false;
+            if !self.save_path || force_path {
+                if let Some(path) = save_file_dialog_with_filter(
+                    "Choose a file to save",
+                    &self.file_path,
+                    &["*.pns", "*.pnl", "*.pnk", "*.pnkp"],
+                    "Petri net files",
+                ) {
+                    self.file_path = ending_less_path(path);
+                    self.save_path = true;
+                } else {
+                    return;
                 }
+            }
+            let pns = format!("{}.pns", self.file_path);
+            let pnk = format!("{}.pnk", self.file_path);
+            let pnkp = format!("{}.pnkp", self.file_path);
+            let pnl = format!("{}.pnl", self.file_path);
+
+            let net = self.net.safe();
+            if let (Ok(mut keys), Ok(mut place_keys), Ok(mut layout)) =
+                (File::create(pnk), File::create(pnkp), File::create(pnl))
+            {
+                net.save(&pns);
+                for node in self.transition_nodes.iter() {
+                    let line = node.name.text();
+                    let _failed = writeln!(keys, "{}", line);
+                    unsafe {
+                        let _failed =
+                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                    }
+                }
+                for node in self.place_nodes.iter() {
+                    let line = node.name.text();
+                    let _failed = writeln!(place_keys, "{}", line);
+                    unsafe {
+                        let _failed =
+                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                    }
+                }
+                self.changes = false;
             }
         }
     }
@@ -684,27 +691,28 @@ impl Editor {
                 let pnkp = format!("{}.pnkp", self.file_path);
                 let pnl = format!("{}.pnl", self.file_path);
 
-                let mut names = Vec::new();
-                if let Ok(file) = File::open(pnk) {
-                    for line in BufReader::new(file).lines() {
-                        if let Ok(line) = line {
-                            names.push(line)
-                        } else {
-                            return;
-                        }
-                    }
-                }
-                let mut place_names = Vec::new();
-                if let Ok(file) = File::open(pnkp) {
-                    for line in BufReader::new(file).lines() {
-                        if let Ok(line) = line {
-                            place_names.push(line)
-                        } else {
-                            return;
-                        }
-                    }
-                }
                 if let Some(net) = Net::load(&pns) {
+                    self.save_path = true;
+                    let mut names = Vec::new();
+                    if let Ok(file) = File::open(pnk) {
+                        for line in BufReader::new(file).lines() {
+                            if let Ok(line) = line {
+                                names.push(line)
+                            } else {
+                                return;
+                            }
+                        }
+                    }
+                    let mut place_names = Vec::new();
+                    if let Ok(file) = File::open(pnkp) {
+                        for line in BufReader::new(file).lines() {
+                            if let Ok(line) = line {
+                                place_names.push(line)
+                            } else {
+                                return;
+                            }
+                        }
+                    }
                     self.reset(net, names, place_names);
                 }
                 if let Ok(mut layout) = File::open(pnl) {
@@ -1256,7 +1264,7 @@ impl Handler for Editor {
                             self.create = false;
                             self.multi = false;
                             self.remove = false;
-                            self.save();
+                            self.save(self.multi);
                         }
 
                         L => {
@@ -1267,6 +1275,7 @@ impl Handler for Editor {
                         }
                         R => {
                             if self.ensure_saved() {
+                                self.save_path = false;
                                 self.reset(Net::new(), None, None)
                             }
                         }
