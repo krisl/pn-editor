@@ -187,8 +187,8 @@ enum ViewMode {
 
 struct Editor {
     net: DynamicNet,
-    place_nodes: Vec<Node>,
-    transition_nodes: Vec<Node>,
+    place_nodes: Vec<Option<Node>>,
+    transition_nodes: Vec<Option<Node>>,
     window_size: Vector2<f32>,
     circle: Mesh,
     circle_outline: Mesh,
@@ -312,7 +312,7 @@ impl Editor {
                 ),
                 name,
             );
-            place_nodes.push(node);
+            place_nodes.push(Some(node));
         }
 
         for i in 0..(net.transitions().len() as usize) {
@@ -328,7 +328,7 @@ impl Editor {
                 ),
                 name,
             );
-            transition_nodes.push(node);
+            transition_nodes.push(Some(node));
         }
 
         self.net = net.dynamic();
@@ -355,7 +355,7 @@ impl Editor {
                 format!("Act {}", tid)
             }
         };
-        self.transition_nodes.push(Node::new(pos, name));
+        self.transition_nodes.push(Some(Node::new(pos, name)));
         NodeId {
             kind: NodeKind::Transition,
             index: tid,
@@ -364,14 +364,14 @@ impl Editor {
 
     fn add_place(&mut self, pid: usize, pos: Point2<f32>, name: Option<String>) -> NodeId {
         self.changes = true;
-        self.place_nodes.push(Node::new(
+        self.place_nodes.push(Some(Node::new(
             pos,
             if let Some(name) = name {
                 name
             } else {
                 String::new()
             },
-        ));
+        )));
         NodeId {
             kind: NodeKind::Place,
             index: pid,
@@ -381,26 +381,30 @@ impl Editor {
     fn click_info(&mut self, pos: Point2<f32>) -> Option<NodeId> {
         if self.view_mode != ViewMode::State {
             for (id, node) in self.transition_nodes.iter().enumerate().rev() {
-                if node.pos.x - WSIZE / 2.0 < pos.x
-                    && pos.x < node.pos.x + WSIZE / 2.0
-                    && node.pos.y - HSIZE / 2.0 < pos.y
-                    && pos.y < node.pos.y + HSIZE / 2.0
-                {
-                    return Some(NodeId {
-                        kind: NodeKind::Transition,
-                        index: id,
-                    });
+                if let Some(node) = node {
+                    if node.pos.x - WSIZE / 2.0 < pos.x
+                        && pos.x < node.pos.x + WSIZE / 2.0
+                        && node.pos.y - HSIZE / 2.0 < pos.y
+                        && pos.y < node.pos.y + HSIZE / 2.0
+                    {
+                        return Some(NodeId {
+                            kind: NodeKind::Transition,
+                            index: id,
+                        });
+                    }
                 }
             }
         }
 
         if self.view_mode != ViewMode::Actions {
             for (id, node) in self.place_nodes.iter().enumerate().rev() {
-                if (node.pos - pos).norm() < RAD {
-                    return Some(NodeId {
-                        kind: NodeKind::Place,
-                        index: id,
-                    });
+                if let Some(node) = node {
+                    if (node.pos - pos).norm() < RAD {
+                        return Some(NodeId {
+                            kind: NodeKind::Place,
+                            index: id,
+                        });
+                    }
                 }
             }
         }
@@ -419,30 +423,34 @@ impl Editor {
 
             if self.view_mode != ViewMode::State {
                 for (id, node) in self.transition_nodes.iter().enumerate().rev() {
-                    if node.pos.x - WSIZE / 2.0 < right
-                        && left < node.pos.x + WSIZE / 2.0
-                        && node.pos.y - HSIZE / 2.0 < top
-                        && bottom < node.pos.y + HSIZE / 2.0
-                    {
-                        result.push(NodeId {
-                            kind: NodeKind::Transition,
-                            index: id,
-                        });
+                    if let Some(node) = node {
+                        if node.pos.x - WSIZE / 2.0 < right
+                            && left < node.pos.x + WSIZE / 2.0
+                            && node.pos.y - HSIZE / 2.0 < top
+                            && bottom < node.pos.y + HSIZE / 2.0
+                        {
+                            result.push(NodeId {
+                                kind: NodeKind::Transition,
+                                index: id,
+                            });
+                        }
                     }
                 }
             }
 
             if self.view_mode != ViewMode::Actions {
                 for (id, node) in self.place_nodes.iter().enumerate().rev() {
-                    if node.pos.x - RAD < right
-                        && left < node.pos.x + RAD
-                        && node.pos.y - RAD < top
-                        && bottom < node.pos.y + RAD
-                    {
-                        result.push(NodeId {
-                            kind: NodeKind::Place,
-                            index: id,
-                        });
+                    if let Some(node) = node {
+                        if node.pos.x - RAD < right
+                            && left < node.pos.x + RAD
+                            && node.pos.y - RAD < top
+                            && bottom < node.pos.y + RAD
+                        {
+                            result.push(NodeId {
+                                kind: NodeKind::Place,
+                                index: id,
+                            });
+                        }
                     }
                 }
             }
@@ -539,17 +547,15 @@ impl Editor {
         self.changes = true;
         if self.view_mode != ViewMode::Actions {
             for pid in &self.edit.pids {
-                let name = self.place_nodes[*pid].name.text_mut();
+                self.place_nodes[*pid] = None;
                 self.net.safe_mut().remove_place(*pid as u32);
-                name.clear()
             }
         }
         if self.view_mode != ViewMode::State {
             for tid in self.edit.tids.iter() {
                 if let Some(net) = self.net.default_mut() {
-                    let name = self.transition_nodes[*tid].name.text_mut();
                     net.remove_transition(*tid as u32);
-                    name.clear()
+                    self.transition_nodes[*tid] = None;
                 }
             }
         }
@@ -577,18 +583,14 @@ impl Editor {
         if character == '\r' || character == '\n' {
         } else if character == '\x08' || !self.create {
             for tid in self.edit.tids.iter() {
-                edit_string(
-                    self.create,
-                    self.transition_nodes[*tid].name.text_mut(),
-                    character,
-                );
+                if let Some(node) = &mut self.transition_nodes[*tid] {
+                    edit_string(self.create, node.name.text_mut(), character);
+                }
             }
             for pid in self.edit.pids.iter() {
-                edit_string(
-                    self.create,
-                    self.place_nodes[*pid].name.text_mut(),
-                    character,
-                );
+                if let Some(node) = &mut self.place_nodes[*pid] {
+                    edit_string(self.create, node.name.text_mut(), character);
+                }
             }
         }
     }
@@ -632,19 +634,23 @@ impl Editor {
             {
                 net.save(&pns);
                 for node in self.transition_nodes.iter() {
-                    let line = node.name.text();
-                    let _failed = writeln!(keys, "{}", line);
-                    unsafe {
-                        let _failed =
-                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                    if let Some(node) = node {
+                        let line = node.name.text();
+                        let _failed = writeln!(keys, "{}", line);
+                        unsafe {
+                            let _failed =
+                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                        }
                     }
                 }
                 for node in self.place_nodes.iter() {
-                    let line = node.name.text();
-                    let _failed = writeln!(place_keys, "{}", line);
-                    unsafe {
-                        let _failed =
-                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                    if let Some(node) = node {
+                        let line = node.name.text();
+                        let _failed = writeln!(place_keys, "{}", line);
+                        unsafe {
+                            let _failed =
+                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                        }
                     }
                 }
                 self.changes = false;
@@ -698,19 +704,23 @@ impl Editor {
         }
         if let Ok(mut layout) = File::open(pnl) {
             for node in self.transition_nodes.iter_mut() {
-                use std::io::Read;
-                unsafe {
-                    let mut buffer: [u8; 8] = std::mem::uninitialized();
-                    let _failed = layout.read(&mut buffer);
-                    node.pos = std::mem::transmute(buffer);
+                if let Some(node) = node {
+                    use std::io::Read;
+                    unsafe {
+                        let mut buffer: [u8; 8] = std::mem::uninitialized();
+                        let _failed = layout.read(&mut buffer);
+                        node.pos = std::mem::transmute(buffer);
+                    }
                 }
             }
             for node in self.place_nodes.iter_mut() {
-                use std::io::Read;
-                unsafe {
-                    let mut buffer: [u8; 8] = std::mem::uninitialized();
-                    let _failed = layout.read(&mut buffer);
-                    node.pos = std::mem::transmute(buffer);
+                if let Some(node) = node {
+                    use std::io::Read;
+                    unsafe {
+                        let mut buffer: [u8; 8] = std::mem::uninitialized();
+                        let _failed = layout.read(&mut buffer);
+                        node.pos = std::mem::transmute(buffer);
+                    }
                 }
             }
         }
@@ -766,30 +776,34 @@ impl Editor {
             result = format!("{}{}\n", result, place_mappings.len());
             for pid in &self.edit.pids {
                 let node = &self.place_nodes[*pid];
-                let name = node.name.text();
-                let pos = node.pos - self.relative_mouse_pos();
-                let count = self.net.safe().initial_token_counts()[*pid as usize];
-                result = format!("{}{}\n{} {} {}\n", result, name, pos.x, pos.y, count);
+                if let Some(node) = node {
+                    let name = node.name.text();
+                    let pos = node.pos - self.relative_mouse_pos();
+                    let count = self.net.safe().initial_token_counts()[*pid as usize];
+                    result = format!("{}{}\n{} {} {}\n", result, name, pos.x, pos.y, count);
+                }
             }
             result = format!("{}{}\n", result, transition_count);
             for tid in self.edit.tids.iter() {
                 let node = &self.transition_nodes[*tid];
-                let name = node.name.text();
-                let pos = node.pos - self.relative_mouse_pos();
-                result = format!("{}{}\n{} {}\n", result, name, pos.x, pos.y);
-                let transition = &self.net.safe().transitions()[*tid];
-                for pid in transition.prev() {
-                    if let Some(mapped_pid) = place_mappings.get(&(*pid as usize)) {
-                        result = format!("{}{} ", result, mapped_pid);
+                if let Some(node) = node {
+                    let name = node.name.text();
+                    let pos = node.pos - self.relative_mouse_pos();
+                    result = format!("{}{}\n{} {}\n", result, name, pos.x, pos.y);
+                    let transition = &self.net.safe().transitions()[*tid];
+                    for pid in transition.prev() {
+                        if let Some(mapped_pid) = place_mappings.get(&(*pid as usize)) {
+                            result = format!("{}{} ", result, mapped_pid);
+                        }
                     }
-                }
-                result = format!("{}\n", result);
-                for pid in transition.next() {
-                    if let Some(mapped_pid) = place_mappings.get(&(*pid as usize)) {
-                        result = format!("{}{} ", result, mapped_pid);
+                    result = format!("{}\n", result);
+                    for pid in transition.next() {
+                        if let Some(mapped_pid) = place_mappings.get(&(*pid as usize)) {
+                            result = format!("{}{} ", result, mapped_pid);
+                        }
                     }
+                    result = format!("{}\n", result);
                 }
-                result = format!("{}\n", result);
             }
             Some(format!("Petri Net:\n{}", result))
         }
@@ -818,7 +832,9 @@ impl Editor {
                             self.net.safe_mut().start(index, count);
                             let node = self.add_place(index as usize, pos, None);
                             new_places.insert(i, index);
-                            *self.place_nodes[index as usize].name.text_mut() = name.to_string();
+                            if let Some(node) = &mut self.place_nodes[index as usize] {
+                                *node.name.text_mut() = name.to_string();
+                            }
                             new_nodes.push(node);
                         }
                     }
@@ -847,8 +863,9 @@ impl Editor {
                                     net.connect_out(index, out);
                                 }
                                 let node = self.add_transition(index as usize, pos, None);
-                                *self.transition_nodes[index as usize].name.text_mut() =
-                                    name.to_string();
+                                if let Some(node) = &mut self.transition_nodes[index as usize] {
+                                    *node.name.text_mut() = name.to_string();
+                                }
                                 new_nodes.push(node);
                             }
                         }
@@ -904,15 +921,16 @@ impl Editor {
                             place_mappings.insert(*pid as usize, index);
                             index
                         };
-                        let node = &self.place_nodes[*pid];
-                        let pos = node.pos;
-                        let name = node.name.text();
-                        let node_id = NodeId {
-                            kind: NodeKind::Place,
-                            index,
-                        };
-                        let node_info = (node_id, pos, name.clone());
-                        node_infos.push(node_info);
+                        if let Some(node) = &self.place_nodes[*pid] {
+                            let pos = node.pos;
+                            let name = node.name.text();
+                            let node_id = NodeId {
+                                kind: NodeKind::Place,
+                                index,
+                            };
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
+                        }
                     }
                     for tid in tids {
                         let transition = &self.net.safe_mut().transitions()[*tid];
@@ -942,15 +960,16 @@ impl Editor {
                             self.net.safe_mut().connect_out(index, pid);
                         }
 
-                        let node = &self.transition_nodes[*tid];
-                        let pos = node.pos;
-                        let name = node.name.text();
-                        let node_id = NodeId {
-                            kind: NodeKind::Transition,
-                            index: index as usize,
-                        };
-                        let node_info = (node_id, pos, name.clone());
-                        node_infos.push(node_info);
+                        if let Some(node) = &self.transition_nodes[*tid] {
+                            let pos = node.pos;
+                            let name = node.name.text();
+                            let node_id = NodeId {
+                                kind: NodeKind::Transition,
+                                index: index as usize,
+                            };
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
+                        }
                     }
                     for tid in connecting_tids {
                         let transition = &self.net.safe_mut().transitions()[tid as usize];
@@ -991,11 +1010,12 @@ impl Editor {
                             kind: NodeKind::Place,
                             index,
                         };
-                        let node = &self.place_nodes[*pid];
-                        let pos = node.pos;
-                        let name = node.name.text();
-                        let node_info = (node_id, pos, name.clone());
-                        node_infos.push(node_info);
+                        if let Some(node) = &self.place_nodes[*pid] {
+                            let pos = node.pos;
+                            let name = node.name.text();
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
+                        }
                     }
                 }
                 ViewMode::Actions => {
@@ -1005,11 +1025,12 @@ impl Editor {
                             kind: NodeKind::Transition,
                             index,
                         };
-                        let node = &self.transition_nodes[*tid];
-                        let pos = node.pos;
-                        let name = node.name.text();
-                        let node_info = (node_id, pos, name.clone());
-                        node_infos.push(node_info);
+                        if let Some(node) = &self.transition_nodes[*tid] {
+                            let pos = node.pos;
+                            let name = node.name.text();
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
+                        }
                     }
                 }
             }
@@ -1121,21 +1142,27 @@ impl Editor {
                         }
                     }
                 } else if pid != connect_node.index || self.create {
-                    let node_pos = self.place_nodes[pid].pos;
-                    let other_pos = self.place_nodes[connect_node.index].pos;
-                    let new_id = self.net.safe_mut().add_transition();
-                    let new_pos = node_pos
-                        + (other_pos - node_pos) / 4.0
-                        + (self.relative_mouse_pos() - node_pos) / 4.0;
-                    /*if self.create {
-                        unimplemented!();
-                    } else*/
-                    {
-                        if let Some(net) = self.net.default_mut() {
-                            net.connect_in(new_id, pid as u32);
-                            net.connect_out(new_id, connect_node.index as u32);
-                            let transition = self.add_transition(new_id as usize, new_pos, None);
-                            new_nodes.push(transition);
+                    if let (Some(node), Some(other)) = (
+                        &self.place_nodes[pid],
+                        &self.place_nodes[connect_node.index],
+                    ) {
+                        let node_pos = node.pos;
+                        let other_pos = other.pos;
+                        let new_id = self.net.safe_mut().add_transition();
+                        let new_pos = node_pos
+                            + (other_pos - node_pos) / 4.0
+                            + (self.relative_mouse_pos() - node_pos) / 4.0;
+                        /*if self.create {
+                            unimplemented!();
+                        } else*/
+                        {
+                            if let Some(net) = self.net.default_mut() {
+                                net.connect_in(new_id, pid as u32);
+                                net.connect_out(new_id, connect_node.index as u32);
+                                let transition =
+                                    self.add_transition(new_id as usize, new_pos, None);
+                                new_nodes.push(transition);
+                            }
                         }
                     }
                 } else {
@@ -1154,21 +1181,26 @@ impl Editor {
                             .connect_out(tid as u32, connect_node.index as u32);
                     }
                 } else if tid != connect_node.index || self.create {
-                    let node_pos = self.transition_nodes[tid].pos;
-                    let other_pos = self.transition_nodes[connect_node.index].pos;
-                    let new_id = self.net.safe_mut().add_place();
-                    let new_pos = node_pos
-                        + (other_pos - node_pos) / 4.0
-                        + (self.relative_mouse_pos() - node_pos) / 4.0;
-                    /*if self.create {
-                        unimplemented!();
-                    } else*/
-                    {
-                        if let Some(net) = self.net.default_mut() {
-                            net.connect_in(connect_node.index as u32, new_id);
-                            net.connect_out(tid as u32, new_id);
-                            let place = self.add_place(new_id as usize, new_pos, None);
-                            new_nodes.push(place);
+                    if let (Some(node), Some(other)) = (
+                        &self.transition_nodes[tid],
+                        &self.transition_nodes[connect_node.index],
+                    ) {
+                        let node_pos = node.pos;
+                        let other_pos = other.pos;
+                        let new_id = self.net.safe_mut().add_place();
+                        let new_pos = node_pos
+                            + (other_pos - node_pos) / 4.0
+                            + (self.relative_mouse_pos() - node_pos) / 4.0;
+                        /*if self.create {
+                            unimplemented!();
+                        } else*/
+                        {
+                            if let Some(net) = self.net.default_mut() {
+                                net.connect_in(connect_node.index as u32, new_id);
+                                net.connect_out(tid as u32, new_id);
+                                let place = self.add_place(new_id as usize, new_pos, None);
+                                new_nodes.push(place);
+                            }
                         }
                     }
                 } else {
@@ -1202,30 +1234,35 @@ impl Editor {
                         self.add_place(connect_id as usize, self.relative_mouse_pos(), None);
                     new_nodes.push(place);
                     for pid in self.edit.pids.clone() {
-                        let pos = self.place_nodes[pid].pos;
-                        let new_id = self.net.safe_mut().add_connected_transition(&[pid as u32]);
-                        let transition = self.add_transition(
-                            new_id as usize,
-                            pos + (self.relative_mouse_pos() - pos) / 2.0,
-                            None,
-                        );
-                        self.net.safe_mut().connect_out(new_id as u32, connect_id);
-                        new_nodes.push(transition);
+                        if let Some(node) = &self.place_nodes[pid] {
+                            let pos = node.pos;
+                            let new_id =
+                                self.net.safe_mut().add_connected_transition(&[pid as u32]);
+                            let transition = self.add_transition(
+                                new_id as usize,
+                                pos + (self.relative_mouse_pos() - pos) / 2.0,
+                                None,
+                            );
+                            self.net.safe_mut().connect_out(new_id as u32, connect_id);
+                            new_nodes.push(transition);
+                        }
                     }
                 }
                 ViewMode::Actions => {
                     let mut new_ids = Vec::new();
                     for tid in self.edit.tids.clone() {
-                        let pos = self.transition_nodes[tid].pos;
-                        let new_id = self.net.safe_mut().add_place();
-                        self.net.safe_mut().connect_out(tid as u32, new_id);
-                        let place = self.add_place(
-                            new_id as usize,
-                            pos + (self.relative_mouse_pos() - pos) / 2.0,
-                            None,
-                        );
-                        new_nodes.push(place);
-                        new_ids.push(new_id);
+                        if let Some(node) = &self.transition_nodes[tid] {
+                            let pos = node.pos;
+                            let new_id = self.net.safe_mut().add_place();
+                            self.net.safe_mut().connect_out(tid as u32, new_id);
+                            let place = self.add_place(
+                                new_id as usize,
+                                pos + (self.relative_mouse_pos() - pos) / 2.0,
+                                None,
+                            );
+                            new_nodes.push(place);
+                            new_ids.push(new_id);
+                        }
                     }
                     let connect_id = self.net.safe_mut().add_connected_transition(&new_ids[..]);
                     let transition =
@@ -1456,10 +1493,14 @@ impl Handler for Editor {
                     match move_type {
                         MoveType::Nodes => {
                             for pid in &self.edit.pids {
-                                self.place_nodes[*pid].vel += accvec / F as f32;
+                                if let Some(node) = &mut self.place_nodes[*pid] {
+                                    node.vel += accvec / F as f32;
+                                }
                             }
                             for tid in &self.edit.tids {
-                                self.transition_nodes[*tid].vel += accvec / F as f32;
+                                if let Some(node) = &mut self.transition_nodes[*tid] {
+                                    node.vel += accvec / F as f32;
+                                }
                             }
                             *grab_pos += accvec;
                         }
@@ -1474,8 +1515,10 @@ impl Handler for Editor {
                     .iter_mut()
                     .chain(self.transition_nodes.iter_mut())
                 {
-                    node.pos += node.vel;
-                    node.vel *= (F - 1) as f32 / F as f32
+                    if let Some(node) = node {
+                        node.pos += node.vel;
+                        node.vel *= (F - 1) as f32 / F as f32
+                    }
                 }
                 self.view_offset += self.view_vel;
                 self.view_vel *= (F - 1) as f32 / F as f32
@@ -1493,65 +1536,83 @@ impl Handler for Editor {
                 match self.view_mode {
                     ViewMode::Actions => {
                         for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
-                            if place.next_count == 0 || place.prev_count == 0 {
-                                continue;
-                            }
-                            let mut next_offset = Vector2::new(0.0, 0.0);
-                            let mut prev_offset = Vector2::new(0.0, 0.0);
-
-                            for tid in place.next() {
-                                let next_node = &mut self.transition_nodes[*tid as usize];
-                                next_offset += next_node.pos - node.pos;
-                            }
-
-                            for tid in place.prev() {
-                                let prev_node = &mut self.transition_nodes[*tid as usize];
-                                prev_offset += prev_node.pos - node.pos;
-                            }
-
-                            let offset = (next_offset / place.next_count as f32
-                                + prev_offset / place.prev_count as f32)
-                                / 2.0;
-
-                            let apos = Point2::new(0.0, 0.0);
-
-                            for tid in place.next() {
-                                let next_node = &mut self.transition_nodes[*tid as usize];
-                                let node_pos = node.pos + offset;
-                                next_offset += next_node.pos - node.pos;
-                                if next_node.pos != node_pos {
-                                    let line = unsafe {
-                                        ctx.new_line(
-                                            std::mem::transmute::<_, [f32; 2]>(next_node.pos),
-                                            std::mem::transmute::<_, [f32; 2]>(node_pos),
-                                            4.0,
-                                            [1.0, 0.5, 0.0, 1.0],
-                                        )
-                                    };
-                                    ctx.draw(
-                                        &line,
-                                        DrawParam::default().dest(apos - self.view_offset),
-                                    );
+                            if let Some(node) = node {
+                                if place.next_count == 0 || place.prev_count == 0 {
+                                    continue;
                                 }
-                            }
+                                let mut next_offset = Vector2::new(0.0, 0.0);
+                                let mut prev_offset = Vector2::new(0.0, 0.0);
 
-                            for tid in place.prev() {
-                                let prev_node = &mut self.transition_nodes[*tid as usize];
-                                let node_pos = node.pos + offset;
-                                prev_offset += prev_node.pos - node_pos;
-                                if prev_node.pos != node_pos {
-                                    let line = unsafe {
-                                        ctx.new_line(
-                                            std::mem::transmute::<_, [f32; 2]>(prev_node.pos),
-                                            std::mem::transmute::<_, [f32; 2]>(node_pos),
-                                            4.0,
-                                            [0.0, 0.5, 1.0, 1.0],
-                                        )
-                                    };
-                                    ctx.draw(
-                                        &line,
-                                        DrawParam::default().dest(apos - self.view_offset),
-                                    );
+                                for tid in place.next() {
+                                    if let Some(next_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        next_offset += next_node.pos - node.pos;
+                                    }
+                                }
+
+                                for tid in place.prev() {
+                                    if let Some(prev_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        prev_offset += prev_node.pos - node.pos;
+                                    }
+                                }
+
+                                let offset = (next_offset / place.next_count as f32
+                                    + prev_offset / place.prev_count as f32)
+                                    / 2.0;
+
+                                let apos = Point2::new(0.0, 0.0);
+
+                                for tid in place.next() {
+                                    if let Some(next_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        let node_pos = node.pos + offset;
+                                        next_offset += next_node.pos - node.pos;
+                                        if next_node.pos != node_pos {
+                                            let line = unsafe {
+                                                ctx.new_line(
+                                                    std::mem::transmute::<_, [f32; 2]>(
+                                                        next_node.pos,
+                                                    ),
+                                                    std::mem::transmute::<_, [f32; 2]>(node_pos),
+                                                    4.0,
+                                                    [1.0, 0.5, 0.0, 1.0],
+                                                )
+                                            };
+                                            ctx.draw(
+                                                &line,
+                                                DrawParam::default().dest(apos - self.view_offset),
+                                            );
+                                        }
+                                    }
+                                }
+
+                                for tid in place.prev() {
+                                    if let Some(prev_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        let node_pos = node.pos + offset;
+                                        prev_offset += prev_node.pos - node_pos;
+                                        if prev_node.pos != node_pos {
+                                            let line = unsafe {
+                                                ctx.new_line(
+                                                    std::mem::transmute::<_, [f32; 2]>(
+                                                        prev_node.pos,
+                                                    ),
+                                                    std::mem::transmute::<_, [f32; 2]>(node_pos),
+                                                    4.0,
+                                                    [0.0, 0.5, 1.0, 1.0],
+                                                )
+                                            };
+                                            ctx.draw(
+                                                &line,
+                                                DrawParam::default().dest(apos - self.view_offset),
+                                            );
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1563,65 +1624,75 @@ impl Handler for Editor {
                             .iter()
                             .zip(self.net.safe().transitions())
                         {
-                            if transition.next_count == 0 || transition.prev_count == 0 {
-                                continue;
-                            }
-                            let mut next_offset = Vector2::new(0.0, 0.0);
-                            let mut prev_offset = Vector2::new(0.0, 0.0);
-
-                            for pid in transition.next() {
-                                let next_node = &mut self.place_nodes[*pid as usize];
-                                next_offset += next_node.pos - node.pos;
-                            }
-
-                            for pid in transition.prev() {
-                                let prev_node = &mut self.place_nodes[*pid as usize];
-                                prev_offset += prev_node.pos - node.pos;
-                            }
-
-                            let offset = (next_offset / transition.next_count as f32
-                                + prev_offset / transition.prev_count as f32)
-                                / 2.0;
-
-                            let apos = Point2::new(0.0, 0.0);
-
-                            for pid in transition.next() {
-                                let next_node = &mut self.place_nodes[*pid as usize];
-                                let node_pos = node.pos + offset;
-                                next_offset += next_node.pos - node.pos;
-                                if next_node.pos != node_pos {
-                                    let line = unsafe {
-                                        ctx.new_line(
-                                            std::mem::transmute::<_, [f32; 2]>(next_node.pos),
-                                            std::mem::transmute::<_, [f32; 2]>(node_pos),
-                                            4.0,
-                                            [0.0, 0.5, 1.0, 1.0],
-                                        )
-                                    };
-                                    ctx.draw(
-                                        &line,
-                                        DrawParam::default().dest(apos - self.view_offset),
-                                    );
+                            if let Some(node) = node {
+                                if transition.next_count == 0 || transition.prev_count == 0 {
+                                    continue;
                                 }
-                            }
+                                let mut next_offset = Vector2::new(0.0, 0.0);
+                                let mut prev_offset = Vector2::new(0.0, 0.0);
 
-                            for pid in transition.prev() {
-                                let prev_node = &mut self.place_nodes[*pid as usize];
-                                let node_pos = node.pos + offset;
-                                prev_offset += prev_node.pos - node_pos;
-                                if prev_node.pos != node_pos {
-                                    let line = unsafe {
-                                        ctx.new_line(
-                                            std::mem::transmute::<_, [f32; 2]>(prev_node.pos),
-                                            std::mem::transmute::<_, [f32; 2]>(node_pos),
-                                            4.0,
-                                            [1.0, 0.5, 0.0, 1.0],
-                                        )
-                                    };
-                                    ctx.draw(
-                                        &line,
-                                        DrawParam::default().dest(apos - self.view_offset),
-                                    );
+                                for pid in transition.next() {
+                                    if let Some(next_node) = &mut self.place_nodes[*pid as usize] {
+                                        next_offset += next_node.pos - node.pos;
+                                    }
+                                }
+
+                                for pid in transition.prev() {
+                                    if let Some(prev_node) = &mut self.place_nodes[*pid as usize] {
+                                        prev_offset += prev_node.pos - node.pos;
+                                    }
+                                }
+
+                                let offset = (next_offset / transition.next_count as f32
+                                    + prev_offset / transition.prev_count as f32)
+                                    / 2.0;
+
+                                let apos = Point2::new(0.0, 0.0);
+
+                                for pid in transition.next() {
+                                    if let Some(next_node) = &mut self.place_nodes[*pid as usize] {
+                                        let node_pos = node.pos + offset;
+                                        next_offset += next_node.pos - node.pos;
+                                        if next_node.pos != node_pos {
+                                            let line = unsafe {
+                                                ctx.new_line(
+                                                    std::mem::transmute::<_, [f32; 2]>(
+                                                        next_node.pos,
+                                                    ),
+                                                    std::mem::transmute::<_, [f32; 2]>(node_pos),
+                                                    4.0,
+                                                    [0.0, 0.5, 1.0, 1.0],
+                                                )
+                                            };
+                                            ctx.draw(
+                                                &line,
+                                                DrawParam::default().dest(apos - self.view_offset),
+                                            );
+                                        }
+                                    }
+                                }
+
+                                for pid in transition.prev() {
+                                    if let Some(prev_node) = &mut self.place_nodes[*pid as usize] {
+                                        let node_pos = node.pos + offset;
+                                        prev_offset += prev_node.pos - node_pos;
+                                        if prev_node.pos != node_pos {
+                                            let line = unsafe {
+                                                ctx.new_line(
+                                                    std::mem::transmute::<_, [f32; 2]>(
+                                                        prev_node.pos,
+                                                    ),
+                                                    std::mem::transmute::<_, [f32; 2]>(node_pos),
+                                                    4.0,
+                                                    [1.0, 0.5, 0.0, 1.0],
+                                                )
+                                            };
+                                            ctx.draw(
+                                                &line,
+                                                DrawParam::default().dest(apos - self.view_offset),
+                                            );
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1629,45 +1700,57 @@ impl Handler for Editor {
 
                     ViewMode::Default => {
                         for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
-                            for tid in place.next() {
-                                let next_node = &mut self.transition_nodes[*tid as usize];
-                                let vp = (next_node.pos - node.pos).normalize();
-                                let apos = Point2::new(-vp.y, vp.x) * 4.0;
+                            if let Some(node) = node {
+                                for tid in place.next() {
+                                    if let Some(next_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        let vp = (next_node.pos - node.pos).normalize();
+                                        let apos = Point2::new(-vp.y, vp.x) * 4.0;
 
-                                if next_node.pos != node.pos {
-                                    let line = unsafe {
-                                        ctx.new_line(
-                                            std::mem::transmute::<_, [f32; 2]>(next_node.pos),
-                                            std::mem::transmute::<_, [f32; 2]>(node.pos),
-                                            4.0,
-                                            [1.0, 0.5, 0.0, 1.0],
-                                        )
-                                    };
-                                    ctx.draw(
-                                        &line,
-                                        DrawParam::default().dest(apos - self.view_offset),
-                                    );
+                                        if next_node.pos != node.pos {
+                                            let line = unsafe {
+                                                ctx.new_line(
+                                                    std::mem::transmute::<_, [f32; 2]>(
+                                                        next_node.pos,
+                                                    ),
+                                                    std::mem::transmute::<_, [f32; 2]>(node.pos),
+                                                    4.0,
+                                                    [1.0, 0.5, 0.0, 1.0],
+                                                )
+                                            };
+                                            ctx.draw(
+                                                &line,
+                                                DrawParam::default().dest(apos - self.view_offset),
+                                            );
+                                        }
+                                    }
                                 }
-                            }
 
-                            for tid in place.prev() {
-                                let prev_node = &mut self.transition_nodes[*tid as usize];
-                                let vp = (prev_node.pos - node.pos).normalize();
-                                let apos = Point2::new(vp.y, -vp.x) * 4.0;
+                                for tid in place.prev() {
+                                    if let Some(prev_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        let vp = (prev_node.pos - node.pos).normalize();
+                                        let apos = Point2::new(vp.y, -vp.x) * 4.0;
 
-                                if prev_node.pos != node.pos {
-                                    let line = unsafe {
-                                        ctx.new_line(
-                                            std::mem::transmute::<_, [f32; 2]>(prev_node.pos),
-                                            std::mem::transmute::<_, [f32; 2]>(node.pos),
-                                            4.0,
-                                            [0.0, 0.5, 1.0, 1.0],
-                                        )
-                                    };
-                                    ctx.draw(
-                                        &line,
-                                        DrawParam::default().dest(apos - self.view_offset),
-                                    );
+                                        if prev_node.pos != node.pos {
+                                            let line = unsafe {
+                                                ctx.new_line(
+                                                    std::mem::transmute::<_, [f32; 2]>(
+                                                        prev_node.pos,
+                                                    ),
+                                                    std::mem::transmute::<_, [f32; 2]>(node.pos),
+                                                    4.0,
+                                                    [0.0, 0.5, 1.0, 1.0],
+                                                )
+                                            };
+                                            ctx.draw(
+                                                &line,
+                                                DrawParam::default().dest(apos - self.view_offset),
+                                            );
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1676,88 +1759,94 @@ impl Handler for Editor {
 
                 if self.view_mode != ViewMode::Actions {
                     for (index, node) in self.place_nodes.iter().enumerate() {
-                        let count = self.token_count(index);
-                        let place_color = if count == 0 {
-                            Color::new(1.0, 0.0, 0.0, 1.0)
-                        } else {
-                            Color::new(0.0, 0.0, 1.0, 1.0)
-                        };
-                        let mut text = Text::new(count.to_string());
-                        text.limit_region(RAD * 2.0, RAD * 2.0);
-                        ctx.draw(
-                            &self.circle,
-                            DrawParam::default()
-                                .dest(node.pos - self.view_offset)
-                                .color(place_color),
-                        );
-                        ctx.draw(
-                            &self.circle_outline,
-                            DrawParam::default()
-                                .dest(node.pos - self.view_offset)
-                                .color(place_color),
-                        );
-                        ctx.draw_text(
-                            &text,
-                            DrawParam::default()
-                                .dest(node.pos - Vector2::new(RAD, 8.0) - self.view_offset)
-                                .color(WHITE),
-                        );
-                        ctx.draw_text(
-                            &node.name,
-                            DrawParam::default()
-                                .dest(
-                                    node.pos
-                                        - Vector2::new(WSIZE / 2.0, HSIZE / -2.0)
-                                        - self.view_offset,
-                                )
-                                .color(BLACK),
-                        );
+                        if let Some(node) = node {
+                            let count = self.token_count(index);
+                            let place_color = if count == 0 {
+                                Color::new(1.0, 0.0, 0.0, 1.0)
+                            } else {
+                                Color::new(0.0, 0.0, 1.0, 1.0)
+                            };
+                            let mut text = Text::new(count.to_string());
+                            text.limit_region(RAD * 2.0, RAD * 2.0);
+                            ctx.draw(
+                                &self.circle,
+                                DrawParam::default()
+                                    .dest(node.pos - self.view_offset)
+                                    .color(place_color),
+                            );
+                            ctx.draw(
+                                &self.circle_outline,
+                                DrawParam::default()
+                                    .dest(node.pos - self.view_offset)
+                                    .color(place_color),
+                            );
+                            ctx.draw_text(
+                                &text,
+                                DrawParam::default()
+                                    .dest(node.pos - Vector2::new(RAD, 8.0) - self.view_offset)
+                                    .color(WHITE),
+                            );
+                            ctx.draw_text(
+                                &node.name,
+                                DrawParam::default()
+                                    .dest(
+                                        node.pos
+                                            - Vector2::new(WSIZE / 2.0, HSIZE / -2.0)
+                                            - self.view_offset,
+                                    )
+                                    .color(BLACK),
+                            );
+                        }
                     }
                 }
 
                 if self.view_mode != ViewMode::State {
                     for node in self.transition_nodes.iter() {
-                        ctx.draw(
-                            &self.rectangle,
-                            DrawParam::default()
-                                .dest(node.pos - self.view_offset)
-                                .color(WHITE),
-                        );
-                        ctx.draw(
-                            &self.rectangle_outline,
-                            DrawParam::default()
-                                .dest(node.pos - self.view_offset)
-                                .color(WHITE),
-                        );
-                        ctx.draw_text(
-                            &node.name,
-                            DrawParam::default()
-                                .dest(
-                                    node.pos
-                                        - Vector2::new(WSIZE / 2.0, HSIZE / 2.0)
-                                        - self.view_offset,
-                                )
-                                .color(BLACK),
-                        )
+                        if let Some(node) = node {
+                            ctx.draw(
+                                &self.rectangle,
+                                DrawParam::default()
+                                    .dest(node.pos - self.view_offset)
+                                    .color(WHITE),
+                            );
+                            ctx.draw(
+                                &self.rectangle_outline,
+                                DrawParam::default()
+                                    .dest(node.pos - self.view_offset)
+                                    .color(WHITE),
+                            );
+                            ctx.draw_text(
+                                &node.name,
+                                DrawParam::default()
+                                    .dest(
+                                        node.pos
+                                            - Vector2::new(WSIZE / 2.0, HSIZE / 2.0)
+                                            - self.view_offset,
+                                    )
+                                    .color(BLACK),
+                            )
+                        }
                     }
                 }
 
                 if self.view_mode != ViewMode::Actions {
                     for pid in &self.edit.pids {
-                        let node = &self.place_nodes[*pid as usize];
-                        ctx.draw(
-                            &self.circle_marked,
-                            DrawParam::default().dest(node.pos - self.view_offset),
-                        )
+                        if let Some(node) = &self.place_nodes[*pid as usize] {
+                            ctx.draw(
+                                &self.circle_marked,
+                                DrawParam::default().dest(node.pos - self.view_offset),
+                            )
+                        }
                     }
                 }
                 if self.view_mode != ViewMode::State {
                     for tid in &self.edit.tids {
-                        let node = &self.transition_nodes[*tid as usize];
-                        ctx.draw(
-                            &self.rectangle_marked,
-                            DrawParam::default().dest(node.pos - self.view_offset),
-                        )
+                        if let Some(node) = &self.transition_nodes[*tid as usize] {
+                            ctx.draw(
+                                &self.rectangle_marked,
+                                DrawParam::default().dest(node.pos - self.view_offset),
+                            )
+                        }
                     }
                 }
 
