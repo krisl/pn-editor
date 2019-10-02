@@ -355,7 +355,12 @@ impl Editor {
                 format!("Act {}", tid)
             }
         };
-        self.transition_nodes.push(Some(Node::new(pos, name)));
+        let new_node = Some(Node::new(pos, name));
+        if tid < self.transition_nodes.len() {
+            self.transition_nodes[tid] = new_node;
+        } else {
+            self.transition_nodes.push(new_node);
+        }
         NodeId {
             kind: NodeKind::Transition,
             index: tid,
@@ -364,14 +369,19 @@ impl Editor {
 
     fn add_place(&mut self, pid: usize, pos: Point2<f32>, name: Option<String>) -> NodeId {
         self.changes = true;
-        self.place_nodes.push(Some(Node::new(
+        let new_node = Some(Node::new(
             pos,
             if let Some(name) = name {
                 name
             } else {
                 String::new()
             },
-        )));
+        ));
+        if pid < self.place_nodes.len() {
+            self.place_nodes[pid] = new_node;
+        } else {
+            self.place_nodes.push(new_node);
+        }
         NodeId {
             kind: NodeKind::Place,
             index: pid,
@@ -641,6 +651,12 @@ impl Editor {
                             let _failed =
                                 layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
                         }
+                    } else {
+                        let _failed = writeln!(keys, "");
+                        unsafe {
+                            let _failed =
+                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(0x7FFFFFFFu64));
+                        }
                     }
                 }
                 for node in self.place_nodes.iter() {
@@ -650,6 +666,12 @@ impl Editor {
                         unsafe {
                             let _failed =
                                 layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                        }
+                    } else {
+                        let _failed = writeln!(place_keys, "");
+                        unsafe {
+                            let _failed =
+                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(0x7FFFFFFFu64));
                         }
                     }
                 }
@@ -703,23 +725,31 @@ impl Editor {
             self.reset(net, names, place_names);
         }
         if let Ok(mut layout) = File::open(pnl) {
-            for node in self.transition_nodes.iter_mut() {
-                if let Some(node) = node {
+            for node_ref in self.transition_nodes.iter_mut() {
+                if let Some(node) = node_ref {
                     use std::io::Read;
                     unsafe {
                         let mut buffer: [u8; 8] = std::mem::uninitialized();
                         let _failed = layout.read(&mut buffer);
-                        node.pos = std::mem::transmute(buffer);
+                        if 0x7FFFFFFFu64 != std::mem::transmute(buffer) {
+                            node.pos = std::mem::transmute(buffer);
+                        } else {
+                            *node_ref = None;
+                        }
                     }
                 }
             }
-            for node in self.place_nodes.iter_mut() {
-                if let Some(node) = node {
+            for node_ref in self.place_nodes.iter_mut() {
+                if let Some(node) = node_ref {
                     use std::io::Read;
                     unsafe {
                         let mut buffer: [u8; 8] = std::mem::uninitialized();
                         let _failed = layout.read(&mut buffer);
-                        node.pos = std::mem::transmute(buffer);
+                        if 0x7FFFFFFFu64 != std::mem::transmute(buffer) {
+                            node.pos = std::mem::transmute(buffer);
+                        } else {
+                            *node_ref = None;
+                        }
                     }
                 }
             }
