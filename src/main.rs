@@ -897,7 +897,10 @@ impl Editor {
                         let index = if duplicate {
                             self.net.safe_mut().duplicate_place(*pid as u32) as usize
                         } else {
-                            let index = self.net.safe_mut().add_place() as usize;
+                            let net = self.net.safe_mut();
+                            let index = net.add_place();
+                            net.start(index, net.initial_token_counts()[*pid]);
+                            let index = index as usize;
                             place_mappings.insert(*pid as usize, index);
                             index
                         };
