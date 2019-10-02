@@ -31,7 +31,7 @@ fn main() {
     let mut args = std::env::args();
     args.next();
     if let Some(arg) = args.next() {
-        editor.file_path = arg;
+        editor.net_path = arg;
         editor.save_path = true;
         editor.load_net();
     }
@@ -204,7 +204,8 @@ struct Editor {
     create: bool,
     remove: bool,
     view_mode: ViewMode,
-    file_path: String,
+    net_path: String,
+    state_paths: Vec<String>,
     save_path: bool,
     simulation: Option<usize>,
     mouse_pos: Point2<f32>,
@@ -272,7 +273,8 @@ impl Editor {
             create: false,
             remove: false,
             view_mode: ViewMode::Default,
-            file_path: "examples/example".to_string(),
+            net_path: "examples/example".to_string(),
+            state_paths: Vec::new(),
             save_path: false,
             simulation: None,
             mouse_pos: Point2::new(0.0, 0.0),
@@ -330,6 +332,8 @@ impl Editor {
         }
 
         self.net = net.dynamic();
+
+        self.state_paths = Vec::new();
 
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;
@@ -466,6 +470,7 @@ impl Editor {
                     ) {
                         return;
                     }
+                    self.state_paths = Vec::new();
                 }
             }
             unsafe {
@@ -492,6 +497,7 @@ impl Editor {
             } else {
                 if net.states().is_empty() {
                     net.add_state();
+                    self.state_paths.push("examples/example".to_string());
                 }
                 self.simulation = Some(0);
             }
@@ -591,12 +597,12 @@ impl Editor {
         if let Some(index) = self.simulation {
             if let Some(path) = save_file_dialog_with_filter(
                 "Choose a file to save",
-                &self.file_path,
+                &self.state_paths[index],
                 &["*.pni"],
                 "Petri net interactive files",
             ) {
-                self.file_path = ending_less_path(path);
-                let pni = format!("{}.pni", self.file_path);
+                self.state_paths[index] = ending_less_path(path);
+                let pni = format!("{}.pni", self.state_paths[index]);
                 if let DynamicNet::Simulated(net) = &mut self.net {
                     net.states()[index].save(&pni);
                 }
@@ -605,20 +611,20 @@ impl Editor {
             if !self.save_path || force_path {
                 if let Some(path) = save_file_dialog_with_filter(
                     "Choose a file to save",
-                    &self.file_path,
+                    &self.net_path,
                     &["*.pns", "*.pnl", "*.pnk", "*.pnkp"],
                     "Petri net files",
                 ) {
-                    self.file_path = ending_less_path(path);
+                    self.net_path = ending_less_path(path);
                     self.save_path = true;
                 } else {
                     return;
                 }
             }
-            let pns = format!("{}.pns", self.file_path);
-            let pnk = format!("{}.pnk", self.file_path);
-            let pnkp = format!("{}.pnkp", self.file_path);
-            let pnl = format!("{}.pnl", self.file_path);
+            let pns = format!("{}.pns", self.net_path);
+            let pnk = format!("{}.pnk", self.net_path);
+            let pnkp = format!("{}.pnkp", self.net_path);
+            let pnl = format!("{}.pnl", self.net_path);
 
             let net = self.net.safe();
             if let (Ok(mut keys), Ok(mut place_keys), Ok(mut layout)) =
@@ -661,10 +667,10 @@ impl Editor {
     }
 
     fn load_net(&mut self) {
-        let pns = format!("{}.pns", self.file_path);
-        let pnk = format!("{}.pnk", self.file_path);
-        let pnkp = format!("{}.pnkp", self.file_path);
-        let pnl = format!("{}.pnl", self.file_path);
+        let pns = format!("{}.pns", self.net_path);
+        let pnk = format!("{}.pnk", self.net_path);
+        let pnkp = format!("{}.pnkp", self.net_path);
+        let pnl = format!("{}.pnl", self.net_path);
 
         if let Some(net) = Net::load(&pns) {
             self.save_path = true;
@@ -711,14 +717,14 @@ impl Editor {
     }
 
     fn load(&mut self) {
-        if let Some(_index) = self.simulation {
+        if let Some(index) = self.simulation {
             if let Some(path) = open_file_dialog(
                 "Choose a file to load",
-                &self.file_path,
+                &self.state_paths[index],
                 Some((&["*.pni"], "Petri net interactive files")),
             ) {
-                self.file_path = ending_less_path(path);
-                let pni = format!("{}.pni", self.file_path);
+                self.state_paths[index] = ending_less_path(path);
+                let pni = format!("{}.pni", self.state_paths[index]);
                 if let DynamicNet::Simulated(net) = &mut self.net {
                     let mut success = false;
                     net.with(|net, states| {
@@ -738,10 +744,10 @@ impl Editor {
             }
             if let Some(path) = open_file_dialog(
                 "Choose a file to load",
-                &self.file_path,
+                &self.net_path,
                 Some((&["*.pns", "*.pnl", "*.pnk", "*.pnk"], "Petri net files")),
             ) {
-                self.file_path = ending_less_path(path);
+                self.net_path = ending_less_path(path);
                 self.load_net()
             }
         }
@@ -1293,7 +1299,10 @@ impl Handler for Editor {
                         A => {
                             if let DynamicNet::Simulated(net) = &mut self.net {
                                 net.add_state();
-                                self.simulation = Some(net.states().len() - 1);
+                                let new_index = net.states().len() - 1;
+                                self.state_paths
+                                    .push(format!("examples/example{}", new_index));
+                                self.simulation = Some(new_index);
                             }
                         }
                         C => {
