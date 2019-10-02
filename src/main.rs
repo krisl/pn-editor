@@ -27,7 +27,14 @@ const WSIZE: f32 = 0x80 as f32;
 
 fn main() {
     let (mut ctx, event_loop) = context(W as f32, H as f32, "Petri netidor", "porky11");
-    let editor = Editor::new(Context { ggez: &mut ctx });
+    let mut editor = Editor::new(Context { ggez: &mut ctx });
+    let mut args = std::env::args();
+    args.next();
+    if let Some(arg) = args.next() {
+        editor.file_path = arg;
+        editor.save_path = true;
+        editor.load_net();
+    }
     start(editor, ctx, event_loop);
 }
 
@@ -653,6 +660,56 @@ impl Editor {
         }
     }
 
+    fn load_net(&mut self) {
+        let pns = format!("{}.pns", self.file_path);
+        let pnk = format!("{}.pnk", self.file_path);
+        let pnkp = format!("{}.pnkp", self.file_path);
+        let pnl = format!("{}.pnl", self.file_path);
+
+        if let Some(net) = Net::load(&pns) {
+            self.save_path = true;
+            let mut names = Vec::new();
+            if let Ok(file) = File::open(pnk) {
+                for line in BufReader::new(file).lines() {
+                    if let Ok(line) = line {
+                        names.push(line)
+                    } else {
+                        return;
+                    }
+                }
+            }
+            let mut place_names = Vec::new();
+            if let Ok(file) = File::open(pnkp) {
+                for line in BufReader::new(file).lines() {
+                    if let Ok(line) = line {
+                        place_names.push(line)
+                    } else {
+                        return;
+                    }
+                }
+            }
+            self.reset(net, names, place_names);
+        }
+        if let Ok(mut layout) = File::open(pnl) {
+            for node in self.transition_nodes.iter_mut() {
+                use std::io::Read;
+                unsafe {
+                    let mut buffer: [u8; 8] = std::mem::uninitialized();
+                    let _failed = layout.read(&mut buffer);
+                    node.pos = std::mem::transmute(buffer);
+                }
+            }
+            for node in self.place_nodes.iter_mut() {
+                use std::io::Read;
+                unsafe {
+                    let mut buffer: [u8; 8] = std::mem::uninitialized();
+                    let _failed = layout.read(&mut buffer);
+                    node.pos = std::mem::transmute(buffer);
+                }
+            }
+        }
+    }
+
     fn load(&mut self) {
         if let Some(_index) = self.simulation {
             if let Some(path) = open_file_dialog(
@@ -685,54 +742,7 @@ impl Editor {
                 Some((&["*.pns", "*.pnl", "*.pnk", "*.pnk"], "Petri net files")),
             ) {
                 self.file_path = ending_less_path(path);
-
-                let pns = format!("{}.pns", self.file_path);
-                let pnk = format!("{}.pnk", self.file_path);
-                let pnkp = format!("{}.pnkp", self.file_path);
-                let pnl = format!("{}.pnl", self.file_path);
-
-                if let Some(net) = Net::load(&pns) {
-                    self.save_path = true;
-                    let mut names = Vec::new();
-                    if let Ok(file) = File::open(pnk) {
-                        for line in BufReader::new(file).lines() {
-                            if let Ok(line) = line {
-                                names.push(line)
-                            } else {
-                                return;
-                            }
-                        }
-                    }
-                    let mut place_names = Vec::new();
-                    if let Ok(file) = File::open(pnkp) {
-                        for line in BufReader::new(file).lines() {
-                            if let Ok(line) = line {
-                                place_names.push(line)
-                            } else {
-                                return;
-                            }
-                        }
-                    }
-                    self.reset(net, names, place_names);
-                }
-                if let Ok(mut layout) = File::open(pnl) {
-                    for node in self.transition_nodes.iter_mut() {
-                        use std::io::Read;
-                        unsafe {
-                            let mut buffer: [u8; 8] = std::mem::uninitialized();
-                            let _failed = layout.read(&mut buffer);
-                            node.pos = std::mem::transmute(buffer);
-                        }
-                    }
-                    for node in self.place_nodes.iter_mut() {
-                        use std::io::Read;
-                        unsafe {
-                            let mut buffer: [u8; 8] = std::mem::uninitialized();
-                            let _failed = layout.read(&mut buffer);
-                            node.pos = std::mem::transmute(buffer);
-                        }
-                    }
-                }
+                self.load_net()
             }
         }
     }
