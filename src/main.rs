@@ -1277,17 +1277,17 @@ impl Handler for Editor {
                 if self.create {
                     match keycode {
                         S => {
+                            self.save(self.multi);
                             self.create = false;
                             self.multi = false;
                             self.remove = false;
-                            self.save(self.multi);
                         }
 
                         L => {
+                            self.load();
                             self.create = false;
                             self.multi = false;
                             self.remove = false;
-                            self.load();
                         }
                         R => {
                             if self.ensure_saved() {
