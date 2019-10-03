@@ -228,6 +228,7 @@ struct Editor {
     clipboard: ClipboardContext,
     string_searcher: Option<StringSearcher>,
     changes: bool,
+    zoom: f32,
 }
 
 impl Editor {
@@ -299,6 +300,7 @@ impl Editor {
             string_searcher: None,
             clipboard: ClipboardContext::new().unwrap(),
             changes: false,
+            zoom: 1.0,
         }
     }
 
@@ -540,7 +542,7 @@ impl Editor {
     }
 
     fn relative_mouse_pos(&self) -> Point2<f32> {
-        self.mouse_pos + self.view_offset
+        self.mouse_pos * self.zoom + self.view_offset
     }
 
     // edit
@@ -1443,7 +1445,7 @@ impl Handler for Editor {
         match event {
             Resize { width, height } => {
                 self.window_size = Vector2::new(width, height);
-                ctx.resize(width, height);
+                ctx.resize(width * self.zoom, height * self.zoom);
                 self.top = ctx.new_rectangle(
                     DrawMode::fill(),
                     0.0,
@@ -1582,6 +1584,17 @@ impl Handler for Editor {
                 }
             }
             TextInput(character) => self.text_input(character),
+            MouseWheel(roll) => {
+                self.view_offset = self.relative_mouse_pos() - Point2::new(0.0, 0.0);
+                self.zoom *= 2.0f32.powf(roll / -0x10 as f32);
+                self.view_offset =
+                    self.relative_mouse_pos() - Point2::new(0.0, 0.0) - self.view_offset * 2.0;
+
+                ctx.resize(
+                    self.window_size.x * self.zoom,
+                    self.window_size.y * self.zoom,
+                );
+            }
             MouseClick {
                 button,
                 down: false,

@@ -96,6 +96,7 @@ pub enum HandlerEvent<'a> {
     TextInput(char),
     MouseClick { button: MouseButton, down: bool },
     MouseMove { x: f32, y: f32 },
+    MouseWheel(f32),
     Update,
     Draw,
     Quit(&'a mut bool),
@@ -146,6 +147,11 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
     fn text_input_event(&mut self, ctx: &mut ggez::Context, character: char) {
         let ctx = Context { ggez: ctx };
         self.0.handle(ctx, HandlerEvent::TextInput(character))
+    }
+
+    fn mouse_wheel_event(&mut self, ctx: &mut ggez::Context, _x: f32, y: f32) {
+        let ctx = Context { ggez: ctx };
+        self.0.handle(ctx, HandlerEvent::MouseWheel(y))
     }
 
     fn mouse_button_down_event(
