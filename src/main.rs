@@ -1516,7 +1516,7 @@ impl Handler for Editor {
                     match keycode {
                         Space => self.pull = true,
                         S => self.save(self.multi),
-                        L => self.load(),
+                        O => self.load(),
                         F => {
                             if self.string_searcher.is_none() {
                                 self.string_searcher = Some(StringSearcher {
@@ -1527,7 +1527,7 @@ impl Handler for Editor {
                                 });
                             }
                         }
-                        R => {
+                        N => {
                             if self.ensure_saved(false) {
                                 self.save_path = false;
                                 self.reset(Net::new(), None, None)
