@@ -203,6 +203,7 @@ struct Editor {
     multi: bool,
     create: bool,
     remove: bool,
+    pull: bool,
     view_mode: ViewMode,
     net_path: String,
     state_paths: Vec<String>,
@@ -272,6 +273,7 @@ impl Editor {
             multi: false,
             create: false,
             remove: false,
+            pull: false,
             view_mode: ViewMode::Default,
             net_path: "examples/example".to_string(),
             state_paths: Vec::new(),
@@ -702,6 +704,7 @@ impl Editor {
         self.multi = false;
         self.create = false;
         self.remove = false;
+        self.pull = false;
     }
 
     fn load_net(&mut self) {
@@ -1339,6 +1342,7 @@ impl Handler for Editor {
                     LControl | RControl => self.create = true,
                     LShift | RShift => self.multi = true,
                     LAlt | RAlt => self.remove = true,
+                    Space => self.pull = true,
                     Tab => self.switch_mode(),
                     Add => self.start_nodes(),
                     Delete => self.remove_nodes(),
@@ -1404,6 +1408,7 @@ impl Handler for Editor {
                     LControl | RControl => self.create = false,
                     LShift | RShift => self.multi = false,
                     LAlt | RAlt => self.remove = false,
+                    Space => self.pull = false,
                     _ => (),
                 }
             }
@@ -1533,6 +1538,60 @@ impl Handler for Editor {
                         }
                         MoveType::View => {
                             self.view_vel = -accvec / F as f32;
+                        }
+                    }
+                }
+
+                if self.pull {
+                    const F: i32 = 4;
+
+                    fn pull_nodes(
+                        indices: &[u32],
+                        node: &mut Node,
+                        other_nodes: &mut Vec<Option<Node>>,
+                    ) {
+                        let count = indices.len() as f32;
+                        let mut avarage_distance = 0.0;
+                        for index in indices {
+                            if let Some(other_node) = &mut other_nodes[*index as usize] {
+                                let distance_vector = node.pos - other_node.pos;
+                                avarage_distance += distance_vector.norm();
+                            }
+                        }
+                        avarage_distance /= count;
+                        for index in indices {
+                            if let Some(other_node) = &mut other_nodes[*index as usize] {
+                                let distance_vector = node.pos - other_node.pos;
+                                let current_distance = distance_vector.norm();
+                                let accvec = distance_vector / current_distance
+                                    * (avarage_distance - current_distance);
+                                node.vel += accvec / F as f32 / count;
+                                other_node.vel -= accvec / F as f32 / count;
+                            }
+                        }
+                    }
+
+                    for pid in 0..(self.place_nodes.len()) {
+                        if let Some(node) = &mut self.place_nodes[pid] {
+                            let place = &self.net.safe().places()[pid];
+                            if place.next_count > 0 {
+                                pull_nodes(place.next(), node, &mut self.transition_nodes);
+                            }
+                            if place.prev_count > 0 {
+                                pull_nodes(place.prev(), node, &mut self.transition_nodes);
+                            }
+                        }
+                    }
+
+                    for tid in 0..(self.place_nodes.len()) {
+                        if let Some(node) = &mut self.transition_nodes[tid] {
+                            let transition = &self.net.safe().transitions()[tid];
+                            if transition.next_count > 0 {
+                                pull_nodes(transition.next(), node, &mut self.place_nodes);
+                            }
+                            if transition.prev_count > 0 {
+                                pull_nodes(transition.prev(), node, &mut self.place_nodes);
+                            }
                         }
                     }
                 }
