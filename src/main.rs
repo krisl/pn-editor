@@ -1342,7 +1342,6 @@ impl Handler for Editor {
                     LControl | RControl => self.create = true,
                     LShift | RShift => self.multi = true,
                     LAlt | RAlt => self.remove = true,
-                    Space => self.pull = true,
                     Tab => self.switch_mode(),
                     Add => self.start_nodes(),
                     Delete => self.remove_nodes(),
@@ -1350,6 +1349,7 @@ impl Handler for Editor {
                 }
                 if self.create {
                     match keycode {
+                        Space => self.pull = true,
                         S => {
                             self.save(self.multi);
                         }
