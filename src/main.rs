@@ -1512,7 +1512,7 @@ impl Handler for Editor {
                     }
                 }
 
-                const F: i32 = 4;
+                const F: f32 = 4.0;
 
                 let relative_mouse_pos = self.relative_mouse_pos();
                 if let Some(Grab {
@@ -1526,25 +1526,23 @@ impl Handler for Editor {
                         MoveType::Nodes => {
                             for pid in &self.edit.pids {
                                 if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                                    node.vel += accvec / F as f32;
+                                    node.vel += accvec / F;
                                 }
                             }
                             for tid in &self.edit.tids {
                                 if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                                    node.vel += accvec / F as f32;
+                                    node.vel += accvec / F;
                                 }
                             }
                             *grab_pos += accvec;
                         }
                         MoveType::View => {
-                            self.view_vel = -accvec / F as f32;
+                            self.view_vel = -accvec / F;
                         }
                     }
                 }
 
                 if self.pull {
-                    const F: i32 = 4;
-
                     fn pull_nodes(
                         indices: &[u32],
                         node: &mut Node,
@@ -1565,8 +1563,8 @@ impl Handler for Editor {
                                 let current_distance = distance_vector.norm();
                                 let accvec = distance_vector / current_distance
                                     * (avarage_distance - current_distance);
-                                node.vel += accvec / F as f32 / count / 4.0;
-                                other_node.vel -= accvec / F as f32 / count / 4.0;
+                                node.vel += accvec / F / count / 4.0;
+                                other_node.vel -= accvec / F / count / 4.0;
                             }
                         }
                     }
@@ -1603,11 +1601,11 @@ impl Handler for Editor {
                 {
                     if let Some(node) = node {
                         node.pos += node.vel;
-                        node.vel *= (F - 1) as f32 / F as f32
+                        node.vel *= (F - 1.0) / F
                     }
                 }
                 self.view_offset += self.view_vel;
-                self.view_vel *= (F - 1) as f32 / F as f32
+                self.view_vel *= (F - 1.0) / F
             }
 
             Draw => {
