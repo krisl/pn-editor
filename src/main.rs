@@ -1565,8 +1565,8 @@ impl Handler for Editor {
                                 let current_distance = distance_vector.norm();
                                 let accvec = distance_vector / current_distance
                                     * (avarage_distance - current_distance);
-                                node.vel += accvec / F as f32 / count;
-                                other_node.vel -= accvec / F as f32 / count;
+                                node.vel += accvec / F as f32 / count / 4.0;
+                                other_node.vel -= accvec / F as f32 / count / 4.0;
                             }
                         }
                     }
