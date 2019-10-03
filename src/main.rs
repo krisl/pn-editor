@@ -1583,7 +1583,7 @@ impl Handler for Editor {
                         }
                     }
 
-                    for tid in 0..(self.place_nodes.len()) {
+                    for tid in 0..(self.transition_nodes.len()) {
                         if let Some(node) = &mut self.transition_nodes[tid] {
                             let transition = &self.net.safe().transitions()[tid];
                             if transition.next_count > 0 {
