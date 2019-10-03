@@ -31,7 +31,7 @@ fn main() {
     let mut args = std::env::args();
     args.next();
     if let Some(arg) = args.next() {
-        editor.net_path = arg;
+        editor.net_path = ending_less_path(arg);
         editor.save_path = true;
         editor.load_net();
     }
