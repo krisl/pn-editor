@@ -1588,7 +1588,7 @@ impl Handler for Editor {
                 self.view_offset = self.relative_mouse_pos() - Point2::new(0.0, 0.0);
                 self.zoom *= 2.0f32.powf(roll / -0x10 as f32);
                 self.view_offset =
-                    self.relative_mouse_pos() - Point2::new(0.0, 0.0) - self.view_offset * 2.0;
+                    Point2::new(0.0, 0.0) - self.relative_mouse_pos() + self.view_offset * 2.0;
 
                 ctx.resize(
                     self.window_size.x * self.zoom,
