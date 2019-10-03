@@ -481,6 +481,7 @@ impl Editor {
             if let Simulated(net) = &self.net {
                 if net.len() > 0 {
                     use YesNo::*;
+                    self.reset_press_state();
                     if No == message_box_yes_no("Warning!",
                         "This will destory simulation states\nAre you sure, you want to switch to edit mode?", 
                         MessageBoxIcon::Warning,
@@ -607,6 +608,7 @@ impl Editor {
 
     fn save(&mut self, force_path: bool) {
         if let Some(index) = self.simulation {
+            self.reset_press_state();
             if let Some(path) = save_file_dialog_with_filter(
                 "Choose a file to save",
                 &self.state_paths[index],
@@ -621,6 +623,7 @@ impl Editor {
             }
         } else {
             if !self.save_path || force_path {
+                self.reset_press_state();
                 if let Some(path) = save_file_dialog_with_filter(
                     "Choose a file to save",
                     &self.net_path,
@@ -683,6 +686,7 @@ impl Editor {
     fn ensure_saved(&mut self) -> bool {
         if self.changes {
             use YesNo::*;
+            self.reset_press_state();
             Yes == message_box_yes_no(
                 "Warning!",
                 "There are unsaved changes, that will be lost\nAre you sure?",
@@ -692,6 +696,12 @@ impl Editor {
         } else {
             true
         }
+    }
+
+    fn reset_press_state(&mut self) {
+        self.multi = false;
+        self.create = false;
+        self.remove = false;
     }
 
     fn load_net(&mut self) {
@@ -758,6 +768,7 @@ impl Editor {
 
     fn load(&mut self) {
         if let Some(index) = self.simulation {
+            self.reset_press_state();
             if let Some(path) = open_file_dialog(
                 "Choose a file to load",
                 &self.state_paths[index],
@@ -782,6 +793,7 @@ impl Editor {
             if !self.ensure_saved() {
                 return;
             }
+            self.reset_press_state();
             if let Some(path) = open_file_dialog(
                 "Choose a file to load",
                 &self.net_path,
@@ -1336,9 +1348,6 @@ impl Handler for Editor {
                     match keycode {
                         S => {
                             self.save(self.multi);
-                            self.create = false;
-                            self.multi = false;
-                            self.remove = false;
                         }
 
                         L => {
