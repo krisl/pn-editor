@@ -215,7 +215,7 @@ struct Editor {
     net_path: String,
     state_paths: Vec<String>,
     save_path: bool,
-    simulation: Option<usize>,
+    simulation: usize,
     mouse_pos: Point2<f32>,
     view_offset: Vector2<f32>,
     view_vel: Vector2<f32>,
@@ -286,7 +286,7 @@ impl Editor {
             net_path: "examples/example".to_string(),
             state_paths: Vec::new(),
             save_path: false,
-            simulation: None,
+            simulation: 0,
             mouse_pos: Point2::new(0.0, 0.0),
             view_vel: Vector2::new(0.0, 0.0),
             view_offset: Vector2::new(0.0, 0.0),
@@ -351,7 +351,7 @@ impl Editor {
         self.edit = EditList::new();
         self.view_offset = Vector2::new(0.0, 0.0);
 
-        self.simulation = None;
+        self.simulation = 0;
         self.changes = false;
     }
 
@@ -481,62 +481,51 @@ impl Editor {
 
     fn switch_mode(&mut self) {
         use DynamicNet::*;
-        if let Some(index) = &mut self.simulation {
-            if let Simulated(net) = &self.net {
-                *index += 1;
-                if *index == net.len() {
-                    *index = 0;
+        if let Simulated(net) = &self.net {
+            if net.len() > 0 {
+                use YesNo::*;
+                self.reset_press_state();
+                if No == message_box_yes_no("Warning!",
+                    "This will destory simulation states\nAre you sure, you want to switch to edit mode?", 
+                    MessageBoxIcon::Warning,
+                    No
+                ) {
+                    return;
                 }
+                self.state_paths = Vec::new();
             }
-        } else {
-            if let Simulated(net) = &self.net {
-                if net.len() > 0 {
-                    use YesNo::*;
-                    self.reset_press_state();
-                    if No == message_box_yes_no("Warning!",
-                        "This will destory simulation states\nAre you sure, you want to switch to edit mode?", 
-                        MessageBoxIcon::Warning,
-                        No
-                    ) {
-                        return;
-                    }
-                    self.state_paths = Vec::new();
-                }
+        }
+        unsafe {
+            let mut old_net = std::mem::uninitialized();
+            std::mem::swap(&mut self.net, &mut old_net);
+            let mut new_net = match old_net {
+                Default(net) => Simulated(SimulatedNet::new(net)),
+                Simulated(net) => Default(net.release()),
+            };
+            std::mem::swap(&mut self.net, &mut new_net);
+            std::mem::forget(new_net);
+        }
+        if let Simulated(net) = &mut self.net {
+            if net.states().is_empty() {
+                net.add_state();
+                self.state_paths.push("examples/example".to_string());
             }
-            unsafe {
-                let mut old_net = std::mem::uninitialized();
-                std::mem::swap(&mut self.net, &mut old_net);
-                let mut new_net = match old_net {
-                    Default(net) => Simulated(SimulatedNet::new(net)),
-                    Simulated(net) => Default(net.release()),
-                };
-                std::mem::swap(&mut self.net, &mut new_net);
-                std::mem::forget(new_net);
-            }
+            self.simulation = 0;
         }
     }
 
     fn switch_simulation(&mut self) {
-        self.grab = None;
-        if let DynamicNet::Default(_) = self.net {
-            self.switch_mode();
-        }
-        if let DynamicNet::Simulated(net) = &mut self.net {
-            if let Some(_index) = self.simulation {
-                self.simulation = None;
-            } else {
-                if net.states().is_empty() {
-                    net.add_state();
-                    self.state_paths.push("examples/example".to_string());
-                }
-                self.simulation = Some(0);
+        if let Some(net) = self.net.simulated() {
+            self.simulation += 1;
+            if self.simulation == net.len() {
+                self.simulation = 0;
             }
         }
     }
 
     fn token_count(&self, index: usize) -> u32 {
-        if let (DynamicNet::Simulated(net), Some(state_index)) = (&self.net, self.simulation) {
-            net.states()[state_index].token_counts()[index]
+        if let Some(net) = self.net.simulated() {
+            net.states()[self.simulation].token_counts()[index]
                 + self.net.safe().initial_token_counts()[index]
         } else {
             self.net.safe().initial_token_counts()[index]
@@ -724,18 +713,18 @@ impl Editor {
     }
 
     fn save(&mut self, force_path: bool) {
-        if let Some(index) = self.simulation {
+        if self.net.simulated().is_some() {
             self.reset_press_state();
             if let Some(path) = save_file_dialog_with_filter(
                 "Choose a file to save",
-                &self.state_paths[index],
+                &self.state_paths[self.simulation],
                 &["*.pni"],
                 "Petri net interactive files",
             ) {
-                self.state_paths[index] = ending_less_path(path);
-                let pni = format!("{}.pni", self.state_paths[index]);
-                if let DynamicNet::Simulated(net) = &mut self.net {
-                    net.states()[index].save(&pni);
+                self.state_paths[self.simulation] = ending_less_path(path);
+                let pni = format!("{}.pni", self.state_paths[self.simulation]);
+                if let Some(net) = self.net.simulated() {
+                    net.states()[self.simulation].save(&pni);
                 }
             }
         } else {
@@ -885,17 +874,17 @@ impl Editor {
     }
 
     fn load(&mut self) {
-        if let Some(index) = self.simulation {
+        if self.net.simulated_mut().is_some() {
             self.reset_press_state();
             if let Some(path) = open_file_dialog(
                 "Choose a file to load",
-                &self.state_paths[index],
+                &self.state_paths[self.simulation],
                 Some((&["*.pni"], "Petri net interactive files")),
             ) {
-                self.state_paths[index] = ending_less_path(path);
-                let pni = format!("{}.pni", self.state_paths[index]);
-                if let DynamicNet::Simulated(net) = &mut self.net {
-                    let mut success = false;
+                self.state_paths[self.simulation] = ending_less_path(path);
+                let pni = format!("{}.pni", self.state_paths[self.simulation]);
+                let mut success = false;
+                if let Some(net) = self.net.simulated_mut() {
                     net.with(|net, states| {
                         if let Some(state) = State::load(net, &pni) {
                             states.push(state);
@@ -903,7 +892,7 @@ impl Editor {
                         }
                     });
                     if success {
-                        self.simulation = Some(net.states().len() - 1);
+                        self.simulation = net.states().len() - 1;
                     }
                 }
             }
@@ -1499,7 +1488,7 @@ impl Handler for Editor {
                                 }
                             }
                         } else {
-                            self.switch_mode()
+                            self.switch_simulation()
                         }
                     }
                     Add => self.start_nodes(),
@@ -1527,14 +1516,14 @@ impl Handler for Editor {
                                 self.reset(Net::new(), None, None)
                             }
                         }
-                        P => self.switch_simulation(),
+                        P => self.switch_mode(),
                         A => {
                             if let DynamicNet::Simulated(net) = &mut self.net {
                                 net.add_state();
                                 let new_index = net.states().len() - 1;
                                 self.state_paths
                                     .push(format!("examples/example{}", new_index));
-                                self.simulation = Some(new_index);
+                                self.simulation = new_index;
                             }
                         }
                         C => {
@@ -1613,20 +1602,18 @@ impl Handler for Editor {
                 };
 
                 if let Some(node_id) = self.click_info(self.relative_mouse_pos()) {
-                    if let Some(index) = self.simulation {
+                    if let (true, Some(net)) = (self.remove, self.net.simulated_mut()) {
                         self.edit.clear();
                         if let NodeKind::Transition = node_id.kind {
-                            if let Some(net) = self.net.simulated_mut() {
-                                let state = &mut net.states_mut()[index];
-                                if special == state.forward {
-                                    state.reverse();
-                                }
-                                let fire = state.fire();
-                                for (i, id) in fire.transitions.iter().enumerate() {
-                                    if *id == node_id.index {
-                                        fire.finish(i as u32);
-                                        break;
-                                    }
+                            let state = &mut net.states_mut()[self.simulation];
+                            if special == state.forward {
+                                state.reverse();
+                            }
+                            let fire = state.fire();
+                            for (i, id) in fire.transitions.iter().enumerate() {
+                                if *id == node_id.index {
+                                    fire.finish(i as u32);
+                                    break;
                                 }
                             }
                         }
