@@ -1466,7 +1466,6 @@ impl Handler for Editor {
                     LAlt | RAlt => self.remove = true,
                     Tab => {
                         if let Some(string_searcher) = &mut self.string_searcher {
-                            dbg!("TAB");
                             if let Some(index) = &mut string_searcher.index {
                                 use NodeKind::*;
                                 match index.kind {
