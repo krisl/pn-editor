@@ -185,6 +185,13 @@ enum ViewMode {
     Actions,
 }
 
+struct StringSearcher {
+    name: Text,
+    index: Option<NodeId>,
+    pids: Vec<u32>,
+    tids: Vec<u32>,
+}
+
 struct Editor {
     net: DynamicNet,
     place_nodes: Vec<Option<Node>>,
@@ -213,6 +220,7 @@ struct Editor {
     view_offset: Vector2<f32>,
     view_vel: Vector2<f32>,
     clipboard: ClipboardContext,
+    string_searcher: Option<StringSearcher>,
     changes: bool,
 }
 
@@ -282,6 +290,7 @@ impl Editor {
             mouse_pos: Point2::new(0.0, 0.0),
             view_vel: Vector2::new(0.0, 0.0),
             view_offset: Vector2::new(0.0, 0.0),
+            string_searcher: None,
             clipboard: ClipboardContext::new().unwrap(),
             changes: false,
         }
@@ -575,10 +584,10 @@ impl Editor {
     }
 
     fn text_input(&mut self, character: char) {
-        fn edit_string(back_multi: bool, text: &mut String, character: char) {
+        fn edit_string(back_multi: bool, text: &mut String, character: char) -> bool {
             if character.is_alphanumeric() {
                 text.push(character);
-            } else if character.is_whitespace() {
+            } else if character.is_whitespace() && character != '\t' {
                 text.push(' ');
             } else if character == '\x08' {
                 if back_multi {
@@ -590,19 +599,125 @@ impl Editor {
                 } else {
                     text.pop();
                 }
+            } else {
+                return false;
             }
+            true
         }
 
         if character == '\r' || character == '\n' {
-        } else if character == '\x08' || !self.create {
-            for tid in self.edit.tids.iter() {
-                if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                    edit_string(self.create, node.name.text_mut(), character);
+            if let Some(string_searcher) = &mut self.string_searcher {
+                if !self.multi {
+                    self.edit.clear();
                 }
+                if self.create {
+                    for pid in &string_searcher.pids {
+                        if !self.edit.pids.contains(pid) {
+                            self.edit.pids.push(*pid);
+                        }
+                    }
+                    for tid in &string_searcher.tids {
+                        if !self.edit.tids.contains(tid) {
+                            self.edit.tids.push(*tid);
+                        }
+                    }
+                } else {
+                    if let Some(index) = string_searcher.index {
+                        use NodeKind::*;
+                        match index.kind {
+                            Place => {
+                                let pid = string_searcher.pids[index.index as usize];
+                                if !self.edit.pids.contains(&pid) {
+                                    self.edit.pids.push(pid);
+                                }
+                            }
+                            Transition => {
+                                let tid = string_searcher.tids[index.index as usize];
+                                if !self.edit.tids.contains(&tid) {
+                                    self.edit.tids.push(tid);
+                                }
+                            }
+                        }
+                    }
+                }
+                self.string_searcher = None;
             }
-            for pid in self.edit.pids.iter() {
-                if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                    edit_string(self.create, node.name.text_mut(), character);
+        } else if character == '\x08' || !self.create {
+            if let Some(string_searcher) = &mut self.string_searcher {
+                if !edit_string(self.create, string_searcher.name.text_mut(), character) {
+                    return;
+                }
+                let subtext = string_searcher.name.text();
+                if subtext == "" {
+                    string_searcher.pids.clear();
+                    string_searcher.tids.clear();
+                    string_searcher.index = None;
+                } else {
+                    string_searcher.pids = self
+                        .place_nodes
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(pid, node)| {
+                            if let Some(node) = node {
+                                if node.name.text().contains(subtext) {
+                                    return Some(pid as u32);
+                                }
+                            }
+                            None
+                        })
+                        .collect();
+                    string_searcher.tids = self
+                        .transition_nodes
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(tid, node)| {
+                            if let Some(node) = node {
+                                if node.name.text().contains(subtext) {
+                                    return Some(tid as u32);
+                                }
+                            }
+                            None
+                        })
+                        .collect();
+                    match (
+                        string_searcher.pids.is_empty(),
+                        string_searcher.tids.is_empty(),
+                    ) {
+                        (true, true) => string_searcher.index = None,
+                        (true, false) => {
+                            string_searcher.index = Some(NodeId {
+                                kind: NodeKind::Transition,
+                                index: 0,
+                            })
+                        }
+                        (false, true) => {
+                            string_searcher.index = Some(NodeId {
+                                kind: NodeKind::Place,
+                                index: 0,
+                            })
+                        }
+                        (false, false) => {
+                            if let Some(index) = &mut string_searcher.index {
+                                index.index = 0;
+                            } else {
+                                string_searcher.index = Some(NodeId {
+                                    kind: NodeKind::Transition,
+                                    index: 0,
+                                });
+                            }
+                        }
+                    }
+                }
+            } else {
+                for tid in self.edit.tids.iter() {
+                    if let Some(node) = &mut self.transition_nodes[*tid as usize] {
+                        edit_string(self.create, node.name.text_mut(), character);
+                    }
+                }
+                for pid in self.edit.pids.iter() {
+                    if let Some(node) = &mut self.place_nodes[*pid as usize] {
+                        edit_string(self.create, node.name.text_mut(), character);
+                    }
                 }
             }
         }
@@ -1339,10 +1454,54 @@ impl Handler for Editor {
                 use KeyCode::*;
 
                 match keycode {
+                    Escape => self.string_searcher = None,
                     LControl | RControl => self.create = true,
                     LShift | RShift => self.multi = true,
                     LAlt | RAlt => self.remove = true,
-                    Tab => self.switch_mode(),
+                    Tab => {
+                        if let Some(string_searcher) = &mut self.string_searcher {
+                            dbg!("TAB");
+                            if let Some(index) = &mut string_searcher.index {
+                                use NodeKind::*;
+                                match index.kind {
+                                    Place => {
+                                        if self.create {
+                                            if !string_searcher.tids.is_empty() {
+                                                index.kind = Transition;
+                                                index.index = 0;
+                                            }
+                                        } else {
+                                            index.index += 1;
+                                            if string_searcher.pids.len() as u32 == index.index {
+                                                if !string_searcher.tids.is_empty() {
+                                                    index.kind = Transition;
+                                                }
+                                                index.index = 0;
+                                            }
+                                        }
+                                    }
+                                    Transition => {
+                                        if self.create {
+                                            if !string_searcher.pids.is_empty() {
+                                                index.kind = Place;
+                                                index.index = 0;
+                                            }
+                                        } else {
+                                            index.index += 1;
+                                            if string_searcher.tids.len() as u32 == index.index {
+                                                if !string_searcher.pids.is_empty() {
+                                                    index.kind = Place;
+                                                }
+                                                index.index = 0;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            self.switch_mode()
+                        }
+                    }
                     Add => self.start_nodes(),
                     Delete => self.remove_nodes(),
                     _ => (),
@@ -1350,15 +1509,17 @@ impl Handler for Editor {
                 if self.create {
                     match keycode {
                         Space => self.pull = true,
-                        S => {
-                            self.save(self.multi);
-                        }
-
-                        L => {
-                            self.load();
-                            self.create = false;
-                            self.multi = false;
-                            self.remove = false;
+                        S => self.save(self.multi),
+                        L => self.load(),
+                        F => {
+                            if self.string_searcher.is_none() {
+                                self.string_searcher = Some(StringSearcher {
+                                    name: Text::new("".to_string()),
+                                    index: None,
+                                    pids: Vec::new(),
+                                    tids: Vec::new(),
+                                });
+                            }
                         }
                         R => {
                             if self.ensure_saved() {
@@ -1590,6 +1751,38 @@ impl Handler for Editor {
                             if transition.prev_count > 0 {
                                 pull_nodes(transition.prev(), node, &mut self.place_nodes);
                             }
+                        }
+                    }
+                }
+
+                if let Some(string_searcher) = &self.string_searcher {
+                    if let Some(index) = string_searcher.index {
+                        use NodeKind::*;
+                        if let Some(goal_pos) = match index.kind {
+                            Place => {
+                                let id = index.index;
+                                let pid = string_searcher.pids[id as usize];
+                                if let Some(node) = &self.place_nodes[pid as usize] {
+                                    Some(node.pos)
+                                } else {
+                                    None
+                                }
+                            }
+                            Transition => {
+                                let id = index.index;
+                                let tid = string_searcher.tids[id as usize];
+                                if let Some(node) = &self.transition_nodes[tid as usize] {
+                                    Some(node.pos)
+                                } else {
+                                    None
+                                }
+                            }
+                        } {
+                            self.view_vel =
+                                -(Point2::new(self.window_size.x / 2.0, self.window_size.y / 2.0)
+                                    + self.view_offset
+                                    - goal_pos)
+                                    / F;
                         }
                     }
                 }
@@ -1966,6 +2159,11 @@ impl Handler for Editor {
                         );
                         ctx.draw(&area, DrawParam::default())
                     }
+                }
+
+                if let Some(string_searcher) = &self.string_searcher {
+                    ctx.draw(&self.top, DrawParam::default());
+                    ctx.draw_text(&string_searcher.name, DrawParam::default());
                 }
 
                 ctx.present()

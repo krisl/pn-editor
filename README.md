@@ -19,6 +19,7 @@ Here an example of how the editor looks like:
 * `Del`: Remove selected
 * `Ctrl + L`: Load petri net from file
 * `Ctrl + S`: Save petri net to file
+* `Ctrl + F`: Search for node by name
 * `Ctrl + R`: Reset and use empty petri net
 * `Ctrl + P`: Play simulation (also switches to simulation mode)
 * `Ctrl + C`: Copy selected
