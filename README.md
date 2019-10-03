@@ -17,10 +17,10 @@ Here an example of how the editor looks like:
 ## Standard Options
 
 * `Del`: Remove selected
-* `Ctrl + L`: Load petri net from file
+* `Ctrl + O`: Load petri net from file
 * `Ctrl + S`: Save petri net to file
 * `Ctrl + F`: Search for node by name
-* `Ctrl + R`: Reset and use empty petri net
+* `Ctrl + N`: Reset and use empty petri net
 * `Ctrl + P`: Play simulation (also switches to simulation mode)
 * `Ctrl + C`: Copy selected
 * `Ctrl + V`: Paste selected
@@ -107,28 +107,27 @@ Holding `Shift` will in both cases select them additionally.
 
 ## Simulation
 
-Pressing `Tab` will switch to simulation mode. In simulation mode editing is slightly restricted.
+Pressing `Ctrl + P` will switch to simulation mode. In simulation mode editing is slightly restricted, but it's possible to simulate the net.
 
-Press `Tab` again to go back to edit mode.
+Clicking `Alt + Left` on a transition will fire it if possible, `Alt + Right` will unfire it again.
 
-When in simulation mode, to play and pause the simulation, press `Ctrl + P`.
+Unfireing is even possible in a different order.
 
-When the simulation is active, pressing `Tab` does not go back to edit mode. Instead it just selects the next simulation state.
+It's always ensured, the state of the petri net is valid in edit mode, so unfireing is not possible for every fired transition.
+Also editing is restricted to be only possible, if no potential state could have taken a route, that's not possible after the edit anymore.
 
-Also `Ctrl + L` and `Ctrl + S` loads and saves the currently active state as `/path/to/file.pni` instead of the net itself. Loading will add a new state.
+Pressing `Ctrl + P` again reverts to edit mode.
 
-Adding a new state is possible using `Ctrl + A` in simulation mode.
+`Ctrl + A` will add a new empty state to the simulation.
 
-When the simulation is started, click left on some transition to fire it, if possible.
-Click right to unfire transitions again. Unfireing is possible in any order, that does not create invalid state.
+`Tab` will switch between different states.
 
-Pausing simulations using `Ctrl + P` again won't delete the current state.
-The editing restrictions allow modifications of the net without having invalid states afterwards.
-This means, all possible order of actions will still be possible after the editing.
+Saving and loading just works as before, but is applied to the states instead of the net.
+In order to save the net, you have to go back to edit mode.
+When loading, a new state will be created and added.
 
-Switching back to edit mode will destroy all states, so be sure to safe them, in case you don't want to make unsafe edits to the net.
-
-Searching also works in this mode.
+Except of the restriction, most features work in this mode, also searching.
+Duplication and copying will not necessarily copy the current token counts. The exact token counts are calculated dynamically based on the calls of the transitions, so this wouldn't make sense.
 
 ## View Modes
 
