@@ -13,7 +13,7 @@ ggez = "0.5.1"
 nalgebra = { version = "0.18", features = ["mint"]}
 tinyfiledialogs = "3.3.6"
 copypasta = "0.6.0"
-pns = "0.4.0"
-#pns = { git = "https://gitlab.com/porky11/pnrs" }
-#pns = { path = "../pnrs" }
+pns = { version = "0.4.1", features = ["static-build"] }
+#pns = { git = "https://gitlab.com/porky11/pnrs", features = ["static-build"] }
+#pns = { path = "../pnrs", features = ["static-build"] }
 
