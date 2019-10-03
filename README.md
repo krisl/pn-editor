@@ -95,6 +95,16 @@ It's even possible to edit the pasted data as text and copy this text into the e
 
 The format is similar to the binary format, but it's a text format and also contains information about the layout and transition names.
 
+### Searching
+
+`Ctrl + F` enters search mode.
+In search mode, you can enter a name and one of the matching nodes is focused.
+
+`Tab` will let you look at different nodes with matching names. First it will focus all matching transitions, then all matching places. It's also possible to switch between places and transitions faster by pressing `Ctrl + Tab`.
+
+Pressing `Return` will finish the search and select the focused node. Holding `Ctrl` while finishing will select all matching nodes.
+Holding `Shift` will in both cases select them additionally.
+
 ## Simulation
 
 Pressing `Tab` will switch to simulation mode. In simulation mode editing is slightly restricted.
@@ -118,6 +128,8 @@ This means, all possible order of actions will still be possible after the editi
 
 Switching back to edit mode will destroy all states, so be sure to safe them, in case you don't want to make unsafe edits to the net.
 
+Searching also works in this mode.
+
 ## View Modes
 
 There are three modes:
@@ -140,4 +152,5 @@ Actions mode only gives access to the actions of the petri net, represented by t
 It's basically a dependency graph then.
 It's mostly useful, when things are never alternative, and calling actions only allows new actions, never remove old ones.
 A common example are metroidvania games.
+
 
