@@ -192,6 +192,12 @@ struct StringSearcher {
     tids: Vec<u32>,
 }
 
+struct StateInfo {
+    state_path: String,
+    save_path: bool,
+    changes: bool,
+}
+
 struct Editor {
     net: DynamicNet,
     place_nodes: Vec<Option<Node>>,
@@ -213,8 +219,8 @@ struct Editor {
     pull: bool,
     view_mode: ViewMode,
     net_path: String,
-    state_paths: Vec<String>,
     save_path: bool,
+    state_infos: Vec<StateInfo>,
     simulation: usize,
     mouse_pos: Point2<f32>,
     view_offset: Vector2<f32>,
@@ -284,7 +290,7 @@ impl Editor {
             pull: false,
             view_mode: ViewMode::Default,
             net_path: "examples/example".to_string(),
-            state_paths: Vec::new(),
+            state_infos: Vec::new(),
             save_path: false,
             simulation: 0,
             mouse_pos: Point2::new(0.0, 0.0),
@@ -344,7 +350,7 @@ impl Editor {
 
         self.net = net.dynamic();
 
-        self.state_paths = Vec::new();
+        self.state_infos = Vec::new();
 
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;
@@ -481,20 +487,7 @@ impl Editor {
 
     fn switch_mode(&mut self) {
         use DynamicNet::*;
-        if let Simulated(net) = &self.net {
-            if net.len() > 0 {
-                use YesNo::*;
-                self.reset_press_state();
-                if No == message_box_yes_no("Warning!",
-                    "This will destory simulation states\nAre you sure, you want to switch to edit mode?", 
-                    MessageBoxIcon::Warning,
-                    No
-                ) {
-                    return;
-                }
-                self.state_paths = Vec::new();
-            }
-        }
+        self.ensure_saved(true);
         unsafe {
             let mut old_net = std::mem::uninitialized();
             std::mem::swap(&mut self.net, &mut old_net);
@@ -508,9 +501,15 @@ impl Editor {
         if let Simulated(net) = &mut self.net {
             if net.states().is_empty() {
                 net.add_state();
-                self.state_paths.push("examples/example".to_string());
+                self.state_infos.push(StateInfo {
+                    state_path: "examples/example".to_string(),
+                    save_path: false,
+                    changes: false,
+                });
             }
             self.simulation = 0;
+        } else {
+            self.state_infos = Vec::new();
         }
     }
 
@@ -715,18 +714,25 @@ impl Editor {
     fn save(&mut self, force_path: bool) {
         if self.net.simulated().is_some() {
             self.reset_press_state();
-            if let Some(path) = save_file_dialog_with_filter(
-                "Choose a file to save",
-                &self.state_paths[self.simulation],
-                &["*.pni"],
-                "Petri net interactive files",
-            ) {
-                self.state_paths[self.simulation] = ending_less_path(path);
-                let pni = format!("{}.pni", self.state_paths[self.simulation]);
-                if let Some(net) = self.net.simulated() {
-                    net.states()[self.simulation].save(&pni);
+            let info = &mut self.state_infos[self.simulation];
+            if !info.save_path || force_path {
+                if let Some(path) = save_file_dialog_with_filter(
+                    "Choose a file to save",
+                    &info.state_path,
+                    &["*.pni"],
+                    "Petri net interactive files",
+                ) {
+                    info.state_path = ending_less_path(path);
+                    self.save_path = true;
+                } else {
+                    return;
                 }
             }
+            let pni = format!("{}.pni", info.state_path);
+            if let Some(net) = self.net.simulated() {
+                net.states()[self.simulation].save(&pni);
+            }
+            info.changes = false;
         } else {
             if !self.save_path || force_path {
                 self.reset_press_state();
@@ -789,8 +795,17 @@ impl Editor {
         }
     }
 
-    fn ensure_saved(&mut self) -> bool {
-        if self.changes {
+    fn ensure_saved(&mut self, state_only: bool) -> bool {
+        let mut ask = if state_only { false } else { self.changes };
+        if !ask {
+            for info in &self.state_infos {
+                if info.changes {
+                    ask = true;
+                    break;
+                }
+            }
+        }
+        if ask {
             use YesNo::*;
             self.reset_press_state();
             Yes == message_box_yes_no(
@@ -876,13 +891,14 @@ impl Editor {
     fn load(&mut self) {
         if self.net.simulated_mut().is_some() {
             self.reset_press_state();
+            let info = &mut self.state_infos[self.simulation];
             if let Some(path) = open_file_dialog(
                 "Choose a file to load",
-                &self.state_paths[self.simulation],
+                &info.state_path,
                 Some((&["*.pni"], "Petri net interactive files")),
             ) {
-                self.state_paths[self.simulation] = ending_less_path(path);
-                let pni = format!("{}.pni", self.state_paths[self.simulation]);
+                info.state_path = ending_less_path(path);
+                let pni = format!("{}.pni", info.state_path);
                 let mut success = false;
                 if let Some(net) = self.net.simulated_mut() {
                     net.with(|net, states| {
@@ -892,12 +908,13 @@ impl Editor {
                         }
                     });
                     if success {
+                        info.save_path = true;
                         self.simulation = net.states().len() - 1;
                     }
                 }
             }
         } else {
-            if !self.ensure_saved() {
+            if !self.ensure_saved(false) {
                 return;
             }
             self.reset_press_state();
@@ -1511,7 +1528,7 @@ impl Handler for Editor {
                             }
                         }
                         R => {
-                            if self.ensure_saved() {
+                            if self.ensure_saved(false) {
                                 self.save_path = false;
                                 self.reset(Net::new(), None, None)
                             }
@@ -1521,8 +1538,11 @@ impl Handler for Editor {
                             if let DynamicNet::Simulated(net) = &mut self.net {
                                 net.add_state();
                                 let new_index = net.states().len() - 1;
-                                self.state_paths
-                                    .push(format!("examples/example{}", new_index));
+                                self.state_infos.push(StateInfo {
+                                    state_path: format!("examples/example{}", new_index),
+                                    save_path: false,
+                                    changes: false,
+                                });
                                 self.simulation = new_index;
                             }
                         }
@@ -1609,6 +1629,8 @@ impl Handler for Editor {
                             if special == state.forward {
                                 state.reverse();
                             }
+                            let info = &mut self.state_infos[self.simulation];
+                            info.changes = true;
                             let fire = state.fire();
                             for (i, id) in fire.transitions.iter().enumerate() {
                                 if *id == node_id.index {
@@ -1628,7 +1650,7 @@ impl Handler for Editor {
             MouseMove { x, y } => {
                 self.mouse_pos = Point2::new(x, y);
             }
-            Quit(quit) => *quit = !self.ensure_saved(),
+            Quit(quit) => *quit = !self.ensure_saved(false),
             Update => {
                 if let Some(Grab { kind, .. }) = self.grab {
                     if let GrabKind::Move(MoveType::Nodes) | GrabKind::Connect | GrabKind::Select =
