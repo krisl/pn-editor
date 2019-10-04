@@ -1,7 +1,10 @@
 pub use ggez::{
-    graphics::{Color, DrawMode, Mesh as Shape, BLACK, WHITE},
+    graphics::{DrawMode, Mesh as Shape},
     input::{keyboard::KeyCode, mouse::MouseButton},
 };
+
+pub const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
+pub const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
 use ggez::{
     conf::WindowMode,
@@ -40,17 +43,17 @@ impl Context<'_> {
     pub fn present(&mut self) {
         graphics::present(self.ggez).unwrap();
     }
-    pub fn draw_shape(&mut self, object: &Shape, pos: [f32; 2], color: Option<Color>) {
+    pub fn draw_shape(&mut self, object: &Shape, pos: [f32; 2], color: Option<[f32; 4]>) {
         let mut param = DrawParam::default().dest(pos);
         if let Some(color) = color {
-            param = param.color(color)
+            param = param.color(color.into())
         }
         graphics::draw(self.ggez, object, param).unwrap();
     }
-    pub fn draw_text(&mut self, object: &Text, pos: [f32; 2], color: Option<Color>) {
+    pub fn draw_text(&mut self, object: &Text, pos: [f32; 2], color: Option<[f32; 4]>) {
         let mut param = DrawParam::default().dest(pos);
         if let Some(color) = color {
-            param = param.color(color)
+            param = param.color(color.into())
         }
         graphics::draw(self.ggez, &object.0, param).unwrap();
     }

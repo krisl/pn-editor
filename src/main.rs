@@ -2065,9 +2065,9 @@ impl Handler for Editor {
                         if let Some(node) = node {
                             let count = self.token_count(index);
                             let place_color = if count == 0 {
-                                Color::new(1.0, 0.0, 0.0, 1.0)
+                                [1.0, 0.0, 0.0, 1.0]
                             } else {
-                                Color::new(0.0, 0.0, 1.0, 1.0)
+                                [0.0, 0.0, 1.0, 1.0]
                             };
                             let mut text = Text::new(count.to_string());
                             text.limit_region(RAD * 2.0, RAD * 2.0);
