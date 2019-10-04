@@ -198,11 +198,7 @@ struct StateInfo {
     changes: bool,
 }
 
-struct Editor {
-    net: DynamicNet,
-    place_nodes: Vec<Option<Node>>,
-    transition_nodes: Vec<Option<Node>>,
-    window_size: Vector2<f32>,
+struct GraphRenderer {
     circle: Shape,
     circle_outline: Shape,
     circle_marked: Shape,
@@ -210,43 +206,14 @@ struct Editor {
     rectangle_outline: Shape,
     rectangle_marked: Shape,
     top: Shape,
-    edit: EditList,
-    static_edit: EditList,
-    grab: Option<Grab>,
-    multi: bool,
-    create: bool,
-    remove: bool,
-    pull: bool,
-    view_mode: ViewMode,
-    net_path: String,
-    save_path: bool,
-    state_infos: Vec<StateInfo>,
-    simulation: usize,
-    mouse_pos: Vector2<f32>,
-    view_offset: Vector2<f32>,
-    view_vel: Vector2<f32>,
-    clipboard: ClipboardContext,
-    string_searcher: Option<StringSearcher>,
-    changes: bool,
-    zoom: f32,
 }
 
-impl Editor {
-    fn new(mut ctx: Context<'_>) -> Editor {
-        let net = Net::new();
-
-        let place_nodes = Vec::new();
-
-        let transition_nodes = Vec::new();
-
+impl GraphRenderer {
+    fn new(ctx: &mut Context) -> GraphRenderer {
         let outline_color = [0.0, 0.0, 0.0, 1.0];
         let marked_color = [0.5, 0.0, 0.5, 1.0];
 
-        Editor {
-            net: net.dynamic(),
-            place_nodes,
-            transition_nodes,
-            window_size: Vector2::new(W as f32, H as f32),
+        GraphRenderer {
             circle: ctx.new_circle(DrawMode::fill(), [0.0, 0.0], RAD, [1.0, 1.0, 1.0, 1.0]),
             circle_outline: ctx.new_circle(DrawMode::stroke(2.0), [0.0, 0.0], RAD, outline_color),
             circle_marked: ctx.new_circle(DrawMode::stroke(3.0), [0.0, 0.0], RAD, marked_color),
@@ -282,6 +249,103 @@ impl Editor {
                 HSIZE,
                 [0.0, 0.0, 0.0, 1.0],
             ),
+        }
+    }
+
+    fn resize(&mut self, ctx: &mut Context, width: f32, _height: f32) {
+        self.top = ctx.new_rectangle(
+            DrawMode::fill(),
+            0.0,
+            0.0,
+            width,
+            HSIZE,
+            [0.0, 0.0, 0.0, 1.0],
+        )
+    }
+
+    pub fn draw_place(&mut self, ctx: &mut Context, pos: Vector2<f32>, name: &Text, count: u32) {
+        let place_color = if count == 0 {
+            [1.0, 0.0, 0.0, 1.0]
+        } else {
+            [0.0, 0.0, 1.0, 1.0]
+        };
+        let mut text = Text::new(count.to_string());
+        text.limit_region(RAD * 2.0, RAD * 2.0);
+        ctx.draw_shape(&self.circle, pos.into(), Some(place_color));
+        ctx.draw_shape(&self.circle_outline, pos.into(), Some(place_color));
+        ctx.draw_text(&text, (pos - Vector2::new(RAD, 8.0)).into(), Some(WHITE));
+        ctx.draw_text(
+            &name,
+            (pos - Vector2::new(WSIZE / 2.0, HSIZE / -2.0)).into(),
+            Some(BLACK),
+        );
+    }
+
+    pub fn draw_transition(&mut self, ctx: &mut Context, pos: Vector2<f32>, name: &Text) {
+        ctx.draw_shape(&self.rectangle, pos.into(), Some(WHITE));
+        ctx.draw_shape(&self.rectangle_outline, pos.into(), Some(WHITE));
+        ctx.draw_text(
+            &name,
+            (pos - Vector2::new(WSIZE / 2.0, HSIZE / 2.0)).into(),
+            Some(BLACK),
+        )
+    }
+
+    pub fn mark_place(&mut self, ctx: &mut Context, pos: Vector2<f32>) {
+        ctx.draw_shape(&self.circle_marked, pos.into(), None)
+    }
+
+    pub fn mark_transition(&mut self, ctx: &mut Context, pos: Vector2<f32>) {
+        ctx.draw_shape(&self.rectangle_marked, pos.into(), None)
+    }
+
+    fn draw_field(&mut self, ctx: &mut Context, text: &Text) {
+        ctx.draw_shape(&self.top, [0.0, 0.0], None);
+        ctx.draw_text(text, [0.0, 0.0], None);
+    }
+}
+
+struct Editor {
+    net: DynamicNet,
+    place_nodes: Vec<Option<Node>>,
+    transition_nodes: Vec<Option<Node>>,
+    window_size: Vector2<f32>,
+    graph_renderer: GraphRenderer,
+    edit: EditList,
+    static_edit: EditList,
+    grab: Option<Grab>,
+    multi: bool,
+    create: bool,
+    remove: bool,
+    pull: bool,
+    view_mode: ViewMode,
+    net_path: String,
+    save_path: bool,
+    state_infos: Vec<StateInfo>,
+    simulation: usize,
+    mouse_pos: Vector2<f32>,
+    view_offset: Vector2<f32>,
+    view_vel: Vector2<f32>,
+    clipboard: ClipboardContext,
+    string_searcher: Option<StringSearcher>,
+    changes: bool,
+    zoom: f32,
+}
+
+impl Editor {
+    fn new(mut ctx: Context) -> Editor {
+        let net = Net::new();
+
+        let place_nodes = Vec::new();
+
+        let transition_nodes = Vec::new();
+
+        Editor {
+            net: net.dynamic(),
+            place_nodes,
+            transition_nodes,
+            window_size: Vector2::new(W as f32, H as f32),
+            graph_renderer: GraphRenderer::new(&mut ctx),
             edit: EditList::new(),
             static_edit: EditList::new(),
             grab: None,
@@ -1445,15 +1509,9 @@ impl Handler for Editor {
         match event {
             Resize { width, height } => {
                 self.window_size = Vector2::new(width, height);
-                ctx.resize(width * self.zoom, height * self.zoom);
-                self.top = ctx.new_rectangle(
-                    DrawMode::fill(),
-                    0.0,
-                    0.0,
-                    width,
-                    HSIZE,
-                    [0.0, 0.0, 0.0, 1.0],
-                )
+                let size = self.window_size * self.zoom;
+                ctx.resize(size.x, size.y);
+                self.graph_renderer.resize(&mut ctx, size.x, size.y);
             }
             Key {
                 keycode,
@@ -2064,35 +2122,11 @@ impl Handler for Editor {
                     for (index, node) in self.place_nodes.iter().enumerate() {
                         if let Some(node) = node {
                             let count = self.token_count(index);
-                            let place_color = if count == 0 {
-                                [1.0, 0.0, 0.0, 1.0]
-                            } else {
-                                [0.0, 0.0, 1.0, 1.0]
-                            };
-                            let mut text = Text::new(count.to_string());
-                            text.limit_region(RAD * 2.0, RAD * 2.0);
-                            ctx.draw_shape(
-                                &self.circle,
-                                (node.pos - self.view_offset).into(),
-                                Some(place_color),
-                            );
-                            ctx.draw_shape(
-                                &self.circle_outline,
-                                (node.pos - self.view_offset).into(),
-                                Some(place_color),
-                            );
-                            ctx.draw_text(
-                                &text,
-                                (node.pos - Vector2::new(RAD, 8.0) - self.view_offset).into(),
-                                Some(WHITE),
-                            );
-                            ctx.draw_text(
+                            self.graph_renderer.draw_place(
+                                &mut ctx,
+                                node.pos - self.view_offset,
                                 &node.name,
-                                (node.pos
-                                    - Vector2::new(WSIZE / 2.0, HSIZE / -2.0)
-                                    - self.view_offset)
-                                    .into(),
-                                Some(BLACK),
+                                count,
                             );
                         }
                     }
@@ -2101,24 +2135,11 @@ impl Handler for Editor {
                 if self.view_mode != ViewMode::State {
                     for node in self.transition_nodes.iter() {
                         if let Some(node) = node {
-                            ctx.draw_shape(
-                                &self.rectangle,
-                                (node.pos - self.view_offset).into(),
-                                Some(WHITE),
-                            );
-                            ctx.draw_shape(
-                                &self.rectangle_outline,
-                                (node.pos - self.view_offset).into(),
-                                Some(WHITE),
-                            );
-                            ctx.draw_text(
+                            self.graph_renderer.draw_transition(
+                                &mut ctx,
+                                node.pos - self.view_offset,
                                 &node.name,
-                                (node.pos
-                                    - Vector2::new(WSIZE / 2.0, HSIZE / 2.0)
-                                    - self.view_offset)
-                                    .into(),
-                                Some(BLACK),
-                            )
+                            );
                         }
                     }
                 }
@@ -2126,22 +2147,16 @@ impl Handler for Editor {
                 if self.view_mode != ViewMode::Actions {
                     for pid in &self.edit.pids {
                         if let Some(node) = &self.place_nodes[*pid as usize] {
-                            ctx.draw_shape(
-                                &self.circle_marked,
-                                (node.pos - self.view_offset).into(),
-                                None,
-                            )
+                            self.graph_renderer
+                                .mark_place(&mut ctx, node.pos - self.view_offset);
                         }
                     }
                 }
                 if self.view_mode != ViewMode::State {
                     for tid in &self.edit.tids {
                         if let Some(node) = &self.transition_nodes[*tid as usize] {
-                            ctx.draw_shape(
-                                &self.rectangle_marked,
-                                (node.pos - self.view_offset).into(),
-                                None,
-                            )
+                            self.graph_renderer
+                                .mark_transition(&mut ctx, node.pos - self.view_offset);
                         }
                     }
                 }
@@ -2182,8 +2197,8 @@ impl Handler for Editor {
                 }
 
                 if let Some(string_searcher) = &self.string_searcher {
-                    ctx.draw_shape(&self.top, [0.0, 0.0], None);
-                    ctx.draw_text(&string_searcher.name, [0.0, 0.0], None);
+                    self.graph_renderer
+                        .draw_field(&mut ctx, &string_searcher.name);
                 }
 
                 ctx.present()
