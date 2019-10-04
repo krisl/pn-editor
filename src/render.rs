@@ -1,5 +1,5 @@
 pub use ggez::{
-    graphics::{Color, DrawMode, Mesh, BLACK, WHITE},
+    graphics::{Color, DrawMode, Mesh as Shape, BLACK, WHITE},
     input::{keyboard::KeyCode, mouse::MouseButton},
 };
 
@@ -40,7 +40,7 @@ impl Context<'_> {
     pub fn present(&mut self) {
         graphics::present(self.ggez).unwrap();
     }
-    pub fn draw<T: graphics::Drawable>(&mut self, object: &T, pos: [f32; 2], color: Option<Color>) {
+    pub fn draw_shape(&mut self, object: &Shape, pos: [f32; 2], color: Option<Color>) {
         let mut param = DrawParam::default().dest(pos);
         if let Some(color) = color {
             param = param.color(color)
@@ -65,8 +65,8 @@ impl Context<'_> {
         offset: [f32; 2],
         size: f32,
         color: [f32; 4],
-    ) -> Mesh {
-        Mesh::new_circle(self.ggez, mode, offset, size, 1.0, color.into()).unwrap()
+    ) -> Shape {
+        Shape::new_circle(self.ggez, mode, offset, size, 1.0, color.into()).unwrap()
     }
 
     pub fn new_rectangle(
@@ -77,8 +77,8 @@ impl Context<'_> {
         w: f32,
         h: f32,
         color: [f32; 4],
-    ) -> Mesh {
-        Mesh::new_rectangle(self.ggez, mode, Rect::new(x, y, w, h), color.into()).unwrap()
+    ) -> Shape {
+        Shape::new_rectangle(self.ggez, mode, Rect::new(x, y, w, h), color.into()).unwrap()
     }
 
     pub fn new_line<T: Into<[f32; 2]>, U: Into<[f32; 2]>>(
@@ -87,8 +87,8 @@ impl Context<'_> {
         to: U,
         thickness: f32,
         color: [f32; 4],
-    ) -> Mesh {
-        Mesh::new_line(
+    ) -> Shape {
+        Shape::new_line(
             self.ggez,
             &[from.into(), to.into()],
             thickness,

@@ -203,13 +203,13 @@ struct Editor {
     place_nodes: Vec<Option<Node>>,
     transition_nodes: Vec<Option<Node>>,
     window_size: Vector2<f32>,
-    circle: Mesh,
-    circle_outline: Mesh,
-    circle_marked: Mesh,
-    rectangle: Mesh,
-    rectangle_outline: Mesh,
-    rectangle_marked: Mesh,
-    top: Mesh,
+    circle: Shape,
+    circle_outline: Shape,
+    circle_marked: Shape,
+    rectangle: Shape,
+    rectangle_outline: Shape,
+    rectangle_marked: Shape,
+    top: Shape,
     edit: EditList,
     static_edit: EditList,
     grab: Option<Grab>,
@@ -1879,7 +1879,11 @@ impl Handler for Editor {
                                                     [1.0, 0.5, 0.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
+                                            ctx.draw_shape(
+                                                &line,
+                                                (apos - self.view_offset).into(),
+                                                None,
+                                            );
                                         }
                                     }
                                 }
@@ -1901,7 +1905,11 @@ impl Handler for Editor {
                                                     [0.0, 0.5, 1.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
+                                            ctx.draw_shape(
+                                                &line,
+                                                (apos - self.view_offset).into(),
+                                                None,
+                                            );
                                         }
                                     }
                                 }
@@ -1955,7 +1963,11 @@ impl Handler for Editor {
                                                     [0.0, 0.5, 1.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
+                                            ctx.draw_shape(
+                                                &line,
+                                                (apos - self.view_offset).into(),
+                                                None,
+                                            );
                                         }
                                     }
                                 }
@@ -1975,7 +1987,11 @@ impl Handler for Editor {
                                                     [1.0, 0.5, 0.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
+                                            ctx.draw_shape(
+                                                &line,
+                                                (apos - self.view_offset).into(),
+                                                None,
+                                            );
                                         }
                                     }
                                 }
@@ -2004,7 +2020,11 @@ impl Handler for Editor {
                                                     [1.0, 0.5, 0.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
+                                            ctx.draw_shape(
+                                                &line,
+                                                (apos - self.view_offset).into(),
+                                                None,
+                                            );
                                         }
                                     }
                                 }
@@ -2027,7 +2047,11 @@ impl Handler for Editor {
                                                     [0.0, 0.5, 1.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
+                                            ctx.draw_shape(
+                                                &line,
+                                                (apos - self.view_offset).into(),
+                                                None,
+                                            );
                                         }
                                     }
                                 }
@@ -2047,12 +2071,12 @@ impl Handler for Editor {
                             };
                             let mut text = Text::new(count.to_string());
                             text.limit_region(RAD * 2.0, RAD * 2.0);
-                            ctx.draw(
+                            ctx.draw_shape(
                                 &self.circle,
                                 (node.pos - self.view_offset).into(),
                                 Some(place_color),
                             );
-                            ctx.draw(
+                            ctx.draw_shape(
                                 &self.circle_outline,
                                 (node.pos - self.view_offset).into(),
                                 Some(place_color),
@@ -2077,12 +2101,12 @@ impl Handler for Editor {
                 if self.view_mode != ViewMode::State {
                     for node in self.transition_nodes.iter() {
                         if let Some(node) = node {
-                            ctx.draw(
+                            ctx.draw_shape(
                                 &self.rectangle,
                                 (node.pos - self.view_offset).into(),
                                 Some(WHITE),
                             );
-                            ctx.draw(
+                            ctx.draw_shape(
                                 &self.rectangle_outline,
                                 (node.pos - self.view_offset).into(),
                                 Some(WHITE),
@@ -2102,7 +2126,7 @@ impl Handler for Editor {
                 if self.view_mode != ViewMode::Actions {
                     for pid in &self.edit.pids {
                         if let Some(node) = &self.place_nodes[*pid as usize] {
-                            ctx.draw(
+                            ctx.draw_shape(
                                 &self.circle_marked,
                                 (node.pos - self.view_offset).into(),
                                 None,
@@ -2113,7 +2137,7 @@ impl Handler for Editor {
                 if self.view_mode != ViewMode::State {
                     for tid in &self.edit.tids {
                         if let Some(node) = &self.transition_nodes[*tid as usize] {
-                            ctx.draw(
+                            ctx.draw_shape(
                                 &self.rectangle_marked,
                                 (node.pos - self.view_offset).into(),
                                 None,
@@ -2129,19 +2153,20 @@ impl Handler for Editor {
                 {
                     let local_grab_pos = grab_pos - self.view_offset;
                     if grab_kind == GrabKind::Select {
-                        let (x, y, w, h) = if local_grab_pos.y < self.mouse_pos.y {
+                        let real_mouse_pos = self.mouse_pos * self.zoom;
+                        let (x, y, w, h) = if local_grab_pos.y < real_mouse_pos.y {
                             (
                                 local_grab_pos.x,
                                 local_grab_pos.y,
-                                self.mouse_pos.x - local_grab_pos.x,
-                                self.mouse_pos.y - local_grab_pos.y,
+                                real_mouse_pos.x - local_grab_pos.x,
+                                real_mouse_pos.y - local_grab_pos.y,
                             )
                         } else {
                             (
-                                self.mouse_pos.x,
-                                self.mouse_pos.y,
-                                local_grab_pos.x - self.mouse_pos.x,
-                                local_grab_pos.y - self.mouse_pos.y,
+                                real_mouse_pos.x,
+                                real_mouse_pos.y,
+                                local_grab_pos.x - real_mouse_pos.x,
+                                local_grab_pos.y - real_mouse_pos.y,
                             )
                         };
                         let area = ctx.new_rectangle(
@@ -2152,12 +2177,12 @@ impl Handler for Editor {
                             h,
                             [0.0, 0.0, 0.0, 1.0],
                         );
-                        ctx.draw(&area, [0.0, 0.0], None)
+                        ctx.draw_shape(&area, [0.0, 0.0], None)
                     }
                 }
 
                 if let Some(string_searcher) = &self.string_searcher {
-                    ctx.draw(&self.top, [0.0, 0.0], None);
+                    ctx.draw_shape(&self.top, [0.0, 0.0], None);
                     ctx.draw_text(&string_searcher.name, [0.0, 0.0], None);
                 }
 
