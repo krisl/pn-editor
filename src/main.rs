@@ -1,7 +1,7 @@
 mod render;
 use render::*;
 
-use nalgebra::{Point2, Vector2};
+use nalgebra::Vector2;
 
 use tinyfiledialogs::{
     message_box_yes_no, open_file_dialog, save_file_dialog_with_filter, MessageBoxIcon, YesNo,
@@ -56,7 +56,7 @@ fn ending_less_path(path: String) -> String {
 }
 
 struct Node {
-    pos: Point2<f32>,
+    pos: Vector2<f32>,
     vel: Vector2<f32>,
     name: Text,
 }
@@ -75,7 +75,7 @@ enum GrabKind {
 }
 
 impl Node {
-    fn new(pos: Point2<f32>, name: String) -> Node {
+    fn new(pos: Vector2<f32>, name: String) -> Node {
         let mut name = Text::new(name);
         name.limit_region(WSIZE, HSIZE);
         Node {
@@ -175,7 +175,7 @@ use edit_list::{EditList, NodeId, NodeKind};
 
 struct Grab {
     kind: GrabKind,
-    pos: Point2<f32>,
+    pos: Vector2<f32>,
 }
 
 #[derive(PartialEq)]
@@ -222,7 +222,7 @@ struct Editor {
     save_path: bool,
     state_infos: Vec<StateInfo>,
     simulation: usize,
-    mouse_pos: Point2<f32>,
+    mouse_pos: Vector2<f32>,
     view_offset: Vector2<f32>,
     view_vel: Vector2<f32>,
     clipboard: ClipboardContext,
@@ -294,7 +294,7 @@ impl Editor {
             state_infos: Vec::new(),
             save_path: false,
             simulation: 0,
-            mouse_pos: Point2::new(0.0, 0.0),
+            mouse_pos: Vector2::new(0.0, 0.0),
             view_vel: Vector2::new(0.0, 0.0),
             view_offset: Vector2::new(0.0, 0.0),
             string_searcher: None,
@@ -325,7 +325,7 @@ impl Editor {
         for i in 0..net.places().len() {
             let name = place_names.next().unwrap_or(String::new());
             let node = Node::new(
-                Point2::new(
+                Vector2::new(
                     (B + i * 0x100 % r) as f32,
                     (B + i * 0x100 / r * 0x40) as f32,
                 ),
@@ -341,7 +341,7 @@ impl Editor {
                 format!("Act {}", i)
             });
             let node = Node::new(
-                Point2::new(
+                Vector2::new(
                     (B + (0x80 + i * 0x100) % r) as f32,
                     (B + (0x80 + i * 0x100) / r * 0x40) as f32,
                 ),
@@ -363,7 +363,7 @@ impl Editor {
         self.changes = false;
     }
 
-    fn add_transition(&mut self, tid: u32, pos: Point2<f32>, name: Option<String>) -> NodeId {
+    fn add_transition(&mut self, tid: u32, pos: Vector2<f32>, name: Option<String>) -> NodeId {
         self.changes = true;
         let name = if let Some(name) = name {
             name
@@ -386,7 +386,7 @@ impl Editor {
         }
     }
 
-    fn add_place(&mut self, pid: u32, pos: Point2<f32>, name: Option<String>) -> NodeId {
+    fn add_place(&mut self, pid: u32, pos: Vector2<f32>, name: Option<String>) -> NodeId {
         self.changes = true;
         let new_node = Some(Node::new(
             pos,
@@ -407,7 +407,7 @@ impl Editor {
         }
     }
 
-    fn click_info(&mut self, pos: Point2<f32>) -> Option<NodeId> {
+    fn click_info(&mut self, pos: Vector2<f32>) -> Option<NodeId> {
         if self.view_mode != ViewMode::State {
             for (id, node) in self.transition_nodes.iter().enumerate().rev() {
                 if let Some(node) = node {
@@ -541,7 +541,7 @@ impl Editor {
         }
     }
 
-    fn relative_mouse_pos(&self) -> Point2<f32> {
+    fn relative_mouse_pos(&self) -> Vector2<f32> {
         self.mouse_pos * self.zoom + self.view_offset
     }
 
@@ -1585,10 +1585,9 @@ impl Handler for Editor {
             }
             TextInput(character) => self.text_input(character),
             MouseWheel(roll) => {
-                self.view_offset = self.relative_mouse_pos() - Point2::new(0.0, 0.0);
+                self.view_offset = self.relative_mouse_pos();
                 self.zoom *= 2.0f32.powf(roll / -0x10 as f32);
-                self.view_offset =
-                    Point2::new(0.0, 0.0) - self.relative_mouse_pos() + self.view_offset * 2.0;
+                self.view_offset = self.view_offset * 2.0 - self.relative_mouse_pos();
 
                 ctx.resize(
                     self.window_size.x * self.zoom,
@@ -1660,7 +1659,7 @@ impl Handler for Editor {
             }
 
             MouseMove { x, y } => {
-                self.mouse_pos = Point2::new(x, y);
+                self.mouse_pos = Vector2::new(x, y);
             }
             Quit(quit) => *quit = !self.ensure_saved(false),
             Update => {
@@ -1800,7 +1799,7 @@ impl Handler for Editor {
                             }
                         } {
                             self.view_vel =
-                                -(Point2::new(self.window_size.x / 2.0, self.window_size.y / 2.0)
+                                -(Vector2::new(self.window_size.x / 2.0, self.window_size.y / 2.0)
                                     + self.view_offset
                                     - goal_pos)
                                     / F;
@@ -1861,7 +1860,7 @@ impl Handler for Editor {
                                     + prev_offset / place.prev_count as f32)
                                     / 2.0;
 
-                                let apos = Point2::new(0.0, 0.0);
+                                let apos = Vector2::new(0.0, 0.0);
 
                                 for tid in place.next() {
                                     if let Some(next_node) =
@@ -1880,10 +1879,7 @@ impl Handler for Editor {
                                                     [1.0, 0.5, 0.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(
-                                                &line,
-                                                DrawParam::default().dest(apos - self.view_offset),
-                                            );
+                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
                                         }
                                     }
                                 }
@@ -1905,10 +1901,7 @@ impl Handler for Editor {
                                                     [0.0, 0.5, 1.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(
-                                                &line,
-                                                DrawParam::default().dest(apos - self.view_offset),
-                                            );
+                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
                                         }
                                     }
                                 }
@@ -1945,7 +1938,7 @@ impl Handler for Editor {
                                     + prev_offset / transition.prev_count as f32)
                                     / 2.0;
 
-                                let apos = Point2::new(0.0, 0.0);
+                                let apos = Vector2::new(0.0, 0.0);
 
                                 for pid in transition.next() {
                                     if let Some(next_node) = &mut self.place_nodes[*pid as usize] {
@@ -1962,10 +1955,7 @@ impl Handler for Editor {
                                                     [0.0, 0.5, 1.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(
-                                                &line,
-                                                DrawParam::default().dest(apos - self.view_offset),
-                                            );
+                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
                                         }
                                     }
                                 }
@@ -1985,10 +1975,7 @@ impl Handler for Editor {
                                                     [1.0, 0.5, 0.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(
-                                                &line,
-                                                DrawParam::default().dest(apos - self.view_offset),
-                                            );
+                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
                                         }
                                     }
                                 }
@@ -2004,7 +1991,7 @@ impl Handler for Editor {
                                         &mut self.transition_nodes[*tid as usize]
                                     {
                                         let vp = (next_node.pos - node.pos).normalize();
-                                        let apos = Point2::new(-vp.y, vp.x) * 4.0;
+                                        let apos = Vector2::new(-vp.y, vp.x) * 4.0;
 
                                         if next_node.pos != node.pos {
                                             let line = unsafe {
@@ -2017,10 +2004,7 @@ impl Handler for Editor {
                                                     [1.0, 0.5, 0.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(
-                                                &line,
-                                                DrawParam::default().dest(apos - self.view_offset),
-                                            );
+                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
                                         }
                                     }
                                 }
@@ -2030,7 +2014,7 @@ impl Handler for Editor {
                                         &mut self.transition_nodes[*tid as usize]
                                     {
                                         let vp = (prev_node.pos - node.pos).normalize();
-                                        let apos = Point2::new(vp.y, -vp.x) * 4.0;
+                                        let apos = Vector2::new(vp.y, -vp.x) * 4.0;
 
                                         if prev_node.pos != node.pos {
                                             let line = unsafe {
@@ -2043,10 +2027,7 @@ impl Handler for Editor {
                                                     [0.0, 0.5, 1.0, 1.0],
                                                 )
                                             };
-                                            ctx.draw(
-                                                &line,
-                                                DrawParam::default().dest(apos - self.view_offset),
-                                            );
+                                            ctx.draw(&line, (apos - self.view_offset).into(), None);
                                         }
                                     }
                                 }
@@ -2068,31 +2049,26 @@ impl Handler for Editor {
                             text.limit_region(RAD * 2.0, RAD * 2.0);
                             ctx.draw(
                                 &self.circle,
-                                DrawParam::default()
-                                    .dest(node.pos - self.view_offset)
-                                    .color(place_color),
+                                (node.pos - self.view_offset).into(),
+                                Some(place_color),
                             );
                             ctx.draw(
                                 &self.circle_outline,
-                                DrawParam::default()
-                                    .dest(node.pos - self.view_offset)
-                                    .color(place_color),
+                                (node.pos - self.view_offset).into(),
+                                Some(place_color),
                             );
                             ctx.draw_text(
                                 &text,
-                                DrawParam::default()
-                                    .dest(node.pos - Vector2::new(RAD, 8.0) - self.view_offset)
-                                    .color(WHITE),
+                                (node.pos - Vector2::new(RAD, 8.0) - self.view_offset).into(),
+                                Some(WHITE),
                             );
                             ctx.draw_text(
                                 &node.name,
-                                DrawParam::default()
-                                    .dest(
-                                        node.pos
-                                            - Vector2::new(WSIZE / 2.0, HSIZE / -2.0)
-                                            - self.view_offset,
-                                    )
-                                    .color(BLACK),
+                                (node.pos
+                                    - Vector2::new(WSIZE / 2.0, HSIZE / -2.0)
+                                    - self.view_offset)
+                                    .into(),
+                                Some(BLACK),
                             );
                         }
                     }
@@ -2103,25 +2079,21 @@ impl Handler for Editor {
                         if let Some(node) = node {
                             ctx.draw(
                                 &self.rectangle,
-                                DrawParam::default()
-                                    .dest(node.pos - self.view_offset)
-                                    .color(WHITE),
+                                (node.pos - self.view_offset).into(),
+                                Some(WHITE),
                             );
                             ctx.draw(
                                 &self.rectangle_outline,
-                                DrawParam::default()
-                                    .dest(node.pos - self.view_offset)
-                                    .color(WHITE),
+                                (node.pos - self.view_offset).into(),
+                                Some(WHITE),
                             );
                             ctx.draw_text(
                                 &node.name,
-                                DrawParam::default()
-                                    .dest(
-                                        node.pos
-                                            - Vector2::new(WSIZE / 2.0, HSIZE / 2.0)
-                                            - self.view_offset,
-                                    )
-                                    .color(BLACK),
+                                (node.pos
+                                    - Vector2::new(WSIZE / 2.0, HSIZE / 2.0)
+                                    - self.view_offset)
+                                    .into(),
+                                Some(BLACK),
                             )
                         }
                     }
@@ -2132,7 +2104,8 @@ impl Handler for Editor {
                         if let Some(node) = &self.place_nodes[*pid as usize] {
                             ctx.draw(
                                 &self.circle_marked,
-                                DrawParam::default().dest(node.pos - self.view_offset),
+                                (node.pos - self.view_offset).into(),
+                                None,
                             )
                         }
                     }
@@ -2142,7 +2115,8 @@ impl Handler for Editor {
                         if let Some(node) = &self.transition_nodes[*tid as usize] {
                             ctx.draw(
                                 &self.rectangle_marked,
-                                DrawParam::default().dest(node.pos - self.view_offset),
+                                (node.pos - self.view_offset).into(),
+                                None,
                             )
                         }
                     }
@@ -2178,13 +2152,13 @@ impl Handler for Editor {
                             h,
                             [0.0, 0.0, 0.0, 1.0],
                         );
-                        ctx.draw(&area, DrawParam::default())
+                        ctx.draw(&area, [0.0, 0.0], None)
                     }
                 }
 
                 if let Some(string_searcher) = &self.string_searcher {
-                    ctx.draw(&self.top, DrawParam::default());
-                    ctx.draw_text(&string_searcher.name, DrawParam::default());
+                    ctx.draw(&self.top, [0.0, 0.0], None);
+                    ctx.draw_text(&string_searcher.name, [0.0, 0.0], None);
                 }
 
                 ctx.present()

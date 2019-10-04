@@ -1,5 +1,5 @@
 pub use ggez::{
-    graphics::{Color, DrawMode, DrawParam, Mesh, BLACK, WHITE},
+    graphics::{Color, DrawMode, Mesh, BLACK, WHITE},
     input::{keyboard::KeyCode, mouse::MouseButton},
 };
 
@@ -7,7 +7,7 @@ use ggez::{
     conf::WindowMode,
     event::{self, EventHandler, EventsLoop},
     graphics,
-    graphics::{Align, Rect, Text as Text0},
+    graphics::{Align, DrawParam, Rect, Text as Text0},
     input::keyboard::KeyMods,
     ContextBuilder, GameResult,
 };
@@ -40,11 +40,19 @@ impl Context<'_> {
     pub fn present(&mut self) {
         graphics::present(self.ggez).unwrap();
     }
-    pub fn draw<T: graphics::Drawable>(&mut self, object: &T, params: DrawParam) {
-        graphics::draw(self.ggez, object, params).unwrap();
+    pub fn draw<T: graphics::Drawable>(&mut self, object: &T, pos: [f32; 2], color: Option<Color>) {
+        let mut param = DrawParam::default().dest(pos);
+        if let Some(color) = color {
+            param = param.color(color)
+        }
+        graphics::draw(self.ggez, object, param).unwrap();
     }
-    pub fn draw_text(&mut self, object: &Text, params: DrawParam) {
-        graphics::draw(self.ggez, &object.0, params).unwrap();
+    pub fn draw_text(&mut self, object: &Text, pos: [f32; 2], color: Option<Color>) {
+        let mut param = DrawParam::default().dest(pos);
+        if let Some(color) = color {
+            param = param.color(color)
+        }
+        graphics::draw(self.ggez, &object.0, param).unwrap();
     }
     pub fn resize(&mut self, w: f32, h: f32) {
         let rect = graphics::Rect::new(0.0, 0.0, w, h);
