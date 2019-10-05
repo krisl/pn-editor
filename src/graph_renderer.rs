@@ -2,6 +2,8 @@ use crate::render::*;
 
 use nalgebra::Vector2;
 
+use nanovg::{Color, Gradient, StrokeOptions, TextOptions};
+
 pub mod consts {
     pub const RAD: f32 = 0x10 as f32;
     pub const HSIZE: f32 = 0x20 as f32;
@@ -11,142 +13,295 @@ pub mod consts {
 use consts::*;
 
 pub struct GraphRenderer {
-    circle: Shape,
-    circle_outline: Shape,
-    circle_marked: Shape,
-    rectangle: Shape,
-    rectangle_outline: Shape,
-    rectangle_marked: Shape,
-    top: Shape,
+    width: f32,
+    height: f32,
+    zoom: f32,
 }
 
 impl GraphRenderer {
-    pub fn new(ctx: &mut Context) -> GraphRenderer {
-        let outline_color = [0.0, 0.0, 0.0, 1.0];
-        let marked_color = [0.5, 0.0, 0.5, 1.0];
-
+    pub fn new() -> GraphRenderer {
         GraphRenderer {
-            circle: ctx.new_circle(DrawMode::fill(), [0.0, 0.0], RAD, [1.0, 1.0, 1.0, 1.0]),
-            circle_outline: ctx.new_circle(DrawMode::stroke(2.0), [0.0, 0.0], RAD, outline_color),
-            circle_marked: ctx.new_circle(DrawMode::stroke(3.0), [0.0, 0.0], RAD, marked_color),
-            rectangle: ctx.new_rectangle(
-                DrawMode::fill(),
-                -WSIZE / 2.0,
-                -HSIZE / 2.0,
-                WSIZE,
-                HSIZE,
-                [1.0, 1.0, 1.0, 1.0],
-            ),
-            rectangle_outline: ctx.new_rectangle(
-                DrawMode::stroke(1.0),
-                -WSIZE / 2.0,
-                -HSIZE / 2.0,
-                WSIZE,
-                HSIZE,
-                outline_color,
-            ),
-            rectangle_marked: ctx.new_rectangle(
-                DrawMode::stroke(3.0),
-                -WSIZE / 2.0,
-                -HSIZE / 2.0,
-                WSIZE,
-                HSIZE,
-                marked_color,
-            ),
-            top: ctx.new_rectangle(
-                DrawMode::fill(),
-                0.0,
-                0.0,
-                (16 * 60) as f32,
-                HSIZE,
-                [0.0, 0.0, 0.0, 1.0],
-            ),
+            width: WSIZE,
+            height: HSIZE,
+            zoom: 1.0,
         }
     }
 
-    pub fn clear(&mut self, ctx: &mut Context, color: [f32; 4]) {
-        ctx.clear(color);
+    pub fn resize(&mut self, width: f32, height: f32, zoom: f32) {
+        self.width = width;
+        self.height = height;
+        self.zoom = zoom;
     }
 
-    pub fn resize(&mut self, ctx: &mut Context, width: f32, height: f32) {
-        ctx.resize(width, height);
-        self.top = ctx.new_rectangle(
-            DrawMode::fill(),
-            0.0,
-            0.0,
-            width,
-            HSIZE,
-            [0.0, 0.0, 0.0, 1.0],
-        )
-    }
-
-    pub fn draw_place(&mut self, ctx: &mut Context, pos: Vector2<f32>, name: &Text, count: u32) {
-        let place_color = if count == 0 {
-            [1.0, 0.0, 0.0, 1.0]
-        } else {
-            [0.0, 0.0, 1.0, 1.0]
-        };
-        let mut text = Text::new(count.to_string());
-        text.limit_region(RAD * 2.0, RAD * 2.0);
-        ctx.draw_shape(&self.circle, pos.into(), Some(place_color));
-        ctx.draw_shape(&self.circle_outline, pos.into(), Some(place_color));
-        ctx.draw_text(&text, (pos - Vector2::new(RAD, 8.0)).into(), Some(WHITE));
-        ctx.draw_text(
-            &name,
-            (pos - Vector2::new(WSIZE / 2.0, HSIZE / -2.0)).into(),
-            Some(BLACK),
+    pub fn draw_place(
+        &mut self,
+        frame: &nanovg::Frame,
+        pos: Vector2<f32>,
+        font: &nanovg::Font<'_>,
+        name: &Text,
+        count: u32,
+        marked: bool,
+    ) {
+        let pos = pos / self.zoom;
+        frame.path(
+            |path| {
+                let (start_color, end_color) = if count == 0 {
+                    (
+                        Color::from_rgb(0xE0, 0x40, 0x40),
+                        Color::from_rgb(0xA0, 0x20, 0xA0),
+                    )
+                } else {
+                    (
+                        Color::from_rgb(0x20, 0x20, 0xE0),
+                        Color::from_rgb(0x20, 0xE0, 0xE0),
+                    )
+                };
+                path.circle((pos.x, pos.y), RAD / self.zoom);
+                path.fill(
+                    Gradient::Radial {
+                        center: (
+                            pos.x - RAD / self.zoom / 16.0,
+                            pos.y + RAD / self.zoom / 16.0,
+                        ),
+                        inner_radius: RAD / self.zoom * 0.5,
+                        outer_radius: RAD / self.zoom,
+                        start_color,
+                        end_color,
+                    },
+                    Default::default(),
+                );
+                if marked {
+                    path.stroke(
+                        Color::from_rgb(0xC0, 0xC0, 0),
+                        StrokeOptions {
+                            width: 4.0,
+                            ..Default::default()
+                        },
+                    );
+                } else {
+                    path.stroke(
+                        Color::from_rgb(0, 0, 0),
+                        StrokeOptions {
+                            width: 2.0,
+                            ..Default::default()
+                        },
+                    );
+                }
+            },
+            Default::default(),
+        );
+        frame.text(
+            *font,
+            (pos.x, pos.y),
+            count.to_string(),
+            TextOptions {
+                color: Color::new(1.0, 1.0, 1.0, 1.0),
+                size: HSIZE / 2.0 / self.zoom,
+                align: nanovg::Alignment::new().center().middle(),
+                ..Default::default()
+            },
+        );
+        frame.text_box(
+            *font,
+            (
+                pos.x - WSIZE / 2.0 / self.zoom,
+                pos.y + HSIZE / 2.0 / self.zoom,
+            ),
+            name.text(),
+            TextOptions {
+                color: Color::new(0.0, 0.0, 0.0, 1.0),
+                size: HSIZE / 2.0 / self.zoom,
+                align: nanovg::Alignment::new().center(),
+                line_max_width: WSIZE / self.zoom,
+                ..Default::default()
+            },
         );
     }
 
-    pub fn draw_transition(&mut self, ctx: &mut Context, pos: Vector2<f32>, name: &Text) {
-        ctx.draw_shape(&self.rectangle, pos.into(), Some(WHITE));
-        ctx.draw_shape(&self.rectangle_outline, pos.into(), Some(WHITE));
-        ctx.draw_text(
-            &name,
-            (pos - Vector2::new(WSIZE / 2.0, HSIZE / 2.0)).into(),
-            Some(BLACK),
-        )
+    pub fn draw_transition(
+        &mut self,
+        frame: &nanovg::Frame,
+        pos: Vector2<f32>,
+        font: &nanovg::Font<'_>,
+        name: &Text,
+        marked: bool,
+    ) {
+        let pos = pos / self.zoom;
+        frame.path(
+            |path| {
+                let xmin = pos.x - WSIZE / 2.0 / self.zoom;
+                let ymin = pos.y - HSIZE / 2.0 / self.zoom;
+                let xmax = pos.x + WSIZE / 2.0 / self.zoom;
+                let ymax = pos.y + HSIZE / 2.0 / self.zoom;
+                path.rounded_rect((xmin, ymin), (WSIZE / self.zoom, HSIZE / self.zoom), 4.0);
+                path.fill(
+                    Gradient::Linear {
+                        start: (xmin, ymin),
+                        end: (xmax, ymax),
+                        start_color: Color::from_rgb(0x80, 0xE0, 0xE0),
+                        end_color: Color::from_rgb(0xE0, 0xA0, 0xA0),
+                    },
+                    Default::default(),
+                );
+                if marked {
+                    path.stroke(
+                        Color::from_rgb(0xC0, 0xC0, 0),
+                        StrokeOptions {
+                            width: 4.0,
+                            ..Default::default()
+                        },
+                    );
+                } else {
+                    path.stroke(
+                        Color::from_rgb(0, 0, 0),
+                        StrokeOptions {
+                            width: 2.0,
+                            ..Default::default()
+                        },
+                    );
+                }
+            },
+            Default::default(),
+        );
+        let count = frame
+            .text_break_lines(name.text(), WSIZE / self.zoom)
+            .count();
+        for (i, line) in frame
+            .text_break_lines(name.text(), WSIZE / self.zoom)
+            .enumerate()
+        {
+            frame.text(
+                *font,
+                (
+                    pos.x,
+                    pos.y + HSIZE / 2.0 * (i as f32 - count as f32 / 2.0) / self.zoom,
+                ),
+                line.text,
+                TextOptions {
+                    color: Color::new(0.0, 0.0, 0.0, 1.0),
+                    size: HSIZE / 2.0 / self.zoom,
+                    align: nanovg::Alignment::new().center(),
+                    ..Default::default()
+                },
+            );
+        }
     }
 
     pub fn draw_arrow(
         &mut self,
-        ctx: &mut Context,
+        frame: &nanovg::Frame,
         from: Vector2<f32>,
         to: Vector2<f32>,
-        offset: Vector2<f32>,
         to_transition: bool,
     ) {
-        if from != to {
-            let line = ctx.new_line(
-                from.into(),
-                to.into(),
-                4.0,
-                if to_transition {
-                    [1.0, 0.5, 0.0, 1.0]
+        let from = from / self.zoom;
+        let to = to / self.zoom;
+        frame.path(
+            |path| {
+                let (start_color, end_color) = if to_transition {
+                    (
+                        Color::from_rgb(0xFF, 0x80, 0x00),
+                        Color::from_rgb(0x40, 0xC0, 0x40),
+                    )
                 } else {
-                    [0.0, 0.5, 1.0, 1.0]
-                },
-            );
-            ctx.draw_shape(&line, offset.into(), None);
-        }
+                    (
+                        Color::from_rgb(0x40, 0xC0, 0x40),
+                        Color::from_rgb(0x00, 0x80, 0xFF),
+                    )
+                };
+                let dv = to - from;
+                let poffset = dv.normalize() * RAD / self.zoom;
+                let toffset = if dv.x.abs() / dv.y.abs() > WSIZE / HSIZE {
+                    Vector2::new(
+                        if dv.x > 0.0 {
+                            WSIZE / self.zoom
+                        } else {
+                            -WSIZE / self.zoom
+                        },
+                        0.0,
+                    )
+                } else {
+                    Vector2::new(
+                        0.0,
+                        if dv.y > 0.0 {
+                            HSIZE / self.zoom
+                        } else {
+                            -HSIZE / self.zoom
+                        },
+                    )
+                } / 2.0;
+                let (from_offset, to_offset) = if to_transition {
+                    (poffset, toffset)
+                } else {
+                    (toffset, poffset)
+                };
+                let from = from + from_offset;
+                let to = to - to_offset;
+                let mag = (to - from).norm();
+                let from2 = from + from_offset.normalize() * mag / 3.0;
+                let to2 = to - to_offset.normalize() * mag / 3.0;
+                path.move_to((from.x, from.y));
+                path.cubic_bezier_to((to.x, to.y), (from2.x, from2.y), (to2.x, to2.y));
+                path.stroke(
+                    Gradient::Linear {
+                        start: (from.x, from.y),
+                        end: (to.x, to.y),
+                        start_color,
+                        end_color,
+                    },
+                    StrokeOptions {
+                        width: 4.0,
+                        ..Default::default()
+                    },
+                );
+            },
+            Default::default(),
+        );
     }
 
-    pub fn mark_place(&mut self, ctx: &mut Context, pos: Vector2<f32>) {
-        ctx.draw_shape(&self.circle_marked, pos.into(), None)
-    }
-
-    pub fn mark_transition(&mut self, ctx: &mut Context, pos: Vector2<f32>) {
-        ctx.draw_shape(&self.rectangle_marked, pos.into(), None)
-    }
-
-    pub fn draw_field(&mut self, ctx: &mut Context, text: &Text) {
-        ctx.draw_shape(&self.top, [0.0, 0.0], None);
-        ctx.draw_text(text, [0.0, 0.0], None);
+    pub fn draw_field(&mut self, frame: &nanovg::Frame, font: &nanovg::Font<'_>, text: &Text) {
+        let xmin = 32.0;
+        let xmax = self.width - 32.0;
+        let ymin = 32.0;
+        let ymax = 64.0;
+        frame.path(
+            |path| {
+                path.rounded_rect((xmin, ymin), (xmax - xmin, ymax - ymin), 16.0);
+                path.fill(
+                    Gradient::Linear {
+                        start: (xmin, ymin),
+                        end: (xmax, ymax),
+                        start_color: Color::from_rgb(0x80, 0x80, 0x80),
+                        end_color: Color::from_rgb(0x40, 0xFF, 0xC0),
+                    },
+                    Default::default(),
+                );
+                path.stroke(
+                    Color::from_rgb(0, 0, 0),
+                    StrokeOptions {
+                        width: 2.0,
+                        ..Default::default()
+                    },
+                );
+            },
+            Default::default(),
+        );
+        frame.text(
+            *font,
+            (xmin + 16.0, (ymax + ymin) / 2.0),
+            text.text(),
+            TextOptions {
+                color: Color::new(0.0, 0.0, 0.0, 1.0),
+                size: 24.0,
+                align: nanovg::Alignment::new().middle(),
+                ..Default::default()
+            },
+        );
     }
 
     pub fn draw_select_box(
         &mut self,
-        ctx: &mut Context,
+        frame: &nanovg::Frame,
         corner1: Vector2<f32>,
         corner2: Vector2<f32>,
     ) {
@@ -165,11 +320,18 @@ impl GraphRenderer {
                 corner1.y - corner2.y,
             )
         };
-        let area = ctx.new_rectangle(DrawMode::stroke(4.0), x, y, w, h, [0.0, 0.0, 0.0, 1.0]);
-        ctx.draw_shape(&area, [0.0, 0.0], None)
-    }
-
-    pub fn present(&mut self, ctx: &mut Context) {
-        ctx.present()
+        frame.path(
+            |path| {
+                path.rect((x, y), (w, h));
+                path.stroke(
+                    Color::new(0.0, 0.0, 0.0, 0.5),
+                    StrokeOptions {
+                        width: 2.0,
+                        ..Default::default()
+                    },
+                );
+            },
+            Default::default(),
+        );
     }
 }

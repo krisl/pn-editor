@@ -1,235 +1,164 @@
-pub use ggez::{
-    graphics::{DrawMode, Mesh as Shape},
-    input::{keyboard::KeyCode, mouse::MouseButton},
-};
-
-pub const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
-pub const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
-
-use ggez::{
-    conf::WindowMode,
-    event::{self, EventHandler, EventsLoop},
-    graphics,
-    graphics::{Align, DrawParam, Rect, Text as Text0},
-    input::keyboard::KeyMods,
-    ContextBuilder, GameResult,
-};
-
-pub struct Text(Text0);
+pub struct Text(String);
 
 impl Text {
-    pub fn new(text: String) -> Text {
-        Text(Text0::new(text))
+    pub fn new(name: String) -> Text {
+        Text(name)
     }
-    pub fn limit_region(&mut self, x: f32, y: f32) {
-        self.0.set_bounds([x, y], Align::Center);
-    }
+
+    pub fn limit_region(&mut self, _w: f32, _h: f32) {}
     pub fn text(&self) -> &String {
-        &self.0.fragments()[0].text
+        &self.0
     }
     pub fn text_mut(&mut self) -> &mut String {
-        &mut self.0.fragments_mut()[0].text
-    }
-}
-
-pub struct Context<'a> {
-    ggez: &'a mut ggez::Context,
-}
-
-impl Context<'_> {
-    pub fn clear(&mut self, color: [f32; 4]) {
-        graphics::clear(self.ggez, color.into());
-    }
-    pub fn present(&mut self) {
-        graphics::present(self.ggez).unwrap();
-    }
-    pub fn draw_shape(&mut self, object: &Shape, pos: [f32; 2], color: Option<[f32; 4]>) {
-        let mut param = DrawParam::default().dest(pos);
-        if let Some(color) = color {
-            param = param.color(color.into())
-        }
-        graphics::draw(self.ggez, object, param).unwrap();
-    }
-    pub fn draw_text(&mut self, object: &Text, pos: [f32; 2], color: Option<[f32; 4]>) {
-        let mut param = DrawParam::default().dest(pos);
-        if let Some(color) = color {
-            param = param.color(color.into())
-        }
-        graphics::draw(self.ggez, &object.0, param).unwrap();
-    }
-    pub fn resize(&mut self, w: f32, h: f32) {
-        let rect = graphics::Rect::new(0.0, 0.0, w, h);
-        graphics::set_screen_coordinates(self.ggez, rect).unwrap();
-    }
-
-    pub fn new_circle(
-        &mut self,
-        mode: DrawMode,
-        offset: [f32; 2],
-        size: f32,
-        color: [f32; 4],
-    ) -> Shape {
-        Shape::new_circle(self.ggez, mode, offset, size, 1.0, color.into()).unwrap()
-    }
-
-    pub fn new_rectangle(
-        &mut self,
-        mode: DrawMode,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        color: [f32; 4],
-    ) -> Shape {
-        Shape::new_rectangle(self.ggez, mode, Rect::new(x, y, w, h), color.into()).unwrap()
-    }
-
-    pub fn new_line(
-        &mut self,
-        from: [f32; 2],
-        to: [f32; 2],
-        thickness: f32,
-        color: [f32; 4],
-    ) -> Shape {
-        Shape::new_line(self.ggez, &[from, to], thickness, color.into()).unwrap()
+        &mut self.0
     }
 }
 
 pub enum HandlerEvent<'a> {
     Init,
-    Resize { width: f32, height: f32 },
-    Key { keycode: KeyCode, down: bool },
+    Resize {
+        width: u32,
+        height: u32,
+    },
+    Key {
+        keycode: KeyCode,
+        down: bool,
+    },
     TextInput(char),
-    MouseClick { button: MouseButton, down: bool },
-    MouseMove { x: f32, y: f32 },
+    MouseClick {
+        button: MouseButton,
+        down: bool,
+    },
+    MouseMove {
+        x: f32,
+        y: f32,
+    },
     MouseWheel(f32),
     Update,
-    Draw,
+    Draw {
+        frame: &'a nanovg::Frame<'a>,
+        default_font: &'a Font<'a>,
+    },
     Quit(&'a mut bool),
 }
 
 pub trait Handler {
-    fn handle(&mut self, ctx: Context, event: HandlerEvent);
+    fn handle(&mut self, event: HandlerEvent);
 }
 
-struct HandlerWrapper<T>(T);
+pub use glutin::MouseButton;
+pub use glutin::VirtualKeyCode as KeyCode;
 
-impl<T: Handler> EventHandler for HandlerWrapper<T> {
-    fn resize_event(&mut self, ctx: &mut ggez::Context, width: f32, height: f32) {
-        let ctx = Context { ggez: ctx };
-        self.0.handle(ctx, HandlerEvent::Resize { width, height })
-    }
+use glutin::GlContext;
+use nanovg::Font;
 
-    fn key_down_event(
-        &mut self,
-        ctx: &mut ggez::Context,
-        keycode: KeyCode,
-        _keymods: KeyMods,
-        repeat: bool,
-    ) {
-        if !repeat {
-            let ctx = Context { ggez: ctx };
-            self.0.handle(
-                ctx,
-                HandlerEvent::Key {
-                    keycode,
-                    down: true,
-                },
-            )
-        }
+pub fn start<T: Handler>(mut handler: T, w: u32, h: u32) {
+    let mut events_loop = glutin::EventsLoop::new();
+    let window = glutin::WindowBuilder::new()
+        .with_title("Glutin NanoVG")
+        .with_dimensions(w, h);
+    let context = glutin::ContextBuilder::new()
+        .with_vsync(true)
+        .with_multisampling(4)
+        .with_srgb(false);
+    let gl_window = glutin::GlWindow::new(window, context, &events_loop).unwrap();
+
+    unsafe {
+        gl_window.make_current().unwrap();
+        gl::load_with(|symbol| gl_window.get_proc_address(symbol) as *const _);
+        gl::ClearColor(0.0, 0.0, 0.0, 1.0);
     }
 
-    fn key_up_event(&mut self, ctx: &mut ggez::Context, keycode: KeyCode, _keymods: KeyMods) {
-        let ctx = Context { ggez: ctx };
-        self.0.handle(
-            ctx,
-            HandlerEvent::Key {
-                keycode,
-                down: false,
-            },
-        )
-    }
-
-    fn text_input_event(&mut self, ctx: &mut ggez::Context, character: char) {
-        let ctx = Context { ggez: ctx };
-        self.0.handle(ctx, HandlerEvent::TextInput(character))
-    }
-
-    fn mouse_wheel_event(&mut self, ctx: &mut ggez::Context, _x: f32, y: f32) {
-        let ctx = Context { ggez: ctx };
-        self.0.handle(ctx, HandlerEvent::MouseWheel(y))
-    }
-
-    fn mouse_button_down_event(
-        &mut self,
-        ctx: &mut ggez::Context,
-        button: MouseButton,
-        _x: f32,
-        _y: f32,
-    ) {
-        let ctx = Context { ggez: ctx };
-        self.0
-            .handle(ctx, HandlerEvent::MouseClick { button, down: true })
-    }
-    fn mouse_button_up_event(
-        &mut self,
-        ctx: &mut ggez::Context,
-        button: MouseButton,
-        _x: f32,
-        _y: f32,
-    ) {
-        let ctx = Context { ggez: ctx };
-        self.0.handle(
-            ctx,
-            HandlerEvent::MouseClick {
-                button,
-                down: false,
-            },
-        )
-    }
-    fn mouse_motion_event(&mut self, ctx: &mut ggez::Context, x: f32, y: f32, _dx: f32, _dy: f32) {
-        let ctx = Context { ggez: ctx };
-        self.0.handle(ctx, HandlerEvent::MouseMove { x, y })
-    }
-
-    fn update(&mut self, ctx: &mut ggez::Context) -> GameResult<()> {
-        let ctx = Context { ggez: ctx };
-        self.0.handle(ctx, HandlerEvent::Update);
-        Ok(())
-    }
-    fn draw(&mut self, ctx: &mut ggez::Context) -> GameResult<()> {
-        let ctx = Context { ggez: ctx };
-        self.0.handle(ctx, HandlerEvent::Draw);
-        Ok(())
-    }
-    fn quit_event(&mut self, ctx: &mut ggez::Context) -> bool {
-        let mut result = true;
-        let ctx = Context { ggez: ctx };
-        self.0.handle(ctx, HandlerEvent::Quit(&mut result));
-        result
-    }
-}
-
-fn context(
-    width: f32,
-    height: f32,
-    app_name: &'static str,
-    user_name: &'static str,
-) -> (ggez::Context, EventsLoop) {
-    ContextBuilder::new(app_name, user_name)
-        .window_mode(
-            WindowMode::default()
-                .dimensions(width, height)
-                .resizable(true),
-        )
+    let context = nanovg::ContextBuilder::new()
+        .stencil_strokes()
         .build()
-        .expect("Build")
-}
+        .expect("Initialization of NanoVG failed!");
 
-pub fn start<H: Handler>(handler: H, w: f32, h: f32) {
-    let (mut ctx, mut event_loop) = context(w, h, "Petri netidor", "porky11");
-    let ctx0 = Context { ggez: &mut ctx };
-    let mut handler = handler;
-    handler.handle(ctx0, HandlerEvent::Init);
-    event::run(&mut ctx, &mut event_loop, &mut HandlerWrapper(handler)).expect("Execution");
+    let default_font = &Font::from_file(&context, "Default", "resources/FreeMono.ttf")
+        .expect("Failed to load font 'FreeMono.ttf'");
+
+    let mut running = true;
+
+    handler.handle(HandlerEvent::Init);
+
+    while running {
+        events_loop.poll_events(|event| {
+            if let Some(handler_event) = match event {
+                glutin::Event::WindowEvent { event, .. } => match event {
+                    glutin::WindowEvent::CloseRequested => Some(HandlerEvent::Quit(&mut running)),
+                    glutin::WindowEvent::Resized(width, height) => {
+                        gl_window.resize(width, height);
+                        Some(HandlerEvent::Resize { width, height })
+                    }
+                    glutin::WindowEvent::KeyboardInput {
+                        input:
+                            glutin::KeyboardInput {
+                                state,
+                                virtual_keycode: Some(keycode),
+                                ..
+                            },
+                        ..
+                    } => {
+                        use glutin::ElementState::*;
+                        let down = match state {
+                            Pressed => true,
+                            Released => false,
+                        };
+                        Some(HandlerEvent::Key { keycode, down })
+                    }
+
+                    glutin::WindowEvent::ReceivedCharacter(char) => {
+                        Some(HandlerEvent::TextInput(char))
+                    }
+
+                    glutin::WindowEvent::MouseInput { state, button, .. } => {
+                        use glutin::ElementState::*;
+                        let down = match state {
+                            Pressed => true,
+                            Released => false,
+                        };
+                        Some(HandlerEvent::MouseClick { button, down })
+                    }
+                    glutin::WindowEvent::MouseWheel { delta, .. } => {
+                        use glutin::MouseScrollDelta::*;
+                        let delta = match delta {
+                            LineDelta(_, delta) => delta,
+                            PixelDelta(_, delta) => delta,
+                        };
+                        Some(HandlerEvent::MouseWheel(delta))
+                    }
+                    glutin::WindowEvent::CursorMoved { position, .. } => {
+                        Some(HandlerEvent::MouseMove {
+                            x: position.0 as f32,
+                            y: position.1 as f32,
+                        })
+                    }
+                    _ => None,
+                },
+                _ => None,
+            } {
+                handler.handle(handler_event)
+            }
+        });
+
+        let (width, height) = gl_window.get_inner_size().expect("Oh no");
+        let (width, height) = (width as i32, height as i32);
+
+        handler.handle(HandlerEvent::Update);
+        unsafe {
+            gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT | gl::STENCIL_BUFFER_BIT);
+            gl::Viewport(0, 0, width, height);
+        }
+
+        let (width, height) = (width as f32, height as f32);
+
+        context.frame((width, height), gl_window.hidpi_factor(), |frame| {
+            let frame = &frame;
+            handler.handle(HandlerEvent::Draw {
+                frame,
+                default_font,
+            });
+        });
+        gl_window.swap_buffers().unwrap();
+    }
 }

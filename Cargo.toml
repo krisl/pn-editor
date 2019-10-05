@@ -2,14 +2,16 @@
 name = "pn-editor"
 description = "A powerful program to view, edit and simulate petri nets"
 license = "MIT OR Apache-2.0"
-version = "0.3.9"
+version = "0.4.0"
 authors = ["porky11 <Krapohl.f@gmx.de>"]
 edition = "2018"
 repository = "https://gitlab.com/porky11/pn-editor"
 readme = "README.md"
 
 [dependencies]
-ggez = "0.5.1"
+nanovg = { version = "1.0.2", features = ["gl3"] }
+glutin = "0.16.0"
+gl = "0.10.0"
 nalgebra = { version = "0.18", features = ["mint"]}
 tinyfiledialogs = "3.3.6"
 copypasta = "0.6.0"
