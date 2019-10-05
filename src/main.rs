@@ -1,9 +1,11 @@
-mod graph_renderer;
 mod render;
-use render::*;
+mod events;
+mod graph_renderer;
 
 use graph_renderer::consts::*;
 use graph_renderer::GraphRenderer;
+
+use events::*;
 
 use nalgebra::Vector2;
 
