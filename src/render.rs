@@ -84,20 +84,14 @@ impl Context<'_> {
         Shape::new_rectangle(self.ggez, mode, Rect::new(x, y, w, h), color.into()).unwrap()
     }
 
-    pub fn new_line<T: Into<[f32; 2]>, U: Into<[f32; 2]>>(
+    pub fn new_line(
         &mut self,
-        from: T,
-        to: U,
+        from: [f32; 2],
+        to: [f32; 2],
         thickness: f32,
         color: [f32; 4],
     ) -> Shape {
-        Shape::new_line(
-            self.ggez,
-            &[from.into(), to.into()],
-            thickness,
-            color.into(),
-        )
-        .unwrap()
+        Shape::new_line(self.ggez, &[from, to], thickness, color.into()).unwrap()
     }
 }
 

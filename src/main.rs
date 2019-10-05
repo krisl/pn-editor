@@ -1,6 +1,6 @@
-mod render;
 mod events;
 mod graph_renderer;
+mod render;
 
 use graph_renderer::consts::*;
 use graph_renderer::GraphRenderer;
@@ -1405,7 +1405,6 @@ impl Handler for Editor {
             Resize { width, height } => {
                 self.window_size = Vector2::new(width, height);
                 let size = self.window_size * self.zoom;
-                ctx.resize(size.x, size.y);
                 self.graph_renderer.resize(&mut ctx, size.x, size.y);
             }
             Key {
@@ -1542,10 +1541,8 @@ impl Handler for Editor {
                 self.zoom *= 2.0f32.powf(roll / -0x10 as f32);
                 self.view_offset = self.view_offset * 2.0 - self.relative_mouse_pos();
 
-                ctx.resize(
-                    self.window_size.x * self.zoom,
-                    self.window_size.y * self.zoom,
-                );
+                let size = self.window_size * self.zoom;
+                self.graph_renderer.resize(&mut ctx, size.x, size.y);
             }
             MouseClick {
                 button,
@@ -1781,7 +1778,7 @@ impl Handler for Editor {
                     [0.5, 0.5, 0.25, 1.0]
                 };
 
-                ctx.clear(color);
+                self.graph_renderer.clear(&mut ctx, color);
 
                 match self.view_mode {
                     ViewMode::Actions => {
@@ -1815,29 +1812,20 @@ impl Handler for Editor {
 
                                 let apos = Vector2::new(0.0, 0.0);
 
+                                let node_pos = node.pos + offset;
+
                                 for tid in place.next() {
                                     if let Some(next_node) =
                                         &mut self.transition_nodes[*tid as usize]
                                     {
-                                        let node_pos = node.pos + offset;
                                         next_offset += next_node.pos - node.pos;
-                                        if next_node.pos != node_pos {
-                                            let line = unsafe {
-                                                ctx.new_line(
-                                                    std::mem::transmute::<_, [f32; 2]>(
-                                                        next_node.pos,
-                                                    ),
-                                                    std::mem::transmute::<_, [f32; 2]>(node_pos),
-                                                    4.0,
-                                                    [1.0, 0.5, 0.0, 1.0],
-                                                )
-                                            };
-                                            ctx.draw_shape(
-                                                &line,
-                                                (apos - self.view_offset).into(),
-                                                None,
-                                            );
-                                        }
+                                        self.graph_renderer.draw_arrow(
+                                            &mut ctx,
+                                            node_pos,
+                                            next_node.pos,
+                                            apos - self.view_offset,
+                                            true,
+                                        );
                                     }
                                 }
 
@@ -1845,25 +1833,14 @@ impl Handler for Editor {
                                     if let Some(prev_node) =
                                         &mut self.transition_nodes[*tid as usize]
                                     {
-                                        let node_pos = node.pos + offset;
                                         prev_offset += prev_node.pos - node_pos;
-                                        if prev_node.pos != node_pos {
-                                            let line = unsafe {
-                                                ctx.new_line(
-                                                    std::mem::transmute::<_, [f32; 2]>(
-                                                        prev_node.pos,
-                                                    ),
-                                                    std::mem::transmute::<_, [f32; 2]>(node_pos),
-                                                    4.0,
-                                                    [0.0, 0.5, 1.0, 1.0],
-                                                )
-                                            };
-                                            ctx.draw_shape(
-                                                &line,
-                                                (apos - self.view_offset).into(),
-                                                None,
-                                            );
-                                        }
+                                        self.graph_renderer.draw_arrow(
+                                            &mut ctx,
+                                            prev_node.pos,
+                                            node_pos,
+                                            apos - self.view_offset,
+                                            false,
+                                        );
                                     }
                                 }
                             }
@@ -1901,51 +1878,31 @@ impl Handler for Editor {
 
                                 let apos = Vector2::new(0.0, 0.0);
 
+                                let node_pos = node.pos + offset;
+
                                 for pid in transition.next() {
                                     if let Some(next_node) = &mut self.place_nodes[*pid as usize] {
-                                        let node_pos = node.pos + offset;
                                         next_offset += next_node.pos - node.pos;
-                                        if next_node.pos != node_pos {
-                                            let line = unsafe {
-                                                ctx.new_line(
-                                                    std::mem::transmute::<_, [f32; 2]>(
-                                                        next_node.pos,
-                                                    ),
-                                                    std::mem::transmute::<_, [f32; 2]>(node_pos),
-                                                    4.0,
-                                                    [0.0, 0.5, 1.0, 1.0],
-                                                )
-                                            };
-                                            ctx.draw_shape(
-                                                &line,
-                                                (apos - self.view_offset).into(),
-                                                None,
-                                            );
-                                        }
+                                        self.graph_renderer.draw_arrow(
+                                            &mut ctx,
+                                            node_pos,
+                                            next_node.pos,
+                                            apos - self.view_offset,
+                                            false,
+                                        );
                                     }
                                 }
 
                                 for pid in transition.prev() {
                                     if let Some(prev_node) = &mut self.place_nodes[*pid as usize] {
-                                        let node_pos = node.pos + offset;
                                         prev_offset += prev_node.pos - node_pos;
-                                        if prev_node.pos != node_pos {
-                                            let line = unsafe {
-                                                ctx.new_line(
-                                                    std::mem::transmute::<_, [f32; 2]>(
-                                                        prev_node.pos,
-                                                    ),
-                                                    std::mem::transmute::<_, [f32; 2]>(node_pos),
-                                                    4.0,
-                                                    [1.0, 0.5, 0.0, 1.0],
-                                                )
-                                            };
-                                            ctx.draw_shape(
-                                                &line,
-                                                (apos - self.view_offset).into(),
-                                                None,
-                                            );
-                                        }
+                                        self.graph_renderer.draw_arrow(
+                                            &mut ctx,
+                                            prev_node.pos,
+                                            node_pos,
+                                            apos - self.view_offset,
+                                            true,
+                                        );
                                     }
                                 }
                             }
@@ -1962,23 +1919,13 @@ impl Handler for Editor {
                                         let vp = (next_node.pos - node.pos).normalize();
                                         let apos = Vector2::new(-vp.y, vp.x) * 4.0;
 
-                                        if next_node.pos != node.pos {
-                                            let line = unsafe {
-                                                ctx.new_line(
-                                                    std::mem::transmute::<_, [f32; 2]>(
-                                                        next_node.pos,
-                                                    ),
-                                                    std::mem::transmute::<_, [f32; 2]>(node.pos),
-                                                    4.0,
-                                                    [1.0, 0.5, 0.0, 1.0],
-                                                )
-                                            };
-                                            ctx.draw_shape(
-                                                &line,
-                                                (apos - self.view_offset).into(),
-                                                None,
-                                            );
-                                        }
+                                        self.graph_renderer.draw_arrow(
+                                            &mut ctx,
+                                            node.pos,
+                                            next_node.pos,
+                                            apos - self.view_offset,
+                                            true,
+                                        );
                                     }
                                 }
 
@@ -1989,23 +1936,13 @@ impl Handler for Editor {
                                         let vp = (prev_node.pos - node.pos).normalize();
                                         let apos = Vector2::new(vp.y, -vp.x) * 4.0;
 
-                                        if prev_node.pos != node.pos {
-                                            let line = unsafe {
-                                                ctx.new_line(
-                                                    std::mem::transmute::<_, [f32; 2]>(
-                                                        prev_node.pos,
-                                                    ),
-                                                    std::mem::transmute::<_, [f32; 2]>(node.pos),
-                                                    4.0,
-                                                    [0.0, 0.5, 1.0, 1.0],
-                                                )
-                                            };
-                                            ctx.draw_shape(
-                                                &line,
-                                                (apos - self.view_offset).into(),
-                                                None,
-                                            );
-                                        }
+                                        self.graph_renderer.draw_arrow(
+                                            &mut ctx,
+                                            prev_node.pos,
+                                            node.pos,
+                                            apos - self.view_offset,
+                                            false,
+                                        );
                                     }
                                 }
                             }
@@ -2061,33 +1998,14 @@ impl Handler for Editor {
                     kind: grab_kind,
                 }) = self.grab
                 {
-                    let local_grab_pos = grab_pos - self.view_offset;
                     if grab_kind == GrabKind::Select {
+                        let local_grab_pos = grab_pos - self.view_offset;
                         let real_mouse_pos = self.mouse_pos * self.zoom;
-                        let (x, y, w, h) = if local_grab_pos.y < real_mouse_pos.y {
-                            (
-                                local_grab_pos.x,
-                                local_grab_pos.y,
-                                real_mouse_pos.x - local_grab_pos.x,
-                                real_mouse_pos.y - local_grab_pos.y,
-                            )
-                        } else {
-                            (
-                                real_mouse_pos.x,
-                                real_mouse_pos.y,
-                                local_grab_pos.x - real_mouse_pos.x,
-                                local_grab_pos.y - real_mouse_pos.y,
-                            )
-                        };
-                        let area = ctx.new_rectangle(
-                            DrawMode::stroke(4.0),
-                            x,
-                            y,
-                            w,
-                            h,
-                            [0.0, 0.0, 0.0, 1.0],
+                        self.graph_renderer.draw_select_box(
+                            &mut ctx,
+                            local_grab_pos,
+                            real_mouse_pos,
                         );
-                        ctx.draw_shape(&area, [0.0, 0.0], None)
                     }
                 }
 
@@ -2096,7 +2014,7 @@ impl Handler for Editor {
                         .draw_field(&mut ctx, &string_searcher.name);
                 }
 
-                ctx.present()
+                self.graph_renderer.present(&mut ctx);
             }
         }
     }

@@ -64,7 +64,12 @@ impl GraphRenderer {
         }
     }
 
-    pub fn resize(&mut self, ctx: &mut Context, width: f32, _height: f32) {
+    pub fn clear(&mut self, ctx: &mut Context, color: [f32; 4]) {
+        ctx.clear(color);
+    }
+
+    pub fn resize(&mut self, ctx: &mut Context, width: f32, height: f32) {
+        ctx.resize(width, height);
         self.top = ctx.new_rectangle(
             DrawMode::fill(),
             0.0,
@@ -103,6 +108,29 @@ impl GraphRenderer {
         )
     }
 
+    pub fn draw_arrow(
+        &mut self,
+        ctx: &mut Context,
+        from: Vector2<f32>,
+        to: Vector2<f32>,
+        offset: Vector2<f32>,
+        to_transition: bool,
+    ) {
+        if from != to {
+            let line = ctx.new_line(
+                from.into(),
+                to.into(),
+                4.0,
+                if to_transition {
+                    [1.0, 0.5, 0.0, 1.0]
+                } else {
+                    [0.0, 0.5, 1.0, 1.0]
+                },
+            );
+            ctx.draw_shape(&line, offset.into(), None);
+        }
+    }
+
     pub fn mark_place(&mut self, ctx: &mut Context, pos: Vector2<f32>) {
         ctx.draw_shape(&self.circle_marked, pos.into(), None)
     }
@@ -114,5 +142,34 @@ impl GraphRenderer {
     pub fn draw_field(&mut self, ctx: &mut Context, text: &Text) {
         ctx.draw_shape(&self.top, [0.0, 0.0], None);
         ctx.draw_text(text, [0.0, 0.0], None);
+    }
+
+    pub fn draw_select_box(
+        &mut self,
+        ctx: &mut Context,
+        corner1: Vector2<f32>,
+        corner2: Vector2<f32>,
+    ) {
+        let (x, y, w, h) = if corner1.y < corner2.y {
+            (
+                corner1.x,
+                corner1.y,
+                corner2.x - corner1.x,
+                corner2.y - corner1.y,
+            )
+        } else {
+            (
+                corner2.x,
+                corner2.y,
+                corner1.x - corner2.x,
+                corner1.y - corner2.y,
+            )
+        };
+        let area = ctx.new_rectangle(DrawMode::stroke(4.0), x, y, w, h, [0.0, 0.0, 0.0, 1.0]);
+        ctx.draw_shape(&area, [0.0, 0.0], None)
+    }
+
+    pub fn present(&mut self, ctx: &mut Context) {
+        ctx.present()
     }
 }
