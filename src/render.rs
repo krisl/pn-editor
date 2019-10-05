@@ -33,7 +33,7 @@ impl Text {
 }
 
 pub struct Context<'a> {
-    pub ggez: &'a mut ggez::Context,
+    ggez: &'a mut ggez::Context,
 }
 
 impl Context<'_> {
@@ -96,6 +96,7 @@ impl Context<'_> {
 }
 
 pub enum HandlerEvent<'a> {
+    Init,
     Resize { width: f32, height: f32 },
     Key { keycode: KeyCode, down: bool },
     TextInput(char),
@@ -209,7 +210,7 @@ impl<T: Handler> EventHandler for HandlerWrapper<T> {
     }
 }
 
-pub fn context(
+fn context(
     width: f32,
     height: f32,
     app_name: &'static str,
@@ -225,6 +226,10 @@ pub fn context(
         .expect("Build")
 }
 
-pub fn start<H: Handler>(handler: H, mut ctx: ggez::Context, mut event_loop: EventsLoop) {
+pub fn start<H: Handler>(handler: H, w: f32, h: f32) {
+    let (mut ctx, mut event_loop) = context(w, h, "Petri netidor", "porky11");
+    let ctx0 = Context { ggez: &mut ctx };
+    let mut handler = handler;
+    handler.handle(ctx0, HandlerEvent::Init);
     event::run(&mut ctx, &mut event_loop, &mut HandlerWrapper(handler)).expect("Execution");
 }

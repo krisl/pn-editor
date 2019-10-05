@@ -28,8 +28,7 @@ const B: usize = 0x40;
 const H: usize = 9 * 60;
 
 fn main() {
-    let (mut ctx, event_loop) = context(W as f32, H as f32, "Petri netidor", "porky11");
-    let mut editor = Editor::new(Context { ggez: &mut ctx });
+    let mut editor = Editor::new();
     let mut args = std::env::args();
     args.next();
     if let Some(arg) = args.next() {
@@ -37,7 +36,7 @@ fn main() {
         editor.save_path = true;
         editor.load_net();
     }
-    start(editor, ctx, event_loop);
+    start(editor, W as f32, H as f32);
 }
 
 fn ending_less_path(path: String) -> String {
@@ -205,7 +204,6 @@ struct Editor {
     place_nodes: Vec<Option<Node>>,
     transition_nodes: Vec<Option<Node>>,
     window_size: Vector2<f32>,
-    graph_renderer: GraphRenderer,
     edit: EditList,
     static_edit: EditList,
     grab: Option<Grab>,
@@ -225,10 +223,11 @@ struct Editor {
     string_searcher: Option<StringSearcher>,
     changes: bool,
     zoom: f32,
+    graph_renderer: Option<GraphRenderer>,
 }
 
 impl Editor {
-    fn new(mut ctx: Context) -> Editor {
+    fn new() -> Editor {
         let net = Net::new();
 
         let place_nodes = Vec::new();
@@ -240,7 +239,6 @@ impl Editor {
             place_nodes,
             transition_nodes,
             window_size: Vector2::new(W as f32, H as f32),
-            graph_renderer: GraphRenderer::new(&mut ctx),
             edit: EditList::new(),
             static_edit: EditList::new(),
             grab: None,
@@ -260,6 +258,7 @@ impl Editor {
             clipboard: ClipboardContext::new().unwrap(),
             changes: false,
             zoom: 1.0,
+            graph_renderer: None,
         }
     }
 
@@ -1402,10 +1401,14 @@ impl Handler for Editor {
     fn handle(&mut self, mut ctx: Context, event: HandlerEvent) {
         use HandlerEvent::*;
         match event {
+            Init => self.graph_renderer = Some(GraphRenderer::new(&mut ctx)),
             Resize { width, height } => {
                 self.window_size = Vector2::new(width, height);
                 let size = self.window_size * self.zoom;
-                self.graph_renderer.resize(&mut ctx, size.x, size.y);
+                self.graph_renderer
+                    .as_mut()
+                    .unwrap()
+                    .resize(&mut ctx, size.x, size.y);
             }
             Key {
                 keycode,
@@ -1542,7 +1545,10 @@ impl Handler for Editor {
                 self.view_offset = self.view_offset * 2.0 - self.relative_mouse_pos();
 
                 let size = self.window_size * self.zoom;
-                self.graph_renderer.resize(&mut ctx, size.x, size.y);
+                self.graph_renderer
+                    .as_mut()
+                    .unwrap()
+                    .resize(&mut ctx, size.x, size.y);
             }
             MouseClick {
                 button,
@@ -1778,7 +1784,7 @@ impl Handler for Editor {
                     [0.5, 0.5, 0.25, 1.0]
                 };
 
-                self.graph_renderer.clear(&mut ctx, color);
+                self.graph_renderer.as_mut().unwrap().clear(&mut ctx, color);
 
                 match self.view_mode {
                     ViewMode::Actions => {
@@ -1819,7 +1825,7 @@ impl Handler for Editor {
                                         &mut self.transition_nodes[*tid as usize]
                                     {
                                         next_offset += next_node.pos - node.pos;
-                                        self.graph_renderer.draw_arrow(
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
                                             &mut ctx,
                                             node_pos,
                                             next_node.pos,
@@ -1834,7 +1840,7 @@ impl Handler for Editor {
                                         &mut self.transition_nodes[*tid as usize]
                                     {
                                         prev_offset += prev_node.pos - node_pos;
-                                        self.graph_renderer.draw_arrow(
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
                                             &mut ctx,
                                             prev_node.pos,
                                             node_pos,
@@ -1883,7 +1889,7 @@ impl Handler for Editor {
                                 for pid in transition.next() {
                                     if let Some(next_node) = &mut self.place_nodes[*pid as usize] {
                                         next_offset += next_node.pos - node.pos;
-                                        self.graph_renderer.draw_arrow(
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
                                             &mut ctx,
                                             node_pos,
                                             next_node.pos,
@@ -1896,7 +1902,7 @@ impl Handler for Editor {
                                 for pid in transition.prev() {
                                     if let Some(prev_node) = &mut self.place_nodes[*pid as usize] {
                                         prev_offset += prev_node.pos - node_pos;
-                                        self.graph_renderer.draw_arrow(
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
                                             &mut ctx,
                                             prev_node.pos,
                                             node_pos,
@@ -1919,7 +1925,7 @@ impl Handler for Editor {
                                         let vp = (next_node.pos - node.pos).normalize();
                                         let apos = Vector2::new(-vp.y, vp.x) * 4.0;
 
-                                        self.graph_renderer.draw_arrow(
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
                                             &mut ctx,
                                             node.pos,
                                             next_node.pos,
@@ -1936,7 +1942,7 @@ impl Handler for Editor {
                                         let vp = (prev_node.pos - node.pos).normalize();
                                         let apos = Vector2::new(vp.y, -vp.x) * 4.0;
 
-                                        self.graph_renderer.draw_arrow(
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
                                             &mut ctx,
                                             prev_node.pos,
                                             node.pos,
@@ -1954,7 +1960,7 @@ impl Handler for Editor {
                     for (index, node) in self.place_nodes.iter().enumerate() {
                         if let Some(node) = node {
                             let count = self.token_count(index);
-                            self.graph_renderer.draw_place(
+                            self.graph_renderer.as_mut().unwrap().draw_place(
                                 &mut ctx,
                                 node.pos - self.view_offset,
                                 &node.name,
@@ -1967,7 +1973,7 @@ impl Handler for Editor {
                 if self.view_mode != ViewMode::State {
                     for node in self.transition_nodes.iter() {
                         if let Some(node) = node {
-                            self.graph_renderer.draw_transition(
+                            self.graph_renderer.as_mut().unwrap().draw_transition(
                                 &mut ctx,
                                 node.pos - self.view_offset,
                                 &node.name,
@@ -1980,6 +1986,8 @@ impl Handler for Editor {
                     for pid in &self.edit.pids {
                         if let Some(node) = &self.place_nodes[*pid as usize] {
                             self.graph_renderer
+                                .as_mut()
+                                .unwrap()
                                 .mark_place(&mut ctx, node.pos - self.view_offset);
                         }
                     }
@@ -1988,6 +1996,8 @@ impl Handler for Editor {
                     for tid in &self.edit.tids {
                         if let Some(node) = &self.transition_nodes[*tid as usize] {
                             self.graph_renderer
+                                .as_mut()
+                                .unwrap()
                                 .mark_transition(&mut ctx, node.pos - self.view_offset);
                         }
                     }
@@ -2001,7 +2011,7 @@ impl Handler for Editor {
                     if grab_kind == GrabKind::Select {
                         let local_grab_pos = grab_pos - self.view_offset;
                         let real_mouse_pos = self.mouse_pos * self.zoom;
-                        self.graph_renderer.draw_select_box(
+                        self.graph_renderer.as_mut().unwrap().draw_select_box(
                             &mut ctx,
                             local_grab_pos,
                             real_mouse_pos,
@@ -2011,10 +2021,12 @@ impl Handler for Editor {
 
                 if let Some(string_searcher) = &self.string_searcher {
                     self.graph_renderer
+                        .as_mut()
+                        .unwrap()
                         .draw_field(&mut ctx, &string_searcher.name);
                 }
 
-                self.graph_renderer.present(&mut ctx);
+                self.graph_renderer.as_mut().unwrap().present(&mut ctx);
             }
         }
     }
