@@ -197,6 +197,24 @@ struct StateInfo {
     state_path: String,
     save_path: bool,
     changes: bool,
+    callables: Vec<(bool, bool)>,
+}
+
+impl StateInfo {
+    fn update_state(&mut self, state: &mut State) {
+        for added in state.added_transitions(true).iter() {
+            self.callables[*added as usize].0 = true;
+        }
+        for removed in state.removed_transitions(true).iter() {
+            self.callables[*removed as usize].0 = false;
+        }
+        for added in state.added_transitions(false).iter() {
+            self.callables[*added as usize].1 = true;
+        }
+        for removed in state.removed_transitions(false).iter() {
+            self.callables[*removed as usize].1 = false;
+        }
+    }
 }
 
 struct Editor {
@@ -230,14 +248,10 @@ impl Editor {
     fn new() -> Editor {
         let net = Net::new();
 
-        let place_nodes = Vec::new();
-
-        let transition_nodes = Vec::new();
-
         Editor {
             net: net.dynamic(),
-            place_nodes,
-            transition_nodes,
+            place_nodes: Vec::new(),
+            transition_nodes: Vec::new(),
             window_size: Vector2::new(W as f32, H as f32),
             edit: EditList::new(),
             static_edit: EditList::new(),
@@ -337,6 +351,9 @@ impl Editor {
             self.transition_nodes[tid as usize] = new_node;
         } else {
             self.transition_nodes.push(new_node);
+            for info in &mut self.state_infos {
+                info.callables.push((false, false));
+            }
         }
         NodeId {
             kind: NodeKind::Transition,
@@ -475,15 +492,18 @@ impl Editor {
         }
         self.simulated_color();
         if let Simulated(net) = &mut self.net {
-            if net.states().is_empty() {
-                net.add_state();
-                self.state_infos.push(StateInfo {
-                    state_path: "examples/example".to_string(),
-                    save_path: false,
-                    changes: false,
-                });
-            }
+            net.add_state();
+            let mut info = StateInfo {
+                state_path: "examples/example".to_string(),
+                save_path: false,
+                changes: false,
+                callables: (0..net.transition_count)
+                    .map(|_index| (false, false))
+                    .collect(),
+            };
             self.simulation = 0;
+            info.update_state(&mut net.states_mut()[0]);
+            self.state_infos.push(info);
         } else {
             self.state_infos = Vec::new();
         }
@@ -1513,12 +1533,17 @@ impl Handler for Editor {
                             if let DynamicNet::Simulated(net) = &mut self.net {
                                 net.add_state();
                                 let new_index = net.states().len() - 1;
-                                self.state_infos.push(StateInfo {
+                                let mut info = StateInfo {
                                     state_path: format!("examples/example{}", new_index),
                                     save_path: false,
                                     changes: false,
-                                });
+                                    callables: (0..net.transition_count)
+                                        .map(|_index| (false, false))
+                                        .collect(),
+                                };
                                 self.simulation = new_index;
+                                info.update_state(&mut net.states_mut()[new_index]);
+                                self.state_infos.push(info);
                             }
                         }
                         C => {
@@ -1621,6 +1646,7 @@ impl Handler for Editor {
                             for (i, id) in fire.transitions.iter().enumerate() {
                                 if *id == node_id.index {
                                     fire.finish(i as u32);
+                                    info.update_state(state);
                                     break;
                                 }
                             }
@@ -2015,12 +2041,20 @@ impl Handler for Editor {
                 if self.view_mode != ViewMode::State {
                     for (index, node) in self.transition_nodes.iter().enumerate() {
                         if let Some(node) = node {
+                            let (forward, backwards) = if let Some(_) = self.net.simulated() {
+                                let info = &self.state_infos[self.simulation];
+                                info.callables[index]
+                            } else {
+                                (false, false)
+                            };
                             self.graph_renderer.as_mut().unwrap().draw_transition(
                                 frame,
                                 node.pos - self.view_offset,
                                 default_font,
                                 &node.name,
                                 self.edit.tids.contains(&(index as u32)),
+                                forward,
+                                backwards,
                             );
                         }
                     }

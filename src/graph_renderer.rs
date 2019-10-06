@@ -125,10 +125,30 @@ impl GraphRenderer {
         font: &nanovg::Font<'_>,
         name: &Text,
         marked: bool,
+        forward: bool,
+        backwards: bool,
     ) {
         let pos = pos / self.zoom;
         frame.path(
             |path| {
+                let (start_color, end_color) = match (forward, backwards) {
+                    (true, true) => (
+                        Color::from_rgb(0x60, 0xC0, 0x80),
+                        Color::from_rgb(0x40, 0xA0, 0x60),
+                    ),
+                    (true, false) => (
+                        Color::from_rgb(0xC0, 0xA0, 0x40),
+                        Color::from_rgb(0xE0, 0xC0, 0x60),
+                    ),
+                    (false, true) => (
+                        Color::from_rgb(0x40, 0x80, 0xE0),
+                        Color::from_rgb(0x40, 0x60, 0xA0),
+                    ),
+                    (false, false) => (
+                        Color::from_rgb(0x80, 0xE0, 0xE0),
+                        Color::from_rgb(0xE0, 0xA0, 0xA0),
+                    ),
+                };
                 let xmin = pos.x - WSIZE / 2.0 / self.zoom;
                 let ymin = pos.y - HSIZE / 2.0 / self.zoom;
                 let xmax = pos.x + WSIZE / 2.0 / self.zoom;
@@ -138,8 +158,8 @@ impl GraphRenderer {
                     Gradient::Linear {
                         start: (xmin, ymin),
                         end: (xmax, ymax),
-                        start_color: Color::from_rgb(0x80, 0xE0, 0xE0),
-                        end_color: Color::from_rgb(0xE0, 0xA0, 0xA0),
+                        start_color,
+                        end_color,
                     },
                     Default::default(),
                 );
