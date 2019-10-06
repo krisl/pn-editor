@@ -1641,11 +1641,11 @@ impl Handler for Editor {
                                 state.reverse();
                             }
                             let info = &mut self.state_infos[self.simulation];
-                            info.changes = true;
                             let fire = state.fire();
                             for (i, id) in fire.transitions.iter().enumerate() {
                                 if *id == node_id.index {
                                     fire.finish(i as u32);
+                                    info.changes = true;
                                     info.update_state(state);
                                     break;
                                 }
