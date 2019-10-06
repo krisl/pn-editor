@@ -192,22 +192,30 @@ impl GraphRenderer {
         frame: &nanovg::Frame,
         from: Vector2<f32>,
         to: Vector2<f32>,
-        to_transition: bool,
+        from_place: bool,
+        to_point: bool,
     ) {
         let from = from / self.zoom;
         let to = to / self.zoom;
         frame.path(
             |path| {
-                let (start_color, end_color) = if to_transition {
+                let (start_color, end_color) = if to_point {
                     (
-                        Color::from_rgb(0xFF, 0x80, 0x00),
-                        Color::from_rgb(0x40, 0xC0, 0x40),
+                        Color::new(0.0, 0.0, 0.0, 0.5),
+                        Color::new(0.0, 0.0, 0.0, 0.5),
                     )
                 } else {
-                    (
-                        Color::from_rgb(0x40, 0xC0, 0x40),
-                        Color::from_rgb(0x00, 0x80, 0xFF),
-                    )
+                    if from_place {
+                        (
+                            Color::from_rgb(0xFF, 0x80, 0x00),
+                            Color::from_rgb(0x40, 0xC0, 0x40),
+                        )
+                    } else {
+                        (
+                            Color::from_rgb(0x40, 0xC0, 0x40),
+                            Color::from_rgb(0x00, 0x80, 0xFF),
+                        )
+                    }
                 };
                 let dv = to - from;
                 let poffset = dv.normalize() * RAD / self.zoom;
@@ -230,18 +238,22 @@ impl GraphRenderer {
                         },
                     )
                 } / 2.0;
-                let (from_offset, to_offset) = if to_transition {
+                let (from_offset, to_offset) = if from_place {
                     (poffset, toffset)
                 } else {
                     (toffset, poffset)
                 };
                 let from = from + from_offset;
-                let to = to - to_offset;
+                let to = if to_point { to } else { to - to_offset };
                 let mag = (to - from).norm();
                 let from2 = from + from_offset.normalize() * mag / 3.0;
                 let to2 = to - to_offset.normalize() * mag / 3.0;
                 path.move_to((from.x, from.y));
-                path.cubic_bezier_to((to.x, to.y), (from2.x, from2.y), (to2.x, to2.y));
+                if to_point {
+                    path.quad_bezier_to((to.x, to.y), (from2.x, from2.y));
+                } else {
+                    path.cubic_bezier_to((to.x, to.y), (from2.x, from2.y), (to2.x, to2.y));
+                }
                 path.stroke(
                     Gradient::Linear {
                         start: (from.x, from.y),

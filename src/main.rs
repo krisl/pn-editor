@@ -1846,6 +1846,7 @@ impl Handler for Editor {
                                             node_pos + offset,
                                             next_node.pos + offset,
                                             true,
+                                            false,
                                         );
                                     }
                                 }
@@ -1859,6 +1860,7 @@ impl Handler for Editor {
                                             frame,
                                             prev_node.pos + offset,
                                             node_pos + offset,
+                                            false,
                                             false,
                                         );
                                     }
@@ -1910,6 +1912,7 @@ impl Handler for Editor {
                                             node_pos + offset,
                                             next_node.pos + offset,
                                             false,
+                                            false,
                                         );
                                     }
                                 }
@@ -1922,6 +1925,7 @@ impl Handler for Editor {
                                             prev_node.pos + offset,
                                             node_pos + offset,
                                             true,
+                                            false,
                                         );
                                     }
                                 }
@@ -1946,6 +1950,7 @@ impl Handler for Editor {
                                             node.pos + offset,
                                             next_node.pos + offset,
                                             true,
+                                            false,
                                         );
                                     }
                                 }
@@ -1963,6 +1968,7 @@ impl Handler for Editor {
                                             frame,
                                             prev_node.pos + offset,
                                             node.pos + offset,
+                                            false,
                                             false,
                                         );
                                     }
@@ -1986,6 +1992,24 @@ impl Handler for Editor {
                             );
                         }
                     }
+
+                    if let Some(Grab {
+                        kind: GrabKind::Connect,
+                        ..
+                    }) = self.grab
+                    {
+                        for pid in &self.edit.pids {
+                            let node = &self.place_nodes[*pid as usize].as_ref().unwrap();
+
+                            self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                frame,
+                                node.pos - self.view_offset,
+                                self.mouse_pos * self.zoom,
+                                true,
+                                true,
+                            );
+                        }
+                    }
                 }
 
                 if self.view_mode != ViewMode::State {
@@ -1997,6 +2021,24 @@ impl Handler for Editor {
                                 default_font,
                                 &node.name,
                                 self.edit.tids.contains(&(index as u32)),
+                            );
+                        }
+                    }
+
+                    if let Some(Grab {
+                        kind: GrabKind::Connect,
+                        ..
+                    }) = self.grab
+                    {
+                        for tid in &self.edit.tids {
+                            let node = &self.transition_nodes[*tid as usize].as_ref().unwrap();
+
+                            self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                frame,
+                                node.pos - self.view_offset,
+                                self.mouse_pos * self.zoom,
+                                false,
+                                true,
                             );
                         }
                     }
