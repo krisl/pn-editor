@@ -77,8 +77,7 @@ enum GrabKind {
 
 impl Node {
     fn new(pos: Vector2<f32>, name: String) -> Node {
-        let mut name = Text::new(name);
-        name.limit_region(WSIZE, HSIZE);
+        let name = Text::new(name);
         Node {
             pos,
             vel: Vector2::new(0.0, 0.0),

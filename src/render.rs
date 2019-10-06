@@ -5,7 +5,6 @@ impl Text {
         Text(name)
     }
 
-    pub fn limit_region(&mut self, _w: f32, _h: f32) {}
     pub fn text(&self) -> &String {
         &self.0
     }
