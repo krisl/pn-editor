@@ -74,8 +74,12 @@ pub fn start<T: Handler>(mut handler: T, w: u32, h: u32) {
         .build()
         .expect("Initialization of NanoVG failed!");
 
-    let default_font = &Font::from_file(&context, "Default", "resources/FreeMono.ttf")
-        .expect("Failed to load font 'FreeMono.ttf'");
+    let default_font = &Font::from_file(
+        &context,
+        "Default",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/resources/FreeMono.ttf"),
+    )
+    .expect("Failed to load font 'FreeMono.ttf'");
 
     let mut running = true;
 
