@@ -534,7 +534,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 
 [[package]]
 name = "pn-editor"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "copypasta 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "gl 0.10.0 (registry+https://github.com/rust-lang/crates.io-index)",
