@@ -1799,11 +1799,12 @@ impl Handler for Editor {
                                 }
                             }
                         } {
-                            self.view_vel =
-                                -(Vector2::new(self.window_size.x / 2.0, self.window_size.y / 2.0)
-                                    + self.view_offset
-                                    - goal_pos)
-                                    / F;
+                            self.view_vel = -(Vector2::new(
+                                self.window_size.x / 2.0 * self.zoom,
+                                self.window_size.y / 2.0 * self.zoom,
+                            ) + self.view_offset
+                                - goal_pos)
+                                / F;
                         }
                     }
                 }
