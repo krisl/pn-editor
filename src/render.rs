@@ -55,11 +55,10 @@ use nanovg::Font;
 pub fn start<T: Handler>(mut handler: T, w: u32, h: u32) {
     let mut events_loop = glutin::EventsLoop::new();
     let window = glutin::WindowBuilder::new()
-        .with_title("Glutin NanoVG")
+        .with_title("Petri Netidor")
         .with_dimensions(w, h);
     let context = glutin::ContextBuilder::new()
-        .with_vsync(true)
-        .with_multisampling(4)
+        .with_vsync(false)
         .with_srgb(false);
     let gl_window = glutin::GlWindow::new(window, context, &events_loop).unwrap();
 
