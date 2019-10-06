@@ -337,6 +337,8 @@ impl GraphRenderer {
         corner1: Vector2<f32>,
         corner2: Vector2<f32>,
     ) {
+        let corner1 = corner1 / self.zoom;
+        let corner2 = corner2 / self.zoom;
         let (x, y, w, h) = if corner1.y < corner2.y {
             (
                 corner1.x,
