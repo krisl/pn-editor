@@ -916,7 +916,7 @@ impl Editor {
             if let Some(path) = open_file_dialog(
                 "Choose a file to load",
                 &self.net_path,
-                Some((&["*.pns", "*.pnl", "*.pnk", "*.pnk"], "Petri net files")),
+                Some((&["*.pns", "*.pnl", "*.pnk", "*.pnkp"], "Petri net files")),
             ) {
                 self.net_path = ending_less_path(path);
                 self.load_net()
