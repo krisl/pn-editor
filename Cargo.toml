@@ -11,11 +11,11 @@ readme = "README.md"
 [dependencies]
 nanovg = { version = "1.0.2", features = ["gl3"] }
 glutin = "0.16.0"
-gl = "0.10.0"
+gl = "0.14.0"
 nalgebra = { version = "0.18", features = ["mint"]}
 tinyfiledialogs = "3.3.6"
 copypasta = "0.6.0"
-pns = { version = "0.5.0", features = ["static-build"] }
+pns = { version = "0.5.2", features = ["static-build"] }
 #pns = { git = "https://gitlab.com/porky11/pnrs", features = ["static-build"] }
 #pns = { path = "../pnrs", features = ["static-build"] }
 #pns = { path = "../pnrs"}
