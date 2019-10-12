@@ -1,22 +1,20 @@
 [package]
-name = "pn-editor"
-description = "A powerful program to view, edit and simulate petri nets"
+name = "vngine"
+description = "A visual novel engine based on petri nets"
 license = "MIT OR Apache-2.0"
-version = "0.4.3"
+version = "0.1.0"
 authors = ["porky11 <Krapohl.f@gmx.de>"]
 edition = "2018"
-repository = "https://gitlab.com/porky11/pn-editor"
+repository = "https://gitlab.com/porky11/vngine-rs"
 readme = "README.md"
 
 [dependencies]
+pns = "0.5.2"
+sylasteven = "0.1.1"
 nanovg = { version = "1.0.2", features = ["gl3"] }
 glutin = "0.16.0"
-gl = "0.14.0"
+gl = "0.10.0"
 nalgebra = { version = "0.18", features = ["mint"]}
 tinyfiledialogs = "3.3.6"
 copypasta = "0.6.0"
-pns = { version = "0.5.2", features = ["static-build"] }
-#pns = { git = "https://gitlab.com/porky11/pnrs", features = ["static-build"] }
-#pns = { path = "../pnrs", features = ["static-build"] }
-#pns = { path = "../pnrs"}
 

@@ -1,1 +1,25 @@
-pub use crate::render::{start, Handler, HandlerEvent, KeyCode, MouseButton, Text};
+use crate::systems::{input::InputEvent, render::RenderEvent, update::UpdateEvent};
+
+pub enum SystemEvent {
+    Input(InputEvent),
+    Render(RenderEvent),
+    Update,
+}
+
+impl From<InputEvent> for SystemEvent {
+    fn from(event: InputEvent) -> Self {
+        Self::Input(event)
+    }
+}
+
+impl From<RenderEvent> for SystemEvent {
+    fn from(event: RenderEvent) -> Self {
+        Self::Render(event)
+    }
+}
+
+impl From<UpdateEvent> for SystemEvent {
+    fn from(_event: UpdateEvent) -> Self {
+        Self::Update
+    }
+}

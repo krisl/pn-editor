@@ -1,0 +1,2114 @@
+use crate::helpers::{
+    ending_less_path,
+    graph_renderer::{consts::*, GraphRenderer},
+};
+
+use crate::systems::input::{KeyCode, MouseButton};
+
+use crate::state::GlobalState;
+
+use nalgebra::Vector2;
+
+use crate::events::SystemEvent;
+use crate::systems::{input::InputEvent, render::RenderEvent};
+
+use engine::{Change, Layer};
+
+use tinyfiledialogs::{
+    message_box_yes_no, open_file_dialog, save_file_dialog_with_filter, MessageBoxIcon, YesNo,
+};
+
+use copypasta::{ClipboardContext, ClipboardProvider};
+
+use pns::{DynamicNet, Net, SafeNet, SimulatedNet, State};
+
+use std::{
+    collections::HashMap,
+    fs::File,
+    io::{BufRead, BufReader, Write},
+};
+
+const W: usize = 16 * 60;
+const B: usize = 0x40;
+const H: usize = 9 * 60;
+
+struct Node {
+    pos: Vector2<f32>,
+    vel: Vector2<f32>,
+    name: String,
+}
+
+#[derive(PartialEq, Copy, Clone)]
+enum MoveType {
+    Nodes,
+    View,
+}
+
+#[derive(PartialEq, Copy, Clone)]
+enum GrabKind {
+    Move(MoveType),
+    Connect,
+    Select,
+}
+
+impl Node {
+    fn new(pos: Vector2<f32>, name: String) -> Node {
+        Node {
+            pos,
+            vel: Vector2::new(0.0, 0.0),
+            name,
+        }
+    }
+}
+
+mod edit_list {
+    #[derive(PartialEq, Copy, Clone)]
+    pub enum NodeKind {
+        Transition,
+        Place,
+    }
+
+    #[derive(Copy, Clone, PartialEq)]
+    pub struct NodeId {
+        pub kind: NodeKind,
+        pub index: u32,
+    }
+
+    pub struct EditList {
+        pub tids: Vec<u32>,
+        pub pids: Vec<u32>,
+    }
+
+    impl EditList {
+        pub fn new() -> EditList {
+            EditList {
+                pids: Vec::new(),
+                tids: Vec::new(),
+            }
+        }
+
+        pub fn is_empty(&self) -> bool {
+            self.pids.is_empty() && self.tids.is_empty()
+        }
+
+        pub fn clear(&mut self) {
+            self.pids.clear();
+            self.tids.clear();
+        }
+
+        pub fn add(&mut self, node: NodeId) {
+            use NodeKind::*;
+            match node.kind {
+                Place => self.pids.push(node.index),
+                Transition => self.tids.push(node.index),
+            }
+        }
+
+        pub fn contains(&mut self, node: &NodeId) -> bool {
+            use NodeKind::*;
+            match node.kind {
+                Place => self.pids.contains(&node.index),
+                Transition => self.tids.contains(&node.index),
+            }
+        }
+
+        pub fn remove_node(&mut self, node_id: NodeId) {
+            use NodeKind::*;
+            match node_id.kind {
+                Place => {
+                    for (i, node) in self.pids.iter().enumerate() {
+                        if *node == node_id.index {
+                            self.pids.remove(i);
+                            break;
+                        }
+                    }
+                }
+                Transition => {
+                    for (i, node) in self.tids.iter().enumerate() {
+                        if *node == node_id.index {
+                            self.tids.remove(i);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        pub fn merge_into(&mut self, other: EditList) {
+            let EditList { pids, tids } = other;
+            for pid in pids {
+                self.pids.push(pid);
+            }
+            for tid in tids {
+                self.tids.push(tid);
+            }
+        }
+    }
+}
+
+use edit_list::{EditList, NodeId, NodeKind};
+
+struct Grab {
+    kind: GrabKind,
+    pos: Vector2<f32>,
+}
+
+#[derive(PartialEq)]
+enum ViewMode {
+    Default,
+    State,
+    Actions,
+}
+
+struct StringSearcher {
+    name: String,
+    index: Option<NodeId>,
+    pids: Vec<u32>,
+    tids: Vec<u32>,
+}
+
+struct StateInfo {
+    state_path: String,
+    save_path: bool,
+    changes: bool,
+    callables: Vec<(bool, bool)>,
+}
+
+impl StateInfo {
+    fn update_state(&mut self, state: &mut State) {
+        for added in state.added_transitions(true).iter() {
+            self.callables[*added as usize].0 = true;
+        }
+        for removed in state.removed_transitions(true).iter() {
+            self.callables[*removed as usize].0 = false;
+        }
+        for added in state.added_transitions(false).iter() {
+            self.callables[*added as usize].1 = true;
+        }
+        for removed in state.removed_transitions(false).iter() {
+            self.callables[*removed as usize].1 = false;
+        }
+    }
+}
+
+pub struct Editor {
+    net: DynamicNet,
+    place_nodes: Vec<Option<Node>>,
+    transition_nodes: Vec<Option<Node>>,
+    window_size: Vector2<f32>,
+    edit: EditList,
+    static_edit: EditList,
+    grab: Option<Grab>,
+    multi: bool,
+    create: bool,
+    remove: bool,
+    pull: bool,
+    view_mode: ViewMode,
+    pub net_path: String,
+    pub save_path: bool,
+    state_infos: Vec<StateInfo>,
+    simulation: usize,
+    mouse_pos: Vector2<f32>,
+    view_offset: Vector2<f32>,
+    view_vel: Vector2<f32>,
+    clipboard: ClipboardContext,
+    string_searcher: Option<StringSearcher>,
+    changes: bool,
+    zoom: f32,
+    graph_renderer: Option<GraphRenderer>,
+}
+
+impl Editor {
+    pub fn new() -> Editor {
+        let net = Net::new();
+        let graph_renderer = Some(GraphRenderer::new());
+
+        Editor {
+            net: net.dynamic(),
+            place_nodes: Vec::new(),
+            transition_nodes: Vec::new(),
+            window_size: Vector2::new(W as f32, H as f32),
+            edit: EditList::new(),
+            static_edit: EditList::new(),
+            grab: None,
+            multi: false,
+            create: false,
+            remove: false,
+            pull: false,
+            view_mode: ViewMode::Default,
+            net_path: "examples/example".to_string(),
+            state_infos: Vec::new(),
+            save_path: false,
+            simulation: 0,
+            mouse_pos: Vector2::new(0.0, 0.0),
+            view_vel: Vector2::new(0.0, 0.0),
+            view_offset: Vector2::new(0.0, 0.0),
+            string_searcher: None,
+            clipboard: ClipboardContext::new().unwrap(),
+            changes: false,
+            zoom: 1.0,
+            graph_renderer,
+        }
+    }
+
+    // helpers
+
+    fn reset<Net: SafeNet, T: IntoIterator<Item = String>, U: IntoIterator<Item = String>>(
+        &mut self,
+        net: Net,
+        names: T,
+        place_names: U,
+    ) {
+        let mut names = names.into_iter();
+        let mut place_names = place_names.into_iter();
+        let places = net.places();
+        let mut place_nodes = Vec::with_capacity(places.len());
+
+        let transitions = net.transitions();
+        let mut transition_nodes = Vec::with_capacity(transitions.len());
+
+        let r = self.window_size.x as usize - B;
+
+        for i in 0..net.places().len() {
+            let name = place_names.next().unwrap_or(String::new());
+            let node = Node::new(
+                Vector2::new(
+                    (B + i * 0x100 % r) as f32,
+                    (B + i * 0x100 / r * 0x40) as f32,
+                ),
+                name,
+            );
+            place_nodes.push(Some(node));
+        }
+
+        for i in 0..net.transitions().len() {
+            let name = names.next().unwrap_or(if i == 0 {
+                "Intro".to_string()
+            } else {
+                format!("Act {}", i)
+            });
+            let node = Node::new(
+                Vector2::new(
+                    (B + (0x80 + i * 0x100) % r) as f32,
+                    (B + (0x80 + i * 0x100) / r * 0x40) as f32,
+                ),
+                name,
+            );
+            transition_nodes.push(Some(node));
+        }
+
+        self.net = net.dynamic();
+
+        self.state_infos = Vec::new();
+        self.zoom = 1.0;
+        if let Some(graph_renderer) = self.graph_renderer.as_mut() {
+            graph_renderer.zoom = 1.0;
+        }
+
+        self.place_nodes = place_nodes;
+        self.transition_nodes = transition_nodes;
+        self.edit = EditList::new();
+        self.view_offset = Vector2::new(0.0, 0.0);
+
+        self.simulation = 0;
+        self.changes = false;
+    }
+
+    fn add_transition(&mut self, tid: u32, pos: Vector2<f32>, name: Option<String>) -> NodeId {
+        self.changes = true;
+        let name = if let Some(name) = name {
+            name
+        } else {
+            if tid == 0 {
+                "Intro".to_string()
+            } else {
+                format!("Act {}", tid)
+            }
+        };
+        let new_node = Some(Node::new(pos, name));
+        if tid < self.transition_nodes.len() as u32 {
+            self.transition_nodes[tid as usize] = new_node;
+        } else {
+            self.transition_nodes.push(new_node);
+            for info in &mut self.state_infos {
+                info.callables.push((false, false));
+            }
+        }
+        NodeId {
+            kind: NodeKind::Transition,
+            index: tid,
+        }
+    }
+
+    fn add_place(&mut self, pid: u32, pos: Vector2<f32>, name: Option<String>) -> NodeId {
+        self.changes = true;
+        let new_node = Some(Node::new(
+            pos,
+            if let Some(name) = name {
+                name
+            } else {
+                String::new()
+            },
+        ));
+        if pid < self.place_nodes.len() as u32 {
+            self.place_nodes[pid as usize] = new_node;
+        } else {
+            self.place_nodes.push(new_node);
+        }
+        NodeId {
+            kind: NodeKind::Place,
+            index: pid,
+        }
+    }
+
+    fn click_info(&mut self, pos: Vector2<f32>) -> Option<NodeId> {
+        if self.view_mode != ViewMode::State {
+            for (id, node) in self.transition_nodes.iter().enumerate().rev() {
+                if let Some(node) = node {
+                    if node.pos.x - WSIZE / 2.0 < pos.x
+                        && pos.x < node.pos.x + WSIZE / 2.0
+                        && node.pos.y - HSIZE / 2.0 < pos.y
+                        && pos.y < node.pos.y + HSIZE / 2.0
+                    {
+                        return Some(NodeId {
+                            kind: NodeKind::Transition,
+                            index: id as u32,
+                        });
+                    }
+                }
+            }
+        }
+
+        if self.view_mode != ViewMode::Actions {
+            for (id, node) in self.place_nodes.iter().enumerate().rev() {
+                if let Some(node) = node {
+                    if (node.pos - pos).norm() < RAD {
+                        return Some(NodeId {
+                            kind: NodeKind::Place,
+                            index: id as u32,
+                        });
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn box_info(&mut self) -> Vec<NodeId> {
+        let mut result = Vec::new();
+        if let Some(Grab { pos: grab_pos, .. }) = self.grab {
+            let pos1 = grab_pos;
+            let pos2 = self.relative_mouse_pos();
+            let right = pos1.x.max(pos2.x);
+            let left = pos1.x.min(pos2.x);
+            let top = pos1.y.max(pos2.y);
+            let bottom = pos1.y.min(pos2.y);
+
+            if self.view_mode != ViewMode::State {
+                for (id, node) in self.transition_nodes.iter().enumerate().rev() {
+                    if let Some(node) = node {
+                        if node.pos.x - WSIZE / 2.0 < right
+                            && left < node.pos.x + WSIZE / 2.0
+                            && node.pos.y - HSIZE / 2.0 < top
+                            && bottom < node.pos.y + HSIZE / 2.0
+                        {
+                            result.push(NodeId {
+                                kind: NodeKind::Transition,
+                                index: id as u32,
+                            });
+                        }
+                    }
+                }
+            }
+
+            if self.view_mode != ViewMode::Actions {
+                for (id, node) in self.place_nodes.iter().enumerate().rev() {
+                    if let Some(node) = node {
+                        if node.pos.x - RAD < right
+                            && left < node.pos.x + RAD
+                            && node.pos.y - RAD < top
+                            && bottom < node.pos.y + RAD
+                        {
+                            result.push(NodeId {
+                                kind: NodeKind::Place,
+                                index: id as u32,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        result
+    }
+
+    pub fn simulated_color(&mut self) {
+        let sh = 0.5;
+        let color = if self.is_simulated() {
+            [sh, sh, sh + 1.0 / 8.0, 1.0]
+        } else {
+            [sh, sh, sh - 1.0 / 8.0, 1.0]
+        };
+        unsafe {
+            let [r, g, b, a] = color;
+            gl::ClearColor(r, g, b, a);
+        }
+    }
+
+    fn switch_mode(&mut self) {
+        use DynamicNet::*;
+        if !self.ensure_saved(true) {
+            return;
+        }
+        unsafe {
+            let mut old_net = std::mem::uninitialized();
+            std::mem::swap(&mut self.net, &mut old_net);
+            let mut new_net = match old_net {
+                Default(net) => Simulated(SimulatedNet::new(net)),
+                Simulated(net) => Default(net.release()),
+            };
+            std::mem::swap(&mut self.net, &mut new_net);
+            std::mem::forget(new_net);
+        }
+        self.simulated_color();
+        if let Simulated(net) = &mut self.net {
+            net.add_state();
+            let mut info = StateInfo {
+                state_path: "examples/example".to_string(),
+                save_path: false,
+                changes: false,
+                callables: (0..net.transition_count)
+                    .map(|_index| (false, false))
+                    .collect(),
+            };
+            self.simulation = 0;
+            info.update_state(&mut net.states_mut()[0]);
+            self.state_infos.push(info);
+        } else {
+            self.state_infos = Vec::new();
+        }
+    }
+
+    fn switch_simulation(&mut self) {
+        if let Some(net) = self.net.simulated() {
+            self.simulation += 1;
+            if self.simulation == net.len() {
+                self.simulation = 0;
+            }
+        }
+    }
+
+    fn token_count(&self, index: usize) -> u32 {
+        if let Some(net) = self.net.simulated() {
+            net.states()[self.simulation].token_counts()[index]
+                + self.net.safe().initial_token_counts()[index]
+        } else {
+            self.net.safe().initial_token_counts()[index]
+        }
+    }
+
+    fn is_simulated(&self) -> bool {
+        if let Some(_) = self.net.simulated() {
+            true
+        } else {
+            false
+        }
+    }
+
+    fn relative_mouse_pos(&self) -> Vector2<f32> {
+        self.mouse_pos * self.zoom + self.view_offset
+    }
+
+    // edit
+
+    fn start_nodes(&mut self) {
+        self.changes = true;
+        for pid in &self.edit.pids {
+            let net = self.net.safe_mut();
+            net.start(*pid, 1);
+        }
+    }
+
+    fn remove_nodes(&mut self) {
+        self.changes = true;
+        if self.view_mode != ViewMode::Actions {
+            for pid in &self.edit.pids {
+                self.place_nodes[*pid as usize] = None;
+                self.net.safe_mut().remove_place(*pid);
+            }
+        }
+        if self.view_mode != ViewMode::State {
+            for tid in self.edit.tids.iter() {
+                if let Some(net) = self.net.default_mut() {
+                    net.remove_transition(*tid);
+                    self.transition_nodes[*tid as usize] = None;
+                }
+            }
+        }
+    }
+
+    fn text_input(&mut self, character: char) {
+        fn edit_string(back_multi: bool, text: &mut String, character: char) -> bool {
+            if character.is_alphanumeric() {
+                text.push(character);
+            } else if character.is_whitespace() && character != '\t' {
+                text.push(' ');
+            } else if character == '\x08' {
+                if back_multi {
+                    while let Some(c) = text.pop() {
+                        if !c.is_alphanumeric() {
+                            break;
+                        }
+                    }
+                } else {
+                    text.pop();
+                }
+            } else {
+                return false;
+            }
+            true
+        }
+
+        if character == '\r' || character == '\n' {
+            if let Some(string_searcher) = &mut self.string_searcher {
+                if !self.multi {
+                    self.edit.clear();
+                }
+                if self.create {
+                    for pid in &string_searcher.pids {
+                        if !self.edit.pids.contains(pid) {
+                            self.edit.pids.push(*pid);
+                        }
+                    }
+                    for tid in &string_searcher.tids {
+                        if !self.edit.tids.contains(tid) {
+                            self.edit.tids.push(*tid);
+                        }
+                    }
+                } else {
+                    if let Some(index) = string_searcher.index {
+                        use NodeKind::*;
+                        match index.kind {
+                            Place => {
+                                let pid = string_searcher.pids[index.index as usize];
+                                if !self.edit.pids.contains(&pid) {
+                                    self.edit.pids.push(pid);
+                                }
+                            }
+                            Transition => {
+                                let tid = string_searcher.tids[index.index as usize];
+                                if !self.edit.tids.contains(&tid) {
+                                    self.edit.tids.push(tid);
+                                }
+                            }
+                        }
+                    }
+                }
+                self.string_searcher = None;
+            }
+        } else if character == '\x08' || !self.create {
+            if let Some(string_searcher) = &mut self.string_searcher {
+                if !edit_string(self.create, &mut string_searcher.name, character) {
+                    return;
+                }
+                let subtext = &string_searcher.name;
+                if subtext == "" {
+                    string_searcher.pids.clear();
+                    string_searcher.tids.clear();
+                    string_searcher.index = None;
+                } else {
+                    string_searcher.pids = self
+                        .place_nodes
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(pid, node)| {
+                            if let Some(node) = node {
+                                if node.name.contains(subtext) {
+                                    return Some(pid as u32);
+                                }
+                            }
+                            None
+                        })
+                        .collect();
+                    string_searcher.tids = self
+                        .transition_nodes
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(tid, node)| {
+                            if let Some(node) = node {
+                                if node.name.contains(subtext) {
+                                    return Some(tid as u32);
+                                }
+                            }
+                            None
+                        })
+                        .collect();
+                    match (
+                        string_searcher.pids.is_empty(),
+                        string_searcher.tids.is_empty(),
+                    ) {
+                        (true, true) => string_searcher.index = None,
+                        (true, false) => {
+                            string_searcher.index = Some(NodeId {
+                                kind: NodeKind::Transition,
+                                index: 0,
+                            })
+                        }
+                        (false, true) => {
+                            string_searcher.index = Some(NodeId {
+                                kind: NodeKind::Place,
+                                index: 0,
+                            })
+                        }
+                        (false, false) => {
+                            if let Some(index) = &mut string_searcher.index {
+                                index.index = 0;
+                            } else {
+                                string_searcher.index = Some(NodeId {
+                                    kind: NodeKind::Transition,
+                                    index: 0,
+                                });
+                            }
+                        }
+                    }
+                }
+            } else {
+                for tid in self.edit.tids.iter() {
+                    if let Some(node) = &mut self.transition_nodes[*tid as usize] {
+                        edit_string(self.create, &mut node.name, character);
+                    }
+                }
+                for pid in self.edit.pids.iter() {
+                    if let Some(node) = &mut self.place_nodes[*pid as usize] {
+                        edit_string(self.create, &mut node.name, character);
+                    }
+                }
+            }
+        }
+    }
+
+    fn save(&mut self, force_path: bool) {
+        if self.net.simulated().is_some() {
+            self.reset_press_state();
+            let info = &mut self.state_infos[self.simulation];
+            if !info.save_path || force_path {
+                if let Some(path) = save_file_dialog_with_filter(
+                    "Choose a file to save",
+                    &info.state_path,
+                    &["*.pni"],
+                    "Petri net interactive files",
+                ) {
+                    info.state_path = ending_less_path(path);
+                    self.save_path = true;
+                } else {
+                    return;
+                }
+            }
+            let pni = format!("{}.pni", info.state_path);
+            if let Some(net) = self.net.simulated() {
+                net.states()[self.simulation].save(&pni);
+            }
+            info.changes = false;
+        } else {
+            if !self.save_path || force_path {
+                self.reset_press_state();
+                if let Some(path) = save_file_dialog_with_filter(
+                    "Choose a file to save",
+                    &self.net_path,
+                    &["*.pns", "*.pnl", "*.pnk", "*.pnkp"],
+                    "Petri net files",
+                ) {
+                    self.net_path = ending_less_path(path);
+                    self.save_path = true;
+                } else {
+                    return;
+                }
+            }
+            let pns = format!("{}.pns", self.net_path);
+            let pnk = format!("{}.pnk", self.net_path);
+            let pnkp = format!("{}.pnkp", self.net_path);
+            let pnl = format!("{}.pnl", self.net_path);
+
+            let net = self.net.safe();
+            if let (Ok(mut keys), Ok(mut place_keys), Ok(mut layout)) =
+                (File::create(pnk), File::create(pnkp), File::create(pnl))
+            {
+                net.save(&pns);
+                for node in self.transition_nodes.iter() {
+                    if let Some(node) = node {
+                        let line = &node.name;
+                        let _failed = writeln!(keys, "{}", line);
+                        unsafe {
+                            let _failed =
+                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                        }
+                    } else {
+                        let _failed = writeln!(keys, "");
+                        unsafe {
+                            let _failed =
+                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(0x7FFFFFFFu64));
+                        }
+                    }
+                }
+                for node in self.place_nodes.iter() {
+                    if let Some(node) = node {
+                        let line = &node.name;
+                        let _failed = writeln!(place_keys, "{}", line);
+                        unsafe {
+                            let _failed =
+                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                        }
+                    } else {
+                        let _failed = writeln!(place_keys, "");
+                        unsafe {
+                            let _failed =
+                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(0x7FFFFFFFu64));
+                        }
+                    }
+                }
+                self.changes = false;
+            }
+        }
+    }
+
+    fn ensure_saved(&mut self, state_only: bool) -> bool {
+        let mut ask = if state_only { false } else { self.changes };
+        if !ask {
+            for info in &self.state_infos {
+                if info.changes {
+                    ask = true;
+                    break;
+                }
+            }
+        }
+        if ask {
+            use YesNo::*;
+            self.reset_press_state();
+            Yes == message_box_yes_no(
+                "Warning!",
+                "There are unsaved changes, that will be lost\nAre you sure?",
+                MessageBoxIcon::Warning,
+                No,
+            )
+        } else {
+            true
+        }
+    }
+
+    fn reset_press_state(&mut self) {
+        self.multi = false;
+        self.create = false;
+        self.remove = false;
+        self.pull = false;
+    }
+
+    pub fn load_net(&mut self) {
+        let pns = format!("{}.pns", self.net_path);
+        let pnk = format!("{}.pnk", self.net_path);
+        let pnkp = format!("{}.pnkp", self.net_path);
+        let pnl = format!("{}.pnl", self.net_path);
+
+        if let Some(net) = Net::load(&pns) {
+            self.save_path = true;
+            let mut names = Vec::new();
+            if let Ok(file) = File::open(pnk) {
+                for line in BufReader::new(file).lines() {
+                    if let Ok(line) = line {
+                        names.push(line)
+                    } else {
+                        return;
+                    }
+                }
+            }
+            let mut place_names = Vec::new();
+            if let Ok(file) = File::open(pnkp) {
+                for line in BufReader::new(file).lines() {
+                    if let Ok(line) = line {
+                        place_names.push(line)
+                    } else {
+                        return;
+                    }
+                }
+            }
+            self.reset(net, names, place_names);
+        }
+        if let Ok(mut layout) = File::open(pnl) {
+            for node_ref in self.transition_nodes.iter_mut() {
+                if let Some(node) = node_ref {
+                    use std::io::Read;
+                    unsafe {
+                        let mut buffer: [u8; 8] = std::mem::uninitialized();
+                        let _failed = layout.read(&mut buffer);
+                        if 0x7FFFFFFFu64 != std::mem::transmute(buffer) {
+                            node.pos = std::mem::transmute(buffer);
+                        } else {
+                            *node_ref = None;
+                        }
+                    }
+                }
+            }
+            for node_ref in self.place_nodes.iter_mut() {
+                if let Some(node) = node_ref {
+                    use std::io::Read;
+                    unsafe {
+                        let mut buffer: [u8; 8] = std::mem::uninitialized();
+                        let _failed = layout.read(&mut buffer);
+                        if 0x7FFFFFFFu64 != std::mem::transmute(buffer) {
+                            node.pos = std::mem::transmute(buffer);
+                        } else {
+                            *node_ref = None;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn load(&mut self) {
+        if self.net.simulated_mut().is_some() {
+            self.reset_press_state();
+            let info = &mut self.state_infos[self.simulation];
+            if let Some(path) = open_file_dialog(
+                "Choose a file to load",
+                &info.state_path,
+                Some((&["*.pni"], "Petri net interactive files")),
+            ) {
+                info.state_path = ending_less_path(path);
+                let pni = format!("{}.pni", info.state_path);
+                let mut success = false;
+                if let Some(net) = self.net.simulated_mut() {
+                    net.with(|net, states| {
+                        if let Some(state) = State::load(net, &pni) {
+                            states.push(state);
+                            success = true;
+                        }
+                    });
+                    if success {
+                        info.save_path = true;
+                        self.simulation = net.states().len() - 1;
+                    }
+                }
+            }
+        } else {
+            if !self.ensure_saved(false) {
+                return;
+            }
+            self.reset_press_state();
+            if let Some(path) = open_file_dialog(
+                "Choose a file to load",
+                &self.net_path,
+                Some((&["*.pns", "*.pnl", "*.pnk", "*.pnkp"], "Petri net files")),
+            ) {
+                self.net_path = ending_less_path(path);
+                self.load_net()
+            }
+        }
+    }
+
+    fn copy_data(&self) -> Option<String> {
+        if self.edit.is_empty() {
+            None
+        } else {
+            let mut result = "".to_string();
+            let mut place_mappings = HashMap::new();
+            let transition_count = self.edit.tids.len();
+            for pid in &self.edit.pids {
+                place_mappings.insert(pid, place_mappings.len());
+            }
+            result = format!("{}{}\n", result, place_mappings.len());
+            for pid in &self.edit.pids {
+                let node = &self.place_nodes[*pid as usize];
+                if let Some(node) = node {
+                    let name = &node.name;
+                    let pos = node.pos - self.relative_mouse_pos();
+                    let count = self.net.safe().initial_token_counts()[*pid as usize];
+                    result = format!("{}{}\n{} {} {}\n", result, name, pos.x, pos.y, count);
+                }
+            }
+            result = format!("{}{}\n", result, transition_count);
+            for tid in self.edit.tids.iter() {
+                let node = &self.transition_nodes[*tid as usize];
+                if let Some(node) = node {
+                    let name = &node.name;
+                    let pos = node.pos - self.relative_mouse_pos();
+                    result = format!("{}{}\n{} {}\n", result, name, pos.x, pos.y);
+                    let transition = &self.net.safe().transitions()[*tid as usize];
+                    for pid in transition.prev() {
+                        if let Some(mapped_pid) = place_mappings.get(pid) {
+                            result = format!("{}{} ", result, mapped_pid);
+                        }
+                    }
+                    result = format!("{}\n", result);
+                    for pid in transition.next() {
+                        if let Some(mapped_pid) = place_mappings.get(pid) {
+                            result = format!("{}{} ", result, mapped_pid);
+                        }
+                    }
+                    result = format!("{}\n", result);
+                }
+            }
+            Some(format!("Petri Net:\n{}", result))
+        }
+    }
+
+    fn paste_data(&mut self, data: &str) -> Option<()> {
+        self.changes = true;
+        let mut lines = data.lines();
+        let kind = lines.next()?;
+        match kind.trim_end() {
+            "Petri Net:" => {
+                let mut new_nodes = Vec::new();
+                if let Ok(place_count) = lines.next()?.parse::<u32>() {
+                    let mut new_places = HashMap::new();
+                    for i in 0..place_count {
+                        let name = lines.next()?;
+                        let mut pos_line = lines.next()?.split_whitespace();
+                        if let (Ok(offset_x), Ok(offset_y), Ok(count)) = (
+                            pos_line.next()?.parse::<f32>(),
+                            pos_line.next()?.parse::<f32>(),
+                            pos_line.next()?.parse::<u32>(),
+                        ) {
+                            let offset = Vector2::new(offset_x, offset_y);
+                            let pos = self.relative_mouse_pos() + offset;
+                            let index = self.net.safe_mut().add_place();
+                            self.net.safe_mut().start(index, count);
+                            let node = self.add_place(index, pos, None);
+                            new_places.insert(i, index);
+                            if let Some(node) = &mut self.place_nodes[index as usize] {
+                                node.name = name.to_string();
+                            }
+                            new_nodes.push(node);
+                        }
+                    }
+                    if let Ok(transition_count) = lines.next()?.parse::<u32>() {
+                        for _i in 0..transition_count {
+                            let name = lines.next()?;
+                            let mut pos_line = lines.next()?.split_whitespace();
+                            let ins: Vec<u32> = lines
+                                .next()?
+                                .split_whitespace()
+                                .map(|index| new_places[&index.parse::<u32>().unwrap()])
+                                .collect();
+                            let outs = lines
+                                .next()?
+                                .split_whitespace()
+                                .map(|index| new_places[&index.parse::<u32>().unwrap()]);
+                            if let (Ok(offset_x), Ok(offset_y)) = (
+                                pos_line.next()?.parse::<f32>(),
+                                pos_line.next()?.parse::<f32>(),
+                            ) {
+                                let offset = Vector2::new(offset_x, offset_y);
+                                let pos = self.relative_mouse_pos() + offset;
+                                let net = &mut self.net.safe_mut();
+                                let index = net.add_connected_transition(&ins[..]);
+                                for out in outs {
+                                    net.connect_out(index, out);
+                                }
+                                let node = self.add_transition(index, pos, None);
+                                if let Some(node) = &mut self.transition_nodes[index as usize] {
+                                    node.name = name.to_string();
+                                }
+                                new_nodes.push(node);
+                            }
+                        }
+                    }
+                }
+                if !self.multi {
+                    self.edit.clear();
+                }
+                for node in new_nodes {
+                    self.edit.add(node);
+                }
+            }
+            _ => (),
+        }
+        Some(())
+    }
+
+    fn grab_node(&mut self, node_id: NodeId, special: bool) {
+        self.changes = true;
+        let grab_pos = self.relative_mouse_pos();
+        if !self.edit.contains(&node_id) {
+            if !self.multi {
+                self.edit.clear();
+            }
+            self.edit.add(node_id);
+        }
+        if self.create && !special {
+            let mut node_infos = Vec::new();
+            match self.view_mode {
+                ViewMode::Default => {
+                    let pids = &self.edit.pids;
+                    let tids = &self.edit.tids;
+
+                    let mut place_mappings = HashMap::new();
+                    let mut connecting_tids = Vec::new();
+                    for pid in pids {
+                        let place = &self.net.safe_mut().places()[*pid as usize];
+                        let mut duplicate = true;
+                        for tid in place.prev().iter().chain(place.next()) {
+                            if tids.contains(tid) {
+                                duplicate = false;
+                            } else {
+                                connecting_tids.push(*tid);
+                            }
+                        }
+                        let index = if duplicate {
+                            self.net.safe_mut().duplicate_place(*pid)
+                        } else {
+                            let net = self.net.safe_mut();
+                            let index = net.add_place();
+                            net.start(index, net.initial_token_counts()[*pid as usize]);
+                            place_mappings.insert(*pid, index);
+                            index
+                        };
+                        if let Some(node) = &self.place_nodes[*pid as usize] {
+                            let pos = node.pos;
+                            let name = &node.name;
+                            let node_id = NodeId {
+                                kind: NodeKind::Place,
+                                index,
+                            };
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
+                        }
+                    }
+                    for tid in tids {
+                        let transition = &self.net.safe_mut().transitions()[*tid as usize];
+                        let mut prev_ids = Vec::new();
+                        let mut next_ids = Vec::new();
+                        for pid in transition.prev() {
+                            let mapped_pid = if let Some(pid) = place_mappings.get(pid) {
+                                *pid
+                            } else {
+                                *pid
+                            };
+                            prev_ids.push(mapped_pid);
+                        }
+                        for pid in transition.next() {
+                            let mapped_pid = if let Some(pid) = place_mappings.get(pid) {
+                                *pid
+                            } else {
+                                *pid
+                            };
+                            next_ids.push(mapped_pid);
+                        }
+                        let index = self.net.safe_mut().add_connected_transition(&prev_ids[..]);
+
+                        for pid in next_ids {
+                            self.net.safe_mut().connect_out(index, pid);
+                        }
+
+                        if let Some(node) = &self.transition_nodes[*tid as usize] {
+                            let pos = node.pos;
+                            let name = &node.name;
+                            let node_id = NodeId {
+                                kind: NodeKind::Transition,
+                                index,
+                            };
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
+                        }
+                    }
+                    for tid in connecting_tids {
+                        let transition = &self.net.safe_mut().transitions()[tid as usize];
+                        let mut prev_ids = Vec::new();
+                        let mut next_ids = Vec::new();
+                        for pid in transition.prev() {
+                            let mapped_pid = if let Some(pid) = place_mappings.get(pid) {
+                                *pid
+                            } else {
+                                *pid
+                            };
+                            prev_ids.push(mapped_pid);
+                        }
+                        for pid in transition.next() {
+                            let mapped_pid = if let Some(pid) = place_mappings.get(pid) {
+                                *pid
+                            } else {
+                                *pid
+                            };
+                            next_ids.push(mapped_pid);
+                        }
+                        if let Some(net) = self.net.default_mut() {
+                            for pid in prev_ids {
+                                net.connect_in(tid, pid);
+                            }
+                        }
+                        for pid in next_ids {
+                            self.net.safe_mut().connect_out(tid, pid);
+                        }
+                    }
+                }
+                ViewMode::State => {
+                    for pid in &self.edit.pids {
+                        let index = self.net.safe_mut().duplicate_place(*pid);
+                        let node_id = NodeId {
+                            kind: NodeKind::Place,
+                            index,
+                        };
+                        if let Some(node) = &self.place_nodes[*pid as usize] {
+                            let pos = node.pos;
+                            let name = &node.name;
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
+                        }
+                    }
+                }
+                ViewMode::Actions => {
+                    for tid in &self.edit.tids {
+                        let index = self.net.safe_mut().duplicate_transition(*tid);
+                        let node_id = NodeId {
+                            kind: NodeKind::Transition,
+                            index,
+                        };
+                        if let Some(node) = &self.transition_nodes[*tid as usize] {
+                            let pos = node.pos;
+                            let name = &node.name;
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
+                        }
+                    }
+                }
+            }
+            let mut new_nodes = Vec::new();
+            for (node_id, pos, name) in node_infos {
+                use NodeKind::*;
+                match node_id.kind {
+                    Transition => {
+                        if self.view_mode == ViewMode::State {
+                            continue;
+                        }
+                        let transition = self.add_transition(node_id.index, pos, Some(name));
+                        new_nodes.push(transition);
+                    }
+                    Place => {
+                        if self.view_mode == ViewMode::Actions {
+                            continue;
+                        }
+                        let place = self.add_place(node_id.index, pos, Some(name));
+                        new_nodes.push(place);
+                    }
+                }
+            }
+            let mut new_edit = EditList::new();
+            for node in new_nodes {
+                new_edit.add(node);
+            }
+            if self.multi {
+                self.static_edit = std::mem::replace(&mut self.edit, new_edit);
+            } else {
+                self.edit = new_edit;
+            }
+        }
+        if self.remove && !special {
+            self.edit.remove_node(node_id);
+        }
+
+        if self.create || self.edit.contains(&node_id) {
+            use GrabKind::*;
+            let grab_kind = if special {
+                Connect
+            } else {
+                Move(MoveType::Nodes)
+            };
+            self.grab = Some(Grab {
+                pos: grab_pos,
+                kind: grab_kind,
+            });
+        }
+    }
+
+    fn grab_empty(&mut self, special: bool) {
+        if self.create {
+            self.changes = true;
+            let net = self.net.safe_mut();
+            let new_node = if special {
+                if self.view_mode == ViewMode::Actions {
+                    return;
+                }
+                let pid = net.add_place();
+                self.add_place(pid, self.relative_mouse_pos(), None)
+            } else {
+                if self.view_mode == ViewMode::State {
+                    return;
+                }
+                let tid = net.add_transition();
+                self.add_transition(tid, self.relative_mouse_pos(), None)
+            };
+            if !self.multi && !self.remove {
+                self.edit.clear();
+            }
+            if self.remove {
+                self.grab = None
+            } else {
+                let new_node = new_node;
+                self.edit.add(new_node);
+                self.grab = Some(Grab {
+                    pos: self.relative_mouse_pos(),
+                    kind: GrabKind::Move(MoveType::Nodes),
+                });
+            }
+        } else {
+            self.grab = Some(Grab {
+                pos: self.relative_mouse_pos(),
+                kind: if special {
+                    GrabKind::Select
+                } else {
+                    GrabKind::Move(MoveType::View)
+                },
+            });
+            if !self.multi && !special {
+                self.edit.clear();
+            }
+        }
+    }
+
+    fn release_connect(&mut self) {
+        let mut new_nodes = Vec::new();
+        if let Some(connect_node) = self.click_info(self.relative_mouse_pos()) {
+            for pid in self.edit.pids.clone() {
+                if connect_node.kind != NodeKind::Place {
+                    if self.remove {
+                        self.net.safe_mut().disconnect_in(connect_node.index, pid);
+                    } else {
+                        if let Some(net) = self.net.default_mut() {
+                            net.connect_in(connect_node.index, pid);
+                        }
+                    }
+                } else if pid != connect_node.index || self.create {
+                    if let (Some(node), Some(other)) = (
+                        &self.place_nodes[pid as usize],
+                        &self.place_nodes[connect_node.index as usize],
+                    ) {
+                        let node_pos = node.pos;
+                        let other_pos = other.pos;
+                        let new_id = self.net.safe_mut().add_transition();
+                        let new_pos = node_pos
+                            + (other_pos - node_pos) / 4.0
+                            + (self.relative_mouse_pos() - node_pos) / 4.0;
+                        /*if self.create {
+                            unimplemented!();
+                        } else*/
+                        {
+                            if let Some(net) = self.net.default_mut() {
+                                net.connect_in(new_id, pid);
+                                net.connect_out(new_id, connect_node.index);
+                                let transition = self.add_transition(new_id, new_pos, None);
+                                new_nodes.push(transition);
+                            }
+                        }
+                    }
+                } else {
+                    new_nodes.push(connect_node);
+                }
+            }
+            for tid in self.edit.tids.clone() {
+                if connect_node.kind != NodeKind::Transition {
+                    if self.remove {
+                        if let Some(net) = self.net.default_mut() {
+                            net.disconnect_out(tid, connect_node.index);
+                        }
+                    } else {
+                        self.net.safe_mut().connect_out(tid, connect_node.index);
+                    }
+                } else if tid != connect_node.index || self.create {
+                    if let (Some(node), Some(other)) = (
+                        &self.transition_nodes[tid as usize],
+                        &self.transition_nodes[connect_node.index as usize],
+                    ) {
+                        let node_pos = node.pos;
+                        let other_pos = other.pos;
+                        let new_id = self.net.safe_mut().add_place();
+                        let new_pos = node_pos
+                            + (other_pos - node_pos) / 4.0
+                            + (self.relative_mouse_pos() - node_pos) / 4.0;
+                        /*if self.create {
+                            unimplemented!();
+                        } else*/
+                        {
+                            if let Some(net) = self.net.default_mut() {
+                                net.connect_in(connect_node.index, new_id);
+                                net.connect_out(tid, new_id);
+                                let place = self.add_place(new_id, new_pos, None);
+                                new_nodes.push(place);
+                            }
+                        }
+                    }
+                } else {
+                    new_nodes.push(connect_node);
+                }
+            }
+        } else if self.create {
+            match self.view_mode {
+                ViewMode::Default => {
+                    if self.edit.pids.len() > 0 {
+                        let connect_id = self
+                            .net
+                            .safe_mut()
+                            .add_connected_transition(&self.edit.pids[..]);
+                        let transition =
+                            self.add_transition(connect_id, self.relative_mouse_pos(), None);
+                        new_nodes.push(transition);
+                    }
+                    if self.edit.tids.len() > 0 {
+                        let connect_id = self.net.safe_mut().add_place();
+                        let place = self.add_place(connect_id, self.relative_mouse_pos(), None);
+                        new_nodes.push(place);
+                        for tid in &self.edit.tids {
+                            self.net.safe_mut().connect_out(*tid, connect_id);
+                        }
+                    }
+                }
+                ViewMode::State => {
+                    let connect_id = self.net.safe_mut().add_place();
+                    let place = self.add_place(connect_id, self.relative_mouse_pos(), None);
+                    new_nodes.push(place);
+                    for pid in self.edit.pids.clone() {
+                        if let Some(node) = &self.place_nodes[pid as usize] {
+                            let pos = node.pos;
+                            let new_id = self.net.safe_mut().add_connected_transition(&[pid]);
+                            let transition = self.add_transition(
+                                new_id,
+                                pos + (self.relative_mouse_pos() - pos) / 2.0,
+                                None,
+                            );
+                            self.net.safe_mut().connect_out(new_id, connect_id);
+                            new_nodes.push(transition);
+                        }
+                    }
+                }
+                ViewMode::Actions => {
+                    let mut new_ids = Vec::new();
+                    for tid in self.edit.tids.clone() {
+                        if let Some(node) = &self.transition_nodes[tid as usize] {
+                            let pos = node.pos;
+                            let new_id = self.net.safe_mut().add_place();
+                            self.net.safe_mut().connect_out(tid, new_id);
+                            let place = self.add_place(
+                                new_id,
+                                pos + (self.relative_mouse_pos() - pos) / 2.0,
+                                None,
+                            );
+                            new_nodes.push(place);
+                            new_ids.push(new_id);
+                        }
+                    }
+                    let connect_id = self.net.safe_mut().add_connected_transition(&new_ids[..]);
+                    let transition =
+                        self.add_transition(connect_id, self.relative_mouse_pos(), None);
+                    new_nodes.push(transition);
+                }
+            }
+        }
+        let mut new_edit = EditList::new();
+        for node in new_nodes {
+            new_edit.add(node);
+        }
+        if self.multi {
+            self.static_edit = std::mem::replace(&mut self.edit, new_edit);
+        } else {
+            self.edit = new_edit;
+        }
+    }
+}
+
+impl Layer<GlobalState, SystemEvent> for Editor {
+    fn update(
+        &mut self,
+        _state: &mut GlobalState,
+        event: &SystemEvent,
+    ) -> Change<GlobalState, SystemEvent> {
+        use SystemEvent::*;
+        match event {
+            Input(ev) => {
+                use InputEvent::*;
+                match ev {
+                    Resize { width, height } => {
+                        self.window_size = Vector2::new(*width as f32, *height as f32);
+                        let size = self.window_size;
+                        self.graph_renderer
+                            .as_mut()
+                            .unwrap()
+                            .resize(size.x, size.y, self.zoom);
+                        Change::none()
+                    }
+                    Key {
+                        keycode,
+                        down: true,
+                    } => {
+                        use KeyCode::*;
+
+                        match keycode {
+                            Escape => self.string_searcher = None,
+                            LControl | RControl => self.create = true,
+                            LShift | RShift => self.multi = true,
+                            LAlt | RAlt => self.remove = true,
+                            Tab => {
+                                if let Some(string_searcher) = &mut self.string_searcher {
+                                    if let Some(index) = &mut string_searcher.index {
+                                        use NodeKind::*;
+                                        match index.kind {
+                                            Place => {
+                                                if self.create {
+                                                    if !string_searcher.tids.is_empty() {
+                                                        index.kind = Transition;
+                                                        index.index = 0;
+                                                    }
+                                                } else {
+                                                    index.index += 1;
+                                                    if string_searcher.pids.len() as u32
+                                                        == index.index
+                                                    {
+                                                        if !string_searcher.tids.is_empty() {
+                                                            index.kind = Transition;
+                                                        }
+                                                        index.index = 0;
+                                                    }
+                                                }
+                                            }
+                                            Transition => {
+                                                if self.create {
+                                                    if !string_searcher.pids.is_empty() {
+                                                        index.kind = Place;
+                                                        index.index = 0;
+                                                    }
+                                                } else {
+                                                    index.index += 1;
+                                                    if string_searcher.tids.len() as u32
+                                                        == index.index
+                                                    {
+                                                        if !string_searcher.pids.is_empty() {
+                                                            index.kind = Place;
+                                                        }
+                                                        index.index = 0;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    self.switch_simulation()
+                                }
+                            }
+                            Add => self.start_nodes(),
+                            Delete => self.remove_nodes(),
+                            _ => (),
+                        }
+                        if self.create {
+                            match keycode {
+                                Space => self.pull = true,
+                                S => self.save(self.multi),
+                                O => self.load(),
+                                F => {
+                                    if self.string_searcher.is_none() {
+                                        self.string_searcher = Some(StringSearcher {
+                                            name: "".to_string(),
+                                            index: None,
+                                            pids: Vec::new(),
+                                            tids: Vec::new(),
+                                        });
+                                    }
+                                }
+                                N => {
+                                    if self.ensure_saved(false) {
+                                        self.save_path = false;
+                                        self.reset(Net::new(), None, None)
+                                    }
+                                }
+                                P => self.switch_mode(),
+                                A => {
+                                    if let DynamicNet::Simulated(net) = &mut self.net {
+                                        net.add_state();
+                                        let new_index = net.states().len() - 1;
+                                        let mut info = StateInfo {
+                                            state_path: format!("examples/example{}", new_index),
+                                            save_path: false,
+                                            changes: false,
+                                            callables: (0..net.transition_count)
+                                                .map(|_index| (false, false))
+                                                .collect(),
+                                        };
+                                        self.simulation = new_index;
+                                        info.update_state(&mut net.states_mut()[new_index]);
+                                        self.state_infos.push(info);
+                                    }
+                                }
+                                C => {
+                                    if let Some(data) = self.copy_data() {
+                                        let _result = self.clipboard.set_contents(data);
+                                    }
+                                }
+                                X => {
+                                    if let Some(data) = self.copy_data() {
+                                        let _result = self.clipboard.set_contents(data);
+                                    }
+                                    self.remove_nodes()
+                                }
+                                V => {
+                                    if let Ok(content) = self.clipboard.get_contents() {
+                                        self.paste_data(&content);
+                                    }
+                                }
+                                Key1 => self.view_mode = ViewMode::Default,
+                                Key2 => self.view_mode = ViewMode::State,
+                                Key3 => self.view_mode = ViewMode::Actions,
+                                _ => (),
+                            }
+                        }
+                        Change::none()
+                    }
+                    Key {
+                        keycode,
+                        down: false,
+                    } => {
+                        use KeyCode::*;
+                        match keycode {
+                            LControl | RControl => self.create = false,
+                            LShift | RShift => self.multi = false,
+                            LAlt | RAlt => self.remove = false,
+                            Space => self.pull = false,
+                            _ => (),
+                        }
+                        Change::none()
+                    }
+                    TextInput(character) => {
+                        self.text_input(*character);
+                        Change::none()
+                    }
+                    MouseWheel(roll) => {
+                        self.view_offset = self.relative_mouse_pos();
+                        self.zoom *= 2.0f32.powf(roll / -0x10 as f32);
+                        self.view_offset = self.view_offset * 2.0 - self.relative_mouse_pos();
+
+                        let size = self.window_size;
+                        self.graph_renderer
+                            .as_mut()
+                            .unwrap()
+                            .resize(size.x, size.y, self.zoom);
+                        Change::none()
+                    }
+                    MouseClick {
+                        button,
+                        down: false,
+                    } => {
+                        self.edit
+                            .merge_into(std::mem::replace(&mut self.static_edit, EditList::new()));
+                        if *button == MouseButton::Right {
+                            if let Some(Grab { kind, .. }) = self.grab {
+                                match kind {
+                                    GrabKind::Select => {
+                                        let node_ids = self.box_info();
+                                        if !self.multi && !self.remove {
+                                            self.edit.clear();
+                                        }
+                                        for node_id in node_ids {
+                                            if self.remove {
+                                                self.edit.remove_node(node_id);
+                                            } else if !self.edit.contains(&node_id) {
+                                                self.edit.add(node_id);
+                                            }
+                                        }
+                                    }
+                                    GrabKind::Connect => self.release_connect(),
+                                    GrabKind::Move(_) => (),
+                                }
+                            }
+                        }
+                        self.grab = None;
+                        Change::none()
+                    }
+
+                    MouseClick { button, down: true } => {
+                        use MouseButton::*;
+                        let special = match button {
+                            Left => false,
+                            Right => true,
+                            _ => return Change::pass(),
+                        };
+
+                        if let Some(node_id) = self.click_info(self.relative_mouse_pos()) {
+                            if let (true, Some(net)) = (self.remove, self.net.simulated_mut()) {
+                                self.edit.clear();
+                                if let NodeKind::Transition = node_id.kind {
+                                    let state = &mut net.states_mut()[self.simulation];
+                                    if special == state.forward {
+                                        state.reverse();
+                                    }
+                                    let info = &mut self.state_infos[self.simulation];
+                                    let fire = state.fire();
+                                    for (i, id) in fire.transitions.iter().enumerate() {
+                                        if *id == node_id.index {
+                                            fire.finish(i as u32);
+                                            info.changes = true;
+                                            info.update_state(state);
+                                            break;
+                                        }
+                                    }
+                                }
+                            } else {
+                                self.grab_node(node_id, special);
+                            }
+                        } else {
+                            self.grab_empty(special)
+                        }
+                        Change::none()
+                    }
+
+                    MouseMove { x, y } => {
+                        self.mouse_pos = Vector2::new(*x, *y);
+                        Change::none()
+                    }
+                    Quit => Change::close(),
+                }
+            }
+            _ => Change::pass(),
+        }
+    }
+
+    fn passive_update(&mut self, _state: &mut GlobalState, event: &SystemEvent) {
+        use SystemEvent::*;
+        match event {
+            Render(RenderEvent {
+                frame,
+                default_font,
+            }) => {
+                match self.view_mode {
+                    ViewMode::Actions => {
+                        for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
+                            if let Some(node) = node {
+                                if place.next_count == 0 || place.prev_count == 0 {
+                                    continue;
+                                }
+                                let mut next_offset = Vector2::new(0.0, 0.0);
+                                let mut prev_offset = Vector2::new(0.0, 0.0);
+
+                                for tid in place.next() {
+                                    if let Some(next_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        next_offset += next_node.pos - node.pos;
+                                    }
+                                }
+
+                                for tid in place.prev() {
+                                    if let Some(prev_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        prev_offset += prev_node.pos - node.pos;
+                                    }
+                                }
+
+                                let offset = (next_offset / place.next_count as f32
+                                    + prev_offset / place.prev_count as f32)
+                                    / 2.0;
+
+                                let apos = Vector2::new(0.0, 0.0);
+
+                                let node_pos = node.pos + offset;
+
+                                let offset = apos - self.view_offset;
+
+                                for tid in place.next() {
+                                    if let Some(next_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        next_offset += next_node.pos - node.pos;
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                            frame,
+                                            node_pos + offset,
+                                            next_node.pos + offset,
+                                            true,
+                                            false,
+                                        );
+                                    }
+                                }
+
+                                for tid in place.prev() {
+                                    if let Some(prev_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        prev_offset += prev_node.pos - node_pos;
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                            frame,
+                                            prev_node.pos + offset,
+                                            node_pos + offset,
+                                            false,
+                                            false,
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    ViewMode::State => {
+                        for (node, transition) in self
+                            .transition_nodes
+                            .iter()
+                            .zip(self.net.safe().transitions())
+                        {
+                            if let Some(node) = node {
+                                if transition.next_count == 0 || transition.prev_count == 0 {
+                                    continue;
+                                }
+                                let mut next_offset = Vector2::new(0.0, 0.0);
+                                let mut prev_offset = Vector2::new(0.0, 0.0);
+
+                                for pid in transition.next() {
+                                    if let Some(next_node) = &mut self.place_nodes[*pid as usize] {
+                                        next_offset += next_node.pos - node.pos;
+                                    }
+                                }
+
+                                for pid in transition.prev() {
+                                    if let Some(prev_node) = &mut self.place_nodes[*pid as usize] {
+                                        prev_offset += prev_node.pos - node.pos;
+                                    }
+                                }
+
+                                let offset = (next_offset / transition.next_count as f32
+                                    + prev_offset / transition.prev_count as f32)
+                                    / 2.0;
+
+                                let apos = Vector2::new(0.0, 0.0);
+
+                                let node_pos = node.pos + offset;
+
+                                let offset = apos - self.view_offset;
+
+                                for pid in transition.next() {
+                                    if let Some(next_node) = &mut self.place_nodes[*pid as usize] {
+                                        next_offset += next_node.pos - node.pos;
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                            frame,
+                                            node_pos + offset,
+                                            next_node.pos + offset,
+                                            false,
+                                            false,
+                                        );
+                                    }
+                                }
+
+                                for pid in transition.prev() {
+                                    if let Some(prev_node) = &mut self.place_nodes[*pid as usize] {
+                                        prev_offset += prev_node.pos - node_pos;
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                            frame,
+                                            prev_node.pos + offset,
+                                            node_pos + offset,
+                                            true,
+                                            false,
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    ViewMode::Default => {
+                        for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
+                            if let Some(node) = node {
+                                for tid in place.next() {
+                                    if let Some(next_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        let vp = (next_node.pos - node.pos).normalize();
+                                        let apos = Vector2::new(-vp.y, vp.x) * 4.0;
+
+                                        let offset = apos - self.view_offset;
+
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                            frame,
+                                            node.pos + offset,
+                                            next_node.pos + offset,
+                                            true,
+                                            false,
+                                        );
+                                    }
+                                }
+
+                                for tid in place.prev() {
+                                    if let Some(prev_node) =
+                                        &mut self.transition_nodes[*tid as usize]
+                                    {
+                                        let vp = (prev_node.pos - node.pos).normalize();
+                                        let apos = Vector2::new(vp.y, -vp.x) * 4.0;
+
+                                        let offset = apos - self.view_offset;
+
+                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                            frame,
+                                            prev_node.pos + offset,
+                                            node.pos + offset,
+                                            false,
+                                            false,
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if self.view_mode != ViewMode::Actions {
+                    for (index, node) in self.place_nodes.iter().enumerate() {
+                        if let Some(node) = node {
+                            let count = self.token_count(index);
+                            self.graph_renderer.as_mut().unwrap().draw_place(
+                                frame,
+                                node.pos - self.view_offset,
+                                default_font,
+                                &node.name,
+                                count,
+                                self.edit.pids.contains(&(index as u32)),
+                            );
+                        }
+                    }
+
+                    if let Some(Grab {
+                        kind: GrabKind::Connect,
+                        ..
+                    }) = self.grab
+                    {
+                        for pid in &self.edit.pids {
+                            let node = &self.place_nodes[*pid as usize].as_ref().unwrap();
+
+                            self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                frame,
+                                node.pos - self.view_offset,
+                                self.mouse_pos * self.zoom,
+                                true,
+                                true,
+                            );
+                        }
+                    }
+                }
+
+                if self.view_mode != ViewMode::State {
+                    for (index, node) in self.transition_nodes.iter().enumerate() {
+                        if let Some(node) = node {
+                            let (forward, backwards) = if let Some(_) = self.net.simulated() {
+                                let info = &self.state_infos[self.simulation];
+                                info.callables[index]
+                            } else {
+                                (false, false)
+                            };
+                            self.graph_renderer.as_mut().unwrap().draw_transition(
+                                frame,
+                                node.pos - self.view_offset,
+                                default_font,
+                                &node.name,
+                                self.edit.tids.contains(&(index as u32)),
+                                forward,
+                                backwards,
+                            );
+                        }
+                    }
+
+                    if let Some(Grab {
+                        kind: GrabKind::Connect,
+                        ..
+                    }) = self.grab
+                    {
+                        for tid in &self.edit.tids {
+                            let node = &self.transition_nodes[*tid as usize].as_ref().unwrap();
+
+                            self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                frame,
+                                node.pos - self.view_offset,
+                                self.mouse_pos * self.zoom,
+                                false,
+                                true,
+                            );
+                        }
+                    }
+                }
+
+                if let Some(Grab {
+                    pos: grab_pos,
+                    kind: grab_kind,
+                }) = self.grab
+                {
+                    if grab_kind == GrabKind::Select {
+                        let local_grab_pos = grab_pos - self.view_offset;
+                        let real_mouse_pos = self.mouse_pos * self.zoom;
+                        self.graph_renderer.as_mut().unwrap().draw_select_box(
+                            frame,
+                            local_grab_pos,
+                            real_mouse_pos,
+                        );
+                    }
+                }
+
+                if let Some(string_searcher) = &self.string_searcher {
+                    self.graph_renderer.as_mut().unwrap().draw_field(
+                        frame,
+                        default_font,
+                        &string_searcher.name,
+                    );
+                }
+            }
+            Update => {
+                if let Some(Grab { kind, .. }) = self.grab {
+                    if let GrabKind::Move(MoveType::Nodes) | GrabKind::Connect | GrabKind::Select =
+                        kind
+                    {
+                        const WS: f32 = 6.0;
+                        let velfac = self.zoom * 0x400 as f32;
+                        let window_left =
+                            (self.mouse_pos.x - self.window_size.x / WS) / self.window_size.x;
+                        if window_left < 0.0 {
+                            self.view_vel.x = -window_left.powf(2.0) * velfac;
+                        }
+                        let window_right = (1.0 - self.mouse_pos.x
+                            + self.window_size.x * (WS - 1.0) / WS)
+                            / self.window_size.x;
+                        if window_right < 0.0 {
+                            self.view_vel.x = window_right.powf(2.0) * velfac;
+                        }
+                        let window_up =
+                            (self.mouse_pos.y - self.window_size.y / WS) / self.window_size.y;
+                        if window_up < 0.0 {
+                            self.view_vel.y = -window_up.powf(2.0) * velfac;
+                        }
+                        let window_down = (1.0 - self.mouse_pos.y
+                            + self.window_size.y * (WS - 1.0) / WS)
+                            / self.window_size.y;
+                        if window_down < 0.0 {
+                            self.view_vel.y = window_down.powf(2.0) * velfac;
+                        }
+                    }
+                }
+
+                const F: f32 = 4.0;
+
+                let relative_mouse_pos = self.relative_mouse_pos();
+                if let Some(Grab {
+                    pos: grab_pos,
+                    kind: GrabKind::Move(move_type),
+                }) = &mut self.grab
+                {
+                    let accvec: Vector2<f32> = relative_mouse_pos - *grab_pos;
+
+                    match move_type {
+                        MoveType::Nodes => {
+                            for pid in &self.edit.pids {
+                                if let Some(node) = &mut self.place_nodes[*pid as usize] {
+                                    node.vel += accvec / F;
+                                }
+                            }
+                            for tid in &self.edit.tids {
+                                if let Some(node) = &mut self.transition_nodes[*tid as usize] {
+                                    node.vel += accvec / F;
+                                }
+                            }
+                            *grab_pos += accvec;
+                        }
+                        MoveType::View => {
+                            self.view_vel = -accvec / F;
+                        }
+                    }
+                }
+
+                if self.pull {
+                    fn pull_nodes(
+                        indices: &[u32],
+                        node: &mut Node,
+                        other_nodes: &mut Vec<Option<Node>>,
+                    ) {
+                        let count = indices.len() as f32;
+                        let mut avarage_distance = 0.0;
+                        for index in indices {
+                            if let Some(other_node) = &mut other_nodes[*index as usize] {
+                                let distance_vector = node.pos - other_node.pos;
+                                avarage_distance += distance_vector.norm();
+                            }
+                        }
+                        avarage_distance /= count;
+                        for index in indices {
+                            if let Some(other_node) = &mut other_nodes[*index as usize] {
+                                let distance_vector = node.pos - other_node.pos;
+                                let current_distance = distance_vector.norm();
+                                let accvec = distance_vector / current_distance
+                                    * (avarage_distance - current_distance);
+                                node.vel += accvec / F / count / 4.0;
+                                other_node.vel -= accvec / F / count / 4.0;
+                            }
+                        }
+                    }
+
+                    for pid in 0..(self.place_nodes.len()) {
+                        if let Some(node) = &mut self.place_nodes[pid] {
+                            let place = &self.net.safe().places()[pid];
+                            if place.next_count > 0 {
+                                pull_nodes(place.next(), node, &mut self.transition_nodes);
+                            }
+                            if place.prev_count > 0 {
+                                pull_nodes(place.prev(), node, &mut self.transition_nodes);
+                            }
+                        }
+                    }
+
+                    for tid in 0..(self.transition_nodes.len()) {
+                        if let Some(node) = &mut self.transition_nodes[tid] {
+                            let transition = &self.net.safe().transitions()[tid];
+                            if transition.next_count > 0 {
+                                pull_nodes(transition.next(), node, &mut self.place_nodes);
+                            }
+                            if transition.prev_count > 0 {
+                                pull_nodes(transition.prev(), node, &mut self.place_nodes);
+                            }
+                        }
+                    }
+                }
+
+                if let Some(string_searcher) = &self.string_searcher {
+                    if let Some(index) = string_searcher.index {
+                        use NodeKind::*;
+                        if let Some(goal_pos) = match index.kind {
+                            Place => {
+                                let id = index.index;
+                                let pid = string_searcher.pids[id as usize];
+                                if let Some(node) = &self.place_nodes[pid as usize] {
+                                    Some(node.pos)
+                                } else {
+                                    None
+                                }
+                            }
+                            Transition => {
+                                let id = index.index;
+                                let tid = string_searcher.tids[id as usize];
+                                if let Some(node) = &self.transition_nodes[tid as usize] {
+                                    Some(node.pos)
+                                } else {
+                                    None
+                                }
+                            }
+                        } {
+                            self.view_vel = -(Vector2::new(
+                                self.window_size.x / 2.0 * self.zoom,
+                                self.window_size.y / 2.0 * self.zoom,
+                            ) + self.view_offset
+                                - goal_pos)
+                                / F;
+                        }
+                    }
+                }
+
+                for node in self
+                    .place_nodes
+                    .iter_mut()
+                    .chain(self.transition_nodes.iter_mut())
+                {
+                    if let Some(node) = node {
+                        node.pos += node.vel;
+                        node.vel *= (F - 1.0) / F
+                    }
+                }
+                self.view_offset += self.view_vel;
+                self.view_vel *= (F - 1.0) / F
+            }
+            Input(_) => (),
+        }
+    }
+}

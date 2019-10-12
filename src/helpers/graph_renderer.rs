@@ -1,5 +1,3 @@
-use crate::render::*;
-
 use nalgebra::Vector2;
 
 use nanovg::{Color, Gradient, StrokeOptions, TextOptions};
@@ -38,7 +36,7 @@ impl GraphRenderer {
         frame: &nanovg::Frame,
         pos: Vector2<f32>,
         font: &nanovg::Font<'_>,
-        name: &Text,
+        name: &String,
         count: u32,
         marked: bool,
     ) {
@@ -107,7 +105,7 @@ impl GraphRenderer {
                 pos.x - WSIZE / 2.0 / self.zoom,
                 pos.y + HSIZE / 2.0 / self.zoom,
             ),
-            name.text(),
+            &name,
             TextOptions {
                 color: Color::new(0.0, 0.0, 0.0, 1.0),
                 size: HSIZE / 2.0 / self.zoom,
@@ -123,7 +121,7 @@ impl GraphRenderer {
         frame: &nanovg::Frame,
         pos: Vector2<f32>,
         font: &nanovg::Font<'_>,
-        name: &Text,
+        name: &String,
         marked: bool,
         forward: bool,
         backwards: bool,
@@ -183,20 +181,15 @@ impl GraphRenderer {
             },
             Default::default(),
         );
-        let count = frame
-            .text_break_lines(name.text(), WSIZE / self.zoom)
-            .count();
-        for (i, line) in frame
-            .text_break_lines(name.text(), WSIZE / self.zoom)
-            .enumerate()
-        {
+        let count = frame.text_break_lines(&name, WSIZE / self.zoom).count();
+        for (i, line) in frame.text_break_lines(name, WSIZE / self.zoom).enumerate() {
             frame.text(
                 *font,
                 (
                     pos.x,
                     pos.y + HSIZE / 2.0 * (i as f32 - count as f32 / 2.0) / self.zoom,
                 ),
-                line.text,
+                &line.text,
                 TextOptions {
                     color: Color::new(0.0, 0.0, 0.0, 1.0),
                     size: HSIZE / 2.0 / self.zoom,
@@ -291,7 +284,7 @@ impl GraphRenderer {
         );
     }
 
-    pub fn draw_field(&mut self, frame: &nanovg::Frame, font: &nanovg::Font<'_>, text: &Text) {
+    pub fn draw_field(&mut self, frame: &nanovg::Frame, font: &nanovg::Font<'_>, text: &String) {
         let xmin = 32.0;
         let xmax = self.width - 32.0;
         let ymin = 32.0;
@@ -321,7 +314,7 @@ impl GraphRenderer {
         frame.text(
             *font,
             (xmin + 16.0, (ymax + ymin) / 2.0),
-            text.text(),
+            &text,
             TextOptions {
                 color: Color::new(0.0, 0.0, 0.0, 1.0),
                 size: 24.0,
