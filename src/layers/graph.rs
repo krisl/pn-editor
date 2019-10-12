@@ -1670,7 +1670,13 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                         self.mouse_pos = Vector2::new(*x, *y);
                         Change::none()
                     }
-                    Quit => Change::close(),
+                    Quit => {
+                        if self.ensure_saved(false) {
+                            Change::close()
+                        } else {
+                            Change::none()
+                        }
+                    }
                 }
             }
             _ => Change::pass(),
