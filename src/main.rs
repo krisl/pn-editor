@@ -324,6 +324,10 @@ impl Editor {
         self.net = net.dynamic();
 
         self.state_infos = Vec::new();
+        self.zoom = 1.0;
+        if let Some(graph_renderer) = self.graph_renderer.as_mut() {
+            graph_renderer.zoom = 1.0;
+        }
 
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;

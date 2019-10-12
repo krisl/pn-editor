@@ -15,7 +15,7 @@ use consts::*;
 pub struct GraphRenderer {
     width: f32,
     height: f32,
-    zoom: f32,
+    pub zoom: f32,
 }
 
 impl GraphRenderer {
