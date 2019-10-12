@@ -36,6 +36,7 @@ struct Node {
     pos: Vector2<f32>,
     vel: Vector2<f32>,
     name: String,
+    text_pos: usize,
 }
 
 #[derive(PartialEq, Copy, Clone)]
@@ -53,10 +54,12 @@ enum GrabKind {
 
 impl Node {
     fn new(pos: Vector2<f32>, name: String) -> Node {
+        let text_pos = name.len();
         Node {
             pos,
             vel: Vector2::new(0.0, 0.0),
             name,
+            text_pos,
         }
     }
 }
@@ -162,6 +165,7 @@ enum ViewMode {
 
 struct StringSearcher {
     name: String,
+    text_pos: usize,
     index: Option<NodeId>,
     pids: Vec<u32>,
     tids: Vec<u32>,
@@ -191,7 +195,7 @@ impl StateInfo {
     }
 }
 
-pub struct Editor {
+pub struct Graph {
     net: DynamicNet,
     place_nodes: Vec<Option<Node>>,
     transition_nodes: Vec<Option<Node>>,
@@ -218,12 +222,12 @@ pub struct Editor {
     graph_renderer: GraphRenderer,
 }
 
-impl Editor {
-    pub fn new() -> Editor {
+impl Graph {
+    pub fn new() -> Graph {
         let net = Net::new();
         let graph_renderer = GraphRenderer::new();
 
-        Editor {
+        Graph {
             net: net.dynamic(),
             place_nodes: Vec::new(),
             transition_nodes: Vec::new(),
@@ -545,20 +549,30 @@ impl Editor {
     }
 
     fn text_input(&mut self, character: char) {
-        fn edit_string(back_multi: bool, text: &mut String, character: char) -> bool {
+        fn edit_string(
+            back_multi: bool,
+            text: &mut String,
+            index: &mut usize,
+            character: char,
+        ) -> bool {
             if character.is_alphanumeric() {
-                text.push(character);
+                text.insert(*index, character);
+                *index += 1;
             } else if character.is_whitespace() && character != '\t' {
-                text.push(' ');
-            } else if character == '\x08' {
+                text.insert(*index, ' ');
+                *index += 1;
+            } else if character == '\x08' && *index > 0 {
                 if back_multi {
-                    while let Some(c) = text.pop() {
+                    while *index > 0 {
+                        *index -= 1;
+                        let c = text.remove(*index);
                         if !c.is_alphanumeric() {
                             break;
                         }
                     }
                 } else {
-                    text.pop();
+                    *index -= 1;
+                    text.remove(*index);
                 }
             } else {
                 return false;
@@ -605,7 +619,12 @@ impl Editor {
             }
         } else if character == '\x08' || !self.create {
             if let Some(string_searcher) = &mut self.string_searcher {
-                if !edit_string(self.create, &mut string_searcher.name, character) {
+                if !edit_string(
+                    self.create,
+                    &mut string_searcher.name,
+                    &mut string_searcher.text_pos,
+                    character,
+                ) {
                     return;
                 }
                 let subtext = &string_searcher.name;
@@ -672,12 +691,12 @@ impl Editor {
             } else {
                 for tid in self.edit.tids.iter() {
                     if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                        edit_string(self.create, &mut node.name, character);
+                        edit_string(self.create, &mut node.name, &mut node.text_pos, character);
                     }
                 }
                 for pid in self.edit.pids.iter() {
                     if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                        edit_string(self.create, &mut node.name, character);
+                        edit_string(self.create, &mut node.name, &mut node.text_pos, character);
                     }
                 }
             }
@@ -750,7 +769,7 @@ impl Editor {
                 for node in self.place_nodes.iter() {
                     if let Some(node) = node {
                         let line = &node.name;
-                        let _failed = writeln!(place_keys, "{}", line);
+                        let _failed = writeln!(keys, "{}", line);
                         unsafe {
                             let _failed =
                                 layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
@@ -1410,7 +1429,7 @@ impl Editor {
     }
 }
 
-impl Layer<GlobalState, SystemEvent> for Editor {
+impl Layer<GlobalState, SystemEvent> for Graph {
     fn update(
         &mut self,
         _state: &mut GlobalState,
@@ -1498,6 +1517,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                                     if self.string_searcher.is_none() {
                                         self.string_searcher = Some(StringSearcher {
                                             name: "".to_string(),
+                                            text_pos: 0,
                                             index: None,
                                             pids: Vec::new(),
                                             tids: Vec::new(),
