@@ -538,6 +538,20 @@ version = "0.3.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 
 [[package]]
+name = "pn-editor"
+version = "0.5.0"
+dependencies = [
+ "copypasta 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "gl 0.10.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "glutin 0.16.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "nalgebra 0.18.1 (registry+https://github.com/rust-lang/crates.io-index)",
+ "nanovg 1.0.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "pns 0.5.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "sylasteven 0.1.1 (registry+https://github.com/rust-lang/crates.io-index)",
+ "tinyfiledialogs 3.3.6 (registry+https://github.com/rust-lang/crates.io-index)",
+]
+
+[[package]]
 name = "pns"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -868,20 +882,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 name = "unicode-xid"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-
-[[package]]
-name = "vngine"
-version = "0.1.0"
-dependencies = [
- "copypasta 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
- "gl 0.10.0 (registry+https://github.com/rust-lang/crates.io-index)",
- "glutin 0.16.0 (registry+https://github.com/rust-lang/crates.io-index)",
- "nalgebra 0.18.1 (registry+https://github.com/rust-lang/crates.io-index)",
- "nanovg 1.0.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "pns 0.5.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "sylasteven 0.1.1 (registry+https://github.com/rust-lang/crates.io-index)",
- "tinyfiledialogs 3.3.6 (registry+https://github.com/rust-lang/crates.io-index)",
-]
 
 [[package]]
 name = "void"
