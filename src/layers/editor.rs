@@ -215,13 +215,13 @@ pub struct Editor {
     string_searcher: Option<StringSearcher>,
     changes: bool,
     zoom: f32,
-    graph_renderer: Option<GraphRenderer>,
+    graph_renderer: GraphRenderer,
 }
 
 impl Editor {
     pub fn new() -> Editor {
         let net = Net::new();
-        let graph_renderer = Some(GraphRenderer::new());
+        let graph_renderer = GraphRenderer::new();
 
         Editor {
             net: net.dynamic(),
@@ -301,9 +301,7 @@ impl Editor {
 
         self.state_infos = Vec::new();
         self.zoom = 1.0;
-        if let Some(graph_renderer) = self.graph_renderer.as_mut() {
-            graph_renderer.zoom = 1.0;
-        }
+        self.graph_renderer.zoom = 1.0;
 
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;
@@ -1426,10 +1424,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                     Resize { width, height } => {
                         self.window_size = Vector2::new(*width as f32, *height as f32);
                         let size = self.window_size;
-                        self.graph_renderer
-                            .as_mut()
-                            .unwrap()
-                            .resize(size.x, size.y, self.zoom);
+                        self.graph_renderer.resize(size.x, size.y, self.zoom);
                         Change::none()
                     }
                     Key {
@@ -1581,10 +1576,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                         self.view_offset = self.view_offset * 2.0 - self.relative_mouse_pos();
 
                         let size = self.window_size;
-                        self.graph_renderer
-                            .as_mut()
-                            .unwrap()
-                            .resize(size.x, size.y, self.zoom);
+                        self.graph_renderer.resize(size.x, size.y, self.zoom);
                         Change::none()
                     }
                     MouseClick {
@@ -1713,7 +1705,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                                         &mut self.transition_nodes[*tid as usize]
                                     {
                                         next_offset += next_node.pos - node.pos;
-                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                        self.graph_renderer.draw_arrow(
                                             frame,
                                             node_pos + offset,
                                             next_node.pos + offset,
@@ -1728,7 +1720,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                                         &mut self.transition_nodes[*tid as usize]
                                     {
                                         prev_offset += prev_node.pos - node_pos;
-                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                        self.graph_renderer.draw_arrow(
                                             frame,
                                             prev_node.pos + offset,
                                             node_pos + offset,
@@ -1779,7 +1771,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                                 for pid in transition.next() {
                                     if let Some(next_node) = &mut self.place_nodes[*pid as usize] {
                                         next_offset += next_node.pos - node.pos;
-                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                        self.graph_renderer.draw_arrow(
                                             frame,
                                             node_pos + offset,
                                             next_node.pos + offset,
@@ -1792,7 +1784,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                                 for pid in transition.prev() {
                                     if let Some(prev_node) = &mut self.place_nodes[*pid as usize] {
                                         prev_offset += prev_node.pos - node_pos;
-                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                        self.graph_renderer.draw_arrow(
                                             frame,
                                             prev_node.pos + offset,
                                             node_pos + offset,
@@ -1817,7 +1809,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
 
                                         let offset = apos - self.view_offset;
 
-                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                        self.graph_renderer.draw_arrow(
                                             frame,
                                             node.pos + offset,
                                             next_node.pos + offset,
@@ -1836,7 +1828,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
 
                                         let offset = apos - self.view_offset;
 
-                                        self.graph_renderer.as_mut().unwrap().draw_arrow(
+                                        self.graph_renderer.draw_arrow(
                                             frame,
                                             prev_node.pos + offset,
                                             node.pos + offset,
@@ -1854,7 +1846,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                     for (index, node) in self.place_nodes.iter().enumerate() {
                         if let Some(node) = node {
                             let count = self.token_count(index);
-                            self.graph_renderer.as_mut().unwrap().draw_place(
+                            self.graph_renderer.draw_place(
                                 frame,
                                 node.pos - self.view_offset,
                                 default_font,
@@ -1873,7 +1865,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                         for pid in &self.edit.pids {
                             let node = &self.place_nodes[*pid as usize].as_ref().unwrap();
 
-                            self.graph_renderer.as_mut().unwrap().draw_arrow(
+                            self.graph_renderer.draw_arrow(
                                 frame,
                                 node.pos - self.view_offset,
                                 self.mouse_pos * self.zoom,
@@ -1893,7 +1885,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                             } else {
                                 (false, false)
                             };
-                            self.graph_renderer.as_mut().unwrap().draw_transition(
+                            self.graph_renderer.draw_transition(
                                 frame,
                                 node.pos - self.view_offset,
                                 default_font,
@@ -1913,7 +1905,7 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                         for tid in &self.edit.tids {
                             let node = &self.transition_nodes[*tid as usize].as_ref().unwrap();
 
-                            self.graph_renderer.as_mut().unwrap().draw_arrow(
+                            self.graph_renderer.draw_arrow(
                                 frame,
                                 node.pos - self.view_offset,
                                 self.mouse_pos * self.zoom,
@@ -1932,20 +1924,14 @@ impl Layer<GlobalState, SystemEvent> for Editor {
                     if grab_kind == GrabKind::Select {
                         let local_grab_pos = grab_pos - self.view_offset;
                         let real_mouse_pos = self.mouse_pos * self.zoom;
-                        self.graph_renderer.as_mut().unwrap().draw_select_box(
-                            frame,
-                            local_grab_pos,
-                            real_mouse_pos,
-                        );
+                        self.graph_renderer
+                            .draw_select_box(frame, local_grab_pos, real_mouse_pos);
                     }
                 }
 
                 if let Some(string_searcher) = &self.string_searcher {
-                    self.graph_renderer.as_mut().unwrap().draw_field(
-                        frame,
-                        default_font,
-                        &string_searcher.name,
-                    );
+                    self.graph_renderer
+                        .draw_field(frame, default_font, &string_searcher.name);
                 }
             }
             Update => {
