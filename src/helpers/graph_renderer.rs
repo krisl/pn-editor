@@ -37,6 +37,7 @@ impl GraphRenderer {
         pos: Vector2<f32>,
         font: &nanovg::Font<'_>,
         name: &String,
+        text_pos: usize,
         count: u32,
         marked: bool,
     ) {
@@ -99,21 +100,54 @@ impl GraphRenderer {
                 ..Default::default()
             },
         );
-        frame.text_box(
-            *font,
-            (
-                pos.x - WSIZE / 2.0 / self.zoom,
-                pos.y + HSIZE / 2.0 / self.zoom,
-            ),
-            &name,
-            TextOptions {
-                color: Color::new(0.0, 0.0, 0.0, 1.0),
-                size: HSIZE / 2.0 / self.zoom,
-                align: nanovg::Alignment::new().center(),
-                line_max_width: WSIZE / self.zoom,
-                ..Default::default()
-            },
-        );
+        let mut index = 0;
+        for (i, line) in frame.text_break_lines(name, WSIZE / self.zoom).enumerate() {
+            let (x, y) = (
+                pos.x - line.width / 2.0,
+                pos.y + HSIZE / 2.0 * (i as f32 + 2.0) / self.zoom,
+            );
+
+            frame.text(
+                *font,
+                (x, y),
+                &line.text,
+                TextOptions {
+                    color: Color::new(0.0, 0.0, 0.0, 1.0),
+                    size: HSIZE / 2.0 / self.zoom,
+                    align: nanovg::Alignment::new(),
+                    ..Default::default()
+                },
+            );
+
+            if marked && index <= text_pos {
+                let mut glyph_positions = frame.text_glyph_positions((x, y), line.text);
+                while let Some(glyph) = glyph_positions.next() {
+                    if index == text_pos {
+                        index += 1;
+                        frame.path(
+                            |path| {
+                                path.rect((glyph.x, y), (1.0, HSIZE / 2.0 / self.zoom));
+                                path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                            },
+                            Default::default(),
+                        );
+                        break;
+                    }
+
+                    index += 1;
+                }
+                if index == text_pos {
+                    frame.path(
+                        |path| {
+                            path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
+                            path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                        },
+                        Default::default(),
+                    );
+                }
+                index += 1;
+            }
+        }
     }
 
     pub fn draw_transition(
@@ -122,6 +156,7 @@ impl GraphRenderer {
         pos: Vector2<f32>,
         font: &nanovg::Font<'_>,
         name: &String,
+        text_pos: usize,
         marked: bool,
         forward: bool,
         backwards: bool,
@@ -182,21 +217,53 @@ impl GraphRenderer {
             Default::default(),
         );
         let count = frame.text_break_lines(&name, WSIZE / self.zoom).count();
+        let mut index = 0;
         for (i, line) in frame.text_break_lines(name, WSIZE / self.zoom).enumerate() {
+            let (x, y) = (
+                pos.x - line.width / 2.0,
+                pos.y + HSIZE / 2.0 * (i as f32 - count as f32 / 2.0) / self.zoom,
+            );
+
             frame.text(
                 *font,
-                (
-                    pos.x,
-                    pos.y + HSIZE / 2.0 * (i as f32 - count as f32 / 2.0) / self.zoom,
-                ),
+                (x, y),
                 &line.text,
                 TextOptions {
                     color: Color::new(0.0, 0.0, 0.0, 1.0),
                     size: HSIZE / 2.0 / self.zoom,
-                    align: nanovg::Alignment::new().center(),
+                    align: nanovg::Alignment::new(),
                     ..Default::default()
                 },
             );
+
+            if marked && index <= text_pos {
+                let mut glyph_positions = frame.text_glyph_positions((x, y), line.text);
+                while let Some(glyph) = glyph_positions.next() {
+                    if index == text_pos {
+                        index += 1;
+                        frame.path(
+                            |path| {
+                                path.rect((glyph.x, y), (1.0, HSIZE / 2.0 / self.zoom));
+                                path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                            },
+                            Default::default(),
+                        );
+                        break;
+                    }
+
+                    index += 1;
+                }
+                if index == text_pos {
+                    frame.path(
+                        |path| {
+                            path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
+                            path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                        },
+                        Default::default(),
+                    );
+                }
+                index += 1;
+            }
         }
     }
 
@@ -284,7 +351,13 @@ impl GraphRenderer {
         );
     }
 
-    pub fn draw_field(&mut self, frame: &nanovg::Frame, font: &nanovg::Font<'_>, text: &String) {
+    pub fn draw_field(
+        &mut self,
+        frame: &nanovg::Frame,
+        font: &nanovg::Font<'_>,
+        text: &String,
+        text_pos: usize,
+    ) {
         let xmin = 32.0;
         let xmax = self.width - 32.0;
         let ymin = 32.0;
@@ -311,17 +384,34 @@ impl GraphRenderer {
             },
             Default::default(),
         );
+        let (x, y) = (xmin + 16.0, (ymax + ymin) / 2.0 - 12.0);
         frame.text(
             *font,
-            (xmin + 16.0, (ymax + ymin) / 2.0),
+            (x, y),
             &text,
             TextOptions {
                 color: Color::new(0.0, 0.0, 0.0, 1.0),
                 size: 24.0,
-                align: nanovg::Alignment::new().middle(),
+                align: nanovg::Alignment::new(),
                 ..Default::default()
             },
         );
+        let mut index = 0;
+        let mut glyph_positions = frame.text_glyph_positions((x, y), text);
+        while let Some(glyph) = glyph_positions.next() {
+            if index == text_pos {
+                frame.path(
+                    |path| {
+                        path.rect((glyph.x, y), (1.0, 24.0));
+                        path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                    },
+                    Default::default(),
+                );
+                break;
+            }
+
+            index += 1;
+        }
     }
 
     pub fn draw_select_box(

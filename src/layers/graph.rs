@@ -559,8 +559,13 @@ impl Graph {
                 text.insert(*index, character);
                 *index += 1;
             } else if character.is_whitespace() && character != '\t' {
-                text.insert(*index, ' ');
-                *index += 1;
+                if *index != 0
+                    && text.chars().nth(*index - 1).unwrap() != ' '
+                    && (*index == text.len() || text.chars().nth(*index).unwrap() != ' ')
+                {
+                    text.insert(*index, ' ');
+                    *index += 1;
+                }
             } else if character == '\x08' && *index > 0 {
                 if back_multi {
                     while *index > 0 {
@@ -1280,6 +1285,52 @@ impl Graph {
         }
     }
 
+    fn move_cursor(&mut self, forward: bool) {
+        if let Some(string_searcher) = &mut self.string_searcher {
+            if forward {
+                if string_searcher.text_pos < string_searcher.name.len() {
+                    string_searcher.text_pos += 1
+                }
+            } else {
+                if string_searcher.text_pos > 0 {
+                    string_searcher.text_pos -= 1
+                }
+            }
+        } else {
+            if forward {
+                for pid in &self.edit.pids {
+                    if let Some(node) = &mut self.place_nodes[*pid as usize] {
+                        if node.text_pos < node.name.len() {
+                            node.text_pos += 1
+                        }
+                    }
+                }
+                for tid in &self.edit.tids {
+                    if let Some(node) = &mut self.transition_nodes[*tid as usize] {
+                        if node.text_pos < node.name.len() {
+                            node.text_pos += 1
+                        }
+                    }
+                }
+            } else {
+                for pid in &self.edit.pids {
+                    if let Some(node) = &mut self.place_nodes[*pid as usize] {
+                        if node.text_pos > 0 {
+                            node.text_pos -= 1
+                        }
+                    }
+                }
+                for tid in &self.edit.tids {
+                    if let Some(node) = &mut self.transition_nodes[*tid as usize] {
+                        if node.text_pos > 0 {
+                            node.text_pos -= 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fn release_connect(&mut self) {
         let mut new_nodes = Vec::new();
         if let Some(connect_node) = self.click_info(self.relative_mouse_pos()) {
@@ -1457,6 +1508,8 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                             LControl | RControl => self.create = true,
                             LShift | RShift => self.multi = true,
                             LAlt | RAlt => self.remove = true,
+                            Left => self.move_cursor(false),
+                            Right => self.move_cursor(true),
                             Tab => {
                                 if let Some(string_searcher) = &mut self.string_searcher {
                                     if let Some(index) = &mut string_searcher.index {
@@ -1877,6 +1930,7 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                                 node.pos - self.view_offset,
                                 default_font,
                                 &node.name,
+                                node.text_pos,
                                 count,
                                 self.edit.pids.contains(&(index as u32)),
                             );
@@ -1916,6 +1970,7 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                                 node.pos - self.view_offset,
                                 default_font,
                                 &node.name,
+                                node.text_pos,
                                 self.edit.tids.contains(&(index as u32)),
                                 forward,
                                 backwards,
@@ -1956,8 +2011,12 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                 }
 
                 if let Some(string_searcher) = &self.string_searcher {
-                    self.graph_renderer
-                        .draw_field(frame, default_font, &string_searcher.name);
+                    self.graph_renderer.draw_field(
+                        frame,
+                        default_font,
+                        &string_searcher.name,
+                        string_searcher.text_pos,
+                    );
                 }
             }
             Update => {
