@@ -769,7 +769,7 @@ impl Graph {
                 for node in self.place_nodes.iter() {
                     if let Some(node) = node {
                         let line = &node.name;
-                        let _failed = writeln!(keys, "{}", line);
+                        let _failed = writeln!(place_keys, "{}", line);
                         unsafe {
                             let _failed =
                                 layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
