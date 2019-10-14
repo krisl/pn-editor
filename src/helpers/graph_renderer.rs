@@ -101,7 +101,7 @@ impl GraphRenderer {
             },
         );
         let mut index = 0;
-        for (i, line) in frame.text_break_lines(name, WSIZE).enumerate() {
+        for (i, line) in frame.text_break_lines(name, WSIZE / self.zoom).enumerate() {
             let (x, y) = (
                 pos.x - line.width / 2.0,
                 pos.y + HSIZE / 2.0 * (i as f32 + 1.0) / self.zoom,
@@ -217,6 +217,7 @@ impl GraphRenderer {
             Default::default(),
         );
         let mut index = 0;
+
         frame.text(
             *font,
             (pos.x, pos.y),
@@ -228,8 +229,8 @@ impl GraphRenderer {
                 ..Default::default()
             },
         );
-        let count = frame.text_break_lines(&name, WSIZE).count();
-        for (i, line) in frame.text_break_lines(name, WSIZE).enumerate() {
+        let count = frame.text_break_lines(&name, WSIZE / self.zoom).count();
+        for (i, line) in frame.text_break_lines(name, WSIZE / self.zoom).enumerate() {
             let (x, y) = (
                 pos.x - line.width / 2.0,
                 pos.y + HSIZE / 2.0 * (i as f32 - count as f32 / 2.0) / self.zoom,
