@@ -16,10 +16,10 @@ pub struct Input {
 }
 
 impl Input {
-    pub fn new(w: u32, h: u32) -> (Self, GlWindow) {
+    pub fn new(title: &str, w: u32, h: u32) -> (Self, GlWindow) {
         let events_loop = glutin::EventsLoop::new();
         let window = glutin::WindowBuilder::new()
-            .with_title("Glutin NanoVG")
+            .with_title(title)
             .with_dimensions(w, h);
         let context = glutin::ContextBuilder::new()
             .with_vsync(true)

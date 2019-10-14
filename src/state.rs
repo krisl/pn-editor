@@ -15,7 +15,7 @@ pub struct GlobalState {
 
 impl GlobalState {
     pub fn new(w: u32, h: u32) -> GlobalState {
-        let (input, gl_window) = Input::new(w, h);
+        let (input, gl_window) = Input::new("Petri netidor", w, h);
         let render = Render::new(gl_window);
         let update = Update;
 
