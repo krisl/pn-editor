@@ -11,9 +11,11 @@ readme = "README.md"
 [dependencies]
 pns = "0.5.2"
 sylasteven = "0.1.1"
-nanovg = { version = "1.0.2", features = ["gl3"] }
+sylasteven-system-input-default = { git = "https://gitlab.com/porky11/sylasteven-system-input-default" }
+sylasteven-system-ui-nanovg = { git = "https://gitlab.com/porky11/sylasteven-system-ui-nanovg" }
+nanovg = { git = "https://github.com/porky11/nanovg-rs", features = ["gl3"] }
 glutin = "0.16.0"
-gl = "0.10.0"
+gl = "0.14.0"
 nalgebra = { version = "0.18", features = ["mint"]}
 tinyfiledialogs = "3.3.6"
 copypasta = "0.6.0"

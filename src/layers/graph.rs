@@ -3,13 +3,12 @@ use crate::helpers::{
     graph_renderer::{consts::*, GraphRenderer},
 };
 
-use crate::systems::input::{KeyCode, MouseButton};
-
-use crate::state::GlobalState;
+use crate::systems::input::{KeyCode, Modifiers, MouseButton};
 
 use nalgebra::Vector2;
 
 use crate::events::SystemEvent;
+use crate::state::GlobalState;
 use crate::systems::{input::InputEvent, render::RenderEvent};
 
 use engine::{Change, Layer};
@@ -195,7 +194,7 @@ impl StateInfo {
     }
 }
 
-pub struct Graph {
+pub struct GraphEditor {
     net: DynamicNet,
     place_nodes: Vec<Option<Node>>,
     transition_nodes: Vec<Option<Node>>,
@@ -203,9 +202,7 @@ pub struct Graph {
     edit: EditList,
     static_edit: EditList,
     grab: Option<Grab>,
-    multi: bool,
-    create: bool,
-    remove: bool,
+    modifiers: Modifiers,
     pull: bool,
     view_mode: ViewMode,
     pub net_path: String,
@@ -222,12 +219,12 @@ pub struct Graph {
     graph_renderer: GraphRenderer,
 }
 
-impl Graph {
-    pub fn new() -> Graph {
+impl GraphEditor {
+    pub fn new() -> GraphEditor {
         let net = Net::new();
         let graph_renderer = GraphRenderer::new();
 
-        Graph {
+        let mut result = GraphEditor {
             net: net.dynamic(),
             place_nodes: Vec::new(),
             transition_nodes: Vec::new(),
@@ -235,9 +232,12 @@ impl Graph {
             edit: EditList::new(),
             static_edit: EditList::new(),
             grab: None,
-            multi: false,
-            create: false,
-            remove: false,
+            modifiers: Modifiers {
+                shift: false,
+                ctrl: false,
+                alt: false,
+                logo: false,
+            },
             pull: false,
             view_mode: ViewMode::Default,
             net_path: "examples/example".to_string(),
@@ -252,7 +252,9 @@ impl Graph {
             changes: false,
             zoom: 1.0,
             graph_renderer,
-        }
+        };
+        result.simulated_color();
+        result
     }
 
     // helpers
@@ -587,10 +589,10 @@ impl Graph {
 
         if character == '\r' || character == '\n' {
             if let Some(string_searcher) = &mut self.string_searcher {
-                if !self.multi {
+                if !self.modifiers.shift {
                     self.edit.clear();
                 }
-                if self.create {
+                if self.modifiers.ctrl {
                     for pid in &string_searcher.pids {
                         if !self.edit.pids.contains(pid) {
                             self.edit.pids.push(*pid);
@@ -622,10 +624,10 @@ impl Graph {
                 }
                 self.string_searcher = None;
             }
-        } else if character == '\x08' || !self.create {
+        } else if character == '\x08' || !self.modifiers.ctrl {
             if let Some(string_searcher) = &mut self.string_searcher {
                 if !edit_string(
-                    self.create,
+                    self.modifiers.ctrl,
                     &mut string_searcher.name,
                     &mut string_searcher.text_pos,
                     character,
@@ -696,12 +698,22 @@ impl Graph {
             } else {
                 for tid in self.edit.tids.iter() {
                     if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                        edit_string(self.create, &mut node.name, &mut node.text_pos, character);
+                        edit_string(
+                            self.modifiers.ctrl,
+                            &mut node.name,
+                            &mut node.text_pos,
+                            character,
+                        );
                     }
                 }
                 for pid in self.edit.pids.iter() {
                     if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                        edit_string(self.create, &mut node.name, &mut node.text_pos, character);
+                        edit_string(
+                            self.modifiers.ctrl,
+                            &mut node.name,
+                            &mut node.text_pos,
+                            character,
+                        );
                     }
                 }
             }
@@ -817,9 +829,6 @@ impl Graph {
     }
 
     fn reset_press_state(&mut self) {
-        self.multi = false;
-        self.create = false;
-        self.remove = false;
         self.pull = false;
     }
 
@@ -1034,7 +1043,7 @@ impl Graph {
                         }
                     }
                 }
-                if !self.multi {
+                if !self.modifiers.shift {
                     self.edit.clear();
                 }
                 for node in new_nodes {
@@ -1050,12 +1059,12 @@ impl Graph {
         self.changes = true;
         let grab_pos = self.relative_mouse_pos();
         if !self.edit.contains(&node_id) {
-            if !self.multi {
+            if !self.modifiers.shift {
                 self.edit.clear();
             }
             self.edit.add(node_id);
         }
-        if self.create && !special {
+        if self.modifiers.ctrl && !special {
             let mut node_infos = Vec::new();
             match self.view_mode {
                 ViewMode::Default => {
@@ -1216,17 +1225,17 @@ impl Graph {
             for node in new_nodes {
                 new_edit.add(node);
             }
-            if self.multi {
+            if self.modifiers.shift {
                 self.static_edit = std::mem::replace(&mut self.edit, new_edit);
             } else {
                 self.edit = new_edit;
             }
         }
-        if self.remove && !special {
+        if self.modifiers.alt && !special {
             self.edit.remove_node(node_id);
         }
 
-        if self.create || self.edit.contains(&node_id) {
+        if self.modifiers.ctrl || self.edit.contains(&node_id) {
             use GrabKind::*;
             let grab_kind = if special {
                 Connect
@@ -1241,7 +1250,7 @@ impl Graph {
     }
 
     fn grab_empty(&mut self, special: bool) {
-        if self.create {
+        if self.modifiers.ctrl {
             self.changes = true;
             let net = self.net.safe_mut();
             let new_node = if special {
@@ -1257,10 +1266,10 @@ impl Graph {
                 let tid = net.add_transition();
                 self.add_transition(tid, self.relative_mouse_pos(), None)
             };
-            if !self.multi && !self.remove {
+            if !self.modifiers.shift && !self.modifiers.alt {
                 self.edit.clear();
             }
-            if self.remove {
+            if self.modifiers.alt {
                 self.grab = None
             } else {
                 let new_node = new_node;
@@ -1279,7 +1288,7 @@ impl Graph {
                     GrabKind::Move(MoveType::View)
                 },
             });
-            if !self.multi && !special {
+            if !self.modifiers.shift && !special {
                 self.edit.clear();
             }
         }
@@ -1336,14 +1345,14 @@ impl Graph {
         if let Some(connect_node) = self.click_info(self.relative_mouse_pos()) {
             for pid in self.edit.pids.clone() {
                 if connect_node.kind != NodeKind::Place {
-                    if self.remove {
+                    if self.modifiers.alt {
                         self.net.safe_mut().disconnect_in(connect_node.index, pid);
                     } else {
                         if let Some(net) = self.net.default_mut() {
                             net.connect_in(connect_node.index, pid);
                         }
                     }
-                } else if pid != connect_node.index || self.create {
+                } else if pid != connect_node.index || self.modifiers.ctrl {
                     if let (Some(node), Some(other)) = (
                         &self.place_nodes[pid as usize],
                         &self.place_nodes[connect_node.index as usize],
@@ -1354,7 +1363,7 @@ impl Graph {
                         let new_pos = node_pos
                             + (other_pos - node_pos) / 4.0
                             + (self.relative_mouse_pos() - node_pos) / 4.0;
-                        /*if self.create {
+                        /*if self.modifiers.ctrl {
                             unimplemented!();
                         } else*/
                         {
@@ -1372,14 +1381,14 @@ impl Graph {
             }
             for tid in self.edit.tids.clone() {
                 if connect_node.kind != NodeKind::Transition {
-                    if self.remove {
+                    if self.modifiers.alt {
                         if let Some(net) = self.net.default_mut() {
                             net.disconnect_out(tid, connect_node.index);
                         }
                     } else {
                         self.net.safe_mut().connect_out(tid, connect_node.index);
                     }
-                } else if tid != connect_node.index || self.create {
+                } else if tid != connect_node.index || self.modifiers.ctrl {
                     if let (Some(node), Some(other)) = (
                         &self.transition_nodes[tid as usize],
                         &self.transition_nodes[connect_node.index as usize],
@@ -1390,7 +1399,7 @@ impl Graph {
                         let new_pos = node_pos
                             + (other_pos - node_pos) / 4.0
                             + (self.relative_mouse_pos() - node_pos) / 4.0;
-                        /*if self.create {
+                        /*if self.modifiers.ctrl {
                             unimplemented!();
                         } else*/
                         {
@@ -1406,7 +1415,7 @@ impl Graph {
                     new_nodes.push(connect_node);
                 }
             }
-        } else if self.create {
+        } else if self.modifiers.ctrl {
             match self.view_mode {
                 ViewMode::Default => {
                     if self.edit.pids.len() > 0 {
@@ -1472,7 +1481,7 @@ impl Graph {
         for node in new_nodes {
             new_edit.add(node);
         }
-        if self.multi {
+        if self.modifiers.shift {
             self.static_edit = std::mem::replace(&mut self.edit, new_edit);
         } else {
             self.edit = new_edit;
@@ -1480,7 +1489,7 @@ impl Graph {
     }
 }
 
-impl Layer<GlobalState, SystemEvent> for Graph {
+impl Layer<GlobalState, SystemEvent> for GraphEditor {
     fn update(
         &mut self,
         _state: &mut GlobalState,
@@ -1500,14 +1509,14 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                     Key {
                         keycode,
                         down: true,
+                        modifiers,
+                        ..
                     } => {
-                        use KeyCode::*;
+                        self.modifiers = *modifiers;
 
+                        use KeyCode::*;
                         match keycode {
                             Escape => self.string_searcher = None,
-                            LControl | RControl => self.create = true,
-                            LShift | RShift => self.multi = true,
-                            LAlt | RAlt => self.remove = true,
                             Left => self.move_cursor(false),
                             Right => self.move_cursor(true),
                             Tab => {
@@ -1516,7 +1525,7 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                                         use NodeKind::*;
                                         match index.kind {
                                             Place => {
-                                                if self.create {
+                                                if self.modifiers.ctrl {
                                                     if !string_searcher.tids.is_empty() {
                                                         index.kind = Transition;
                                                         index.index = 0;
@@ -1534,7 +1543,7 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                                                 }
                                             }
                                             Transition => {
-                                                if self.create {
+                                                if self.modifiers.ctrl {
                                                     if !string_searcher.pids.is_empty() {
                                                         index.kind = Place;
                                                         index.index = 0;
@@ -1561,11 +1570,37 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                             Delete => self.remove_nodes(),
                             _ => (),
                         }
-                        if self.create {
+                        if self.modifiers.ctrl {
                             match keycode {
                                 Space => self.pull = true,
-                                S => self.save(self.multi),
+                                S => self.save(self.modifiers.shift),
                                 O => self.load(),
+                                /*
+                                E => {
+                                    let place_edits = self.edit.pids.iter().filter_map(|pid| {
+                                        if let Some(node) = &self.place_nodes[*pid as usize] {
+                                            Some(Box::new(TextEditor::new(Vec::new()))
+                                                as Box<dyn Layer<GlobalState, SystemEvent>>)
+                                        } else {
+                                            None
+                                        }
+                                    });
+                                    let transition_edits =
+                                        self.edit.tids.iter().filter_map(|tid| {
+                                            if let Some(node) =
+                                                &self.transition_nodes[*tid as usize]
+                                            {
+                                                Some(Box::new(TextEditor::new(Vec::new()))
+                                                    as Box<dyn Layer<GlobalState, SystemEvent>>)
+                                            } else {
+                                                None
+                                            }
+                                        });
+                                    return Change::add(
+                                        place_edits.chain(transition_edits).collect(),
+                                    );
+                                }
+                                */
                                 F => {
                                     if self.string_searcher.is_none() {
                                         self.string_searcher = Some(StringSearcher {
@@ -1628,12 +1663,13 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                     Key {
                         keycode,
                         down: false,
+                        modifiers,
+                        ..
                     } => {
+                        self.modifiers = *modifiers;
+
                         use KeyCode::*;
                         match keycode {
-                            LControl | RControl => self.create = false,
-                            LShift | RShift => self.multi = false,
-                            LAlt | RAlt => self.remove = false,
                             Space => self.pull = false,
                             _ => (),
                         }
@@ -1655,7 +1691,11 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                     MouseClick {
                         button,
                         down: false,
+                        modifiers,
+                        ..
                     } => {
+                        self.modifiers = *modifiers;
+
                         self.edit
                             .merge_into(std::mem::replace(&mut self.static_edit, EditList::new()));
                         if *button == MouseButton::Right {
@@ -1663,11 +1703,11 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                                 match kind {
                                     GrabKind::Select => {
                                         let node_ids = self.box_info();
-                                        if !self.multi && !self.remove {
+                                        if !self.modifiers.shift && !self.modifiers.alt {
                                             self.edit.clear();
                                         }
                                         for node_id in node_ids {
-                                            if self.remove {
+                                            if self.modifiers.alt {
                                                 self.edit.remove_node(node_id);
                                             } else if !self.edit.contains(&node_id) {
                                                 self.edit.add(node_id);
@@ -1683,7 +1723,13 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                         Change::none()
                     }
 
-                    MouseClick { button, down: true } => {
+                    MouseClick {
+                        button,
+                        down: true,
+                        modifiers,
+                        ..
+                    } => {
+                        self.modifiers = *modifiers;
                         use MouseButton::*;
                         let special = match button {
                             Left => false,
@@ -1692,7 +1738,9 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                         };
 
                         if let Some(node_id) = self.click_info(self.relative_mouse_pos()) {
-                            if let (true, Some(net)) = (self.remove, self.net.simulated_mut()) {
+                            if let (true, Some(net)) =
+                                (self.modifiers.alt, self.net.simulated_mut())
+                            {
                                 self.edit.clear();
                                 if let NodeKind::Transition = node_id.kind {
                                     let state = &mut net.states_mut()[self.simulation];
@@ -1730,6 +1778,7 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                             Change::none()
                         }
                     }
+                    File { .. } => Change::none(),
                 }
             }
             _ => Change::pass(),
@@ -2179,7 +2228,11 @@ impl Layer<GlobalState, SystemEvent> for Graph {
                 self.view_offset += self.view_vel;
                 self.view_vel *= (F - 1.0) / F
             }
-            Input(_) => (),
+            Input(ev) => match ev {
+                InputEvent::Key { modifiers, .. } => self.modifiers = *modifiers,
+                InputEvent::MouseClick { modifiers, .. } => self.modifiers = *modifiers,
+                _ => (),
+            },
         }
     }
 }
