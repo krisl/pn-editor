@@ -179,16 +179,16 @@ struct StateInfo {
 
 impl StateInfo {
     fn update_state(&mut self, state: &mut State) {
-        for added in state.added_transitions(true).iter() {
+        for added in state.added_transitions().iter() {
             self.callables[*added as usize].0 = true;
         }
-        for removed in state.removed_transitions(true).iter() {
+        for removed in state.removed_transitions().iter() {
             self.callables[*removed as usize].0 = false;
         }
-        for added in state.added_transitions(false).iter() {
+        for added in state.added_transitions_backwards().iter() {
             self.callables[*added as usize].1 = true;
         }
-        for removed in state.removed_transitions(false).iter() {
+        for removed in state.removed_transitions_backwards().iter() {
             self.callables[*removed as usize].1 = false;
         }
     }
@@ -464,7 +464,7 @@ impl GraphEditor {
             return;
         }
         replace_with::replace_with_or_abort(&mut self.net, |old_net| match old_net {
-            Default(net) => Simulated(SimulatedNet::new(net)),
+            Default(net) => Simulated(SimulatedNet::from_net(net)),
             Simulated(net) => Default(net.release()),
         });
         self.simulated_color();
@@ -479,7 +479,7 @@ impl GraphEditor {
                     .collect(),
             };
             self.simulation = 0;
-            info.update_state(&mut net.states_mut()[0]);
+            info.update_state(&mut net.states[0]);
             self.state_infos.push(info);
         } else {
             self.state_infos = Vec::new();
@@ -497,7 +497,7 @@ impl GraphEditor {
 
     fn token_count(&self, index: usize) -> u32 {
         if let Some(net) = self.net.simulated() {
-            net.states()[self.simulation].token_counts()[index]
+            net.state(self.simulation).token_counts()[index]
                 + self.net.safe().initial_token_counts()[index]
         } else {
             self.net.safe().initial_token_counts()[index]
@@ -733,7 +733,7 @@ impl GraphEditor {
             }
             let pni = format!("{}.pni", info.state_path);
             if let Some(net) = self.net.simulated() {
-                net.states()[self.simulation].save(&pni);
+                net.state(self.simulation).save(&pni);
             }
             info.changes = false;
         } else {
@@ -899,17 +899,10 @@ impl GraphEditor {
             ) {
                 info.state_path = ending_less_path(path);
                 let pni = format!("{}.pni", info.state_path);
-                let mut success = false;
                 if let Some(net) = self.net.simulated_mut() {
-                    net.with(|net, states| {
-                        if let Some(state) = State::load(net, &pni) {
-                            states.push(state);
-                            success = true;
-                        }
-                    });
-                    if success {
+                    if let Some(_) = net.load_state(&pni) {
                         info.save_path = true;
-                        self.simulation = net.states().len() - 1;
+                        self.simulation = net.states.len() - 1;
                     }
                 }
             }
@@ -1616,7 +1609,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 A => {
                                     if let DynamicNet::Simulated(net) = &mut self.net {
                                         net.add_state();
-                                        let new_index = net.states().len() - 1;
+                                        let new_index = net.states.len() - 1;
                                         let mut info = StateInfo {
                                             state_path: format!("examples/example{}", new_index),
                                             save_path: false,
@@ -1626,7 +1619,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                                 .collect(),
                                         };
                                         self.simulation = new_index;
-                                        info.update_state(&mut net.states_mut()[new_index]);
+                                        info.update_state(&mut net.state_mut(new_index).state);
                                         self.state_infos.push(info);
                                     }
                                 }
@@ -1737,17 +1730,18 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             {
                                 self.edit.clear();
                                 if let NodeKind::Transition = node_id.kind {
-                                    let state = &mut net.states_mut()[self.simulation];
-                                    if special == state.forward {
-                                        state.reverse();
-                                    }
+                                    let state = &mut net.state_mut(self.simulation);
                                     let info = &mut self.state_infos[self.simulation];
-                                    let fire = state.fire();
+                                    let fire = if special {
+                                        state.unfire()
+                                    } else {
+                                        state.fire()
+                                    };
                                     for (i, id) in fire.transitions.iter().enumerate() {
                                         if *id == node_id.index {
                                             fire.finish(i as u32);
                                             info.changes = true;
-                                            info.update_state(state);
+                                            info.update_state(&mut state.state);
                                             break;
                                         }
                                     }
