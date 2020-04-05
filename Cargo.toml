@@ -14,6 +14,7 @@ sylasteven = "0.1.1"
 sylasteven-system-input-default = { git = "https://gitlab.com/porky11/sylasteven-system-input-default" }
 sylasteven-system-ui-nanovg = { git = "https://gitlab.com/porky11/sylasteven-system-ui-nanovg" }
 nanovg = { git = "https://github.com/porky11/nanovg-rs", features = ["gl3"] }
+replace_with = "0.1.5"
 glutin = "0.16.0"
 gl = "0.14.0"
 nalgebra = { version = "0.18", features = ["mint"]}

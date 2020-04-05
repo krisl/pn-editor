@@ -463,16 +463,10 @@ impl GraphEditor {
         if !self.ensure_saved(true) {
             return;
         }
-        unsafe {
-            let mut old_net = std::mem::uninitialized();
-            std::mem::swap(&mut self.net, &mut old_net);
-            let mut new_net = match old_net {
-                Default(net) => Simulated(SimulatedNet::new(net)),
-                Simulated(net) => Default(net.release()),
-            };
-            std::mem::swap(&mut self.net, &mut new_net);
-            std::mem::forget(new_net);
-        }
+        replace_with::replace_with_or_abort(&mut self.net, |old_net| match old_net {
+            Default(net) => Simulated(SimulatedNet::new(net)),
+            Simulated(net) => Default(net.release()),
+        });
         self.simulated_color();
         if let Simulated(net) = &mut self.net {
             net.add_state();
