@@ -861,7 +861,7 @@ impl GraphEditor {
                 if let Some(node) = node_ref {
                     use std::io::Read;
                     unsafe {
-                        let mut buffer: [u8; 8] = std::mem::uninitialized();
+                        let mut buffer: [u8; 8] = std::mem::zeroed();
                         let _failed = layout.read(&mut buffer);
                         if 0x7FFFFFFFu64 != std::mem::transmute(buffer) {
                             node.pos = std::mem::transmute(buffer);
@@ -875,7 +875,7 @@ impl GraphEditor {
                 if let Some(node) = node_ref {
                     use std::io::Read;
                     unsafe {
-                        let mut buffer: [u8; 8] = std::mem::uninitialized();
+                        let mut buffer: [u8; 8] = std::mem::zeroed();
                         let _failed = layout.read(&mut buffer);
                         if 0x7FFFFFFFu64 != std::mem::transmute(buffer) {
                             node.pos = std::mem::transmute(buffer);
