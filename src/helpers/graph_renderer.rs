@@ -467,7 +467,7 @@ impl GraphRenderer {
                     (self.width / 2.0 - 32.0, self.height - 32.0),
                     32.0,
                 );
-                path.fill(Color::from_rgba(0xFF, 0xFF, 0xFF, 0x80), Default::default());
+                path.fill(Color::from_rgba(0xFF, 0xFF, 0xFF, 0xc0), Default::default());
                 path.stroke(
                     Color::from_rgba(0, 0, 0, 0x80),
                     StrokeOptions {
