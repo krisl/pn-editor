@@ -819,14 +819,19 @@ impl GraphEditor {
                     if let Some(node) = node {
                         let line: String = node.name.iter().collect();
                         let _failed = writeln!(keys, "{}", line);
-                        if !node.content.is_empty() {
+                        let lines: Vec<_> = node
+                            .content
+                            .iter()
+                            .filter(|line| !line.is_empty())
+                            .collect();
+                        if !lines.is_empty() {
                             let _failed = writeln!(story, "{}", line);
-                            for line in &node.content {
+                            for line in lines {
                                 let line: String = line.iter().collect();
                                 let _failed = writeln!(story, "{}", &line);
                             }
+                            let _failed = writeln!(story, "");
                         }
-                        let _failed = writeln!(story, "");
                         unsafe {
                             let _failed =
                                 layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
