@@ -584,6 +584,9 @@ impl GraphEditor {
                     *index -= 1;
                     text.remove(*index);
                 }
+                if *index == 0 && text.len() > 0 && text[0].is_whitespace() {
+                    text.remove(0);
+                }
             } else if character == '\x7F' && *index < text.len() {
                 if back_multi {
                     while *index < text.len() {
