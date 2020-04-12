@@ -1366,64 +1366,153 @@ impl GraphEditor {
         }
     }
 
-    fn move_cursor(&mut self, forward: bool) {
+    fn move_cursor(&mut self, forward: bool, multiple: bool) {
         if self.text_content_shown && self.edit.tids.len() == 1 {
             if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
-                if forward {
-                    if node.content_cursor < node.content[node.content_line].len() {
-                        node.content_cursor += 1;
-                    } else if node.content_line < node.content.len() - 1 {
-                        node.content_line += 1;
-                        node.content_cursor = 0;
+                loop {
+                    if forward {
+                        if node.content_cursor < node.content[node.content_line].len() {
+                            node.content_cursor += 1;
+                            if node.content_cursor == node.content[node.content_line].len() {
+                                break;
+                            }
+                        } else {
+                            if node.content_line < node.content.len() - 1 {
+                                node.content_line += 1;
+                                node.content_cursor = 0;
+                            }
+                            break;
+                        }
+                    } else {
+                        if node.content_cursor > 0 {
+                            node.content_cursor -= 1;
+                        } else {
+                            if node.content_line > 0 {
+                                node.content_line -= 1;
+                                node.content_cursor = node.content[node.content_line].len();
+                            }
+                            break;
+                        }
                     }
-                } else {
-                    if node.content_cursor > 0 {
-                        node.content_cursor -= 1;
-                    } else if node.content_line > 0 {
-                        node.content_line -= 1;
-                        node.content_cursor = node.content[node.content_line].len();
+                    if !multiple
+                        || !node.content[node.content_line][node.content_cursor].is_alphanumeric()
+                    {
+                        break;
                     }
                 }
             }
         } else if let Some(string_searcher) = &mut self.string_searcher {
-            if forward {
-                if string_searcher.name_cursor < string_searcher.name.len() {
-                    string_searcher.name_cursor += 1
+            loop {
+                if forward {
+                    if string_searcher.name_cursor < string_searcher.name.len() {
+                        string_searcher.name_cursor += 1;
+                        if string_searcher.name_cursor == string_searcher.name.len() {
+                            break;
+                        }
+                    } else {
+                        break;
+                    }
+                } else {
+                    if string_searcher.name_cursor > 0 {
+                        string_searcher.name_cursor -= 1
+                    } else {
+                        break;
+                    }
                 }
-            } else {
-                if string_searcher.name_cursor > 0 {
-                    string_searcher.name_cursor -= 1
+                if !multiple || !string_searcher.name[string_searcher.name_cursor].is_alphanumeric()
+                {
+                    break;
                 }
             }
         } else {
             if forward {
                 for pid in &self.edit.pids {
                     if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                        if node.name_cursor < node.name.len() {
-                            node.name_cursor += 1
+                        loop {
+                            if node.name_cursor < node.name.len() {
+                                node.name_cursor += 1;
+                                if node.name_cursor == node.name.len() {
+                                    break;
+                                }
+                            } else {
+                                break;
+                            }
+                            if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
+                                break;
+                            }
                         }
                     }
                 }
                 for tid in &self.edit.tids {
                     if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                        if node.name_cursor < node.name.len() {
-                            node.name_cursor += 1
+                        loop {
+                            if node.name_cursor < node.name.len() {
+                                node.name_cursor += 1;
+                                if node.name_cursor == node.name.len() {
+                                    break;
+                                }
+                            } else {
+                                break;
+                            }
+                            if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
+                                break;
+                            }
                         }
                     }
                 }
             } else {
                 for pid in &self.edit.pids {
                     if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                        if node.name_cursor > 0 {
-                            node.name_cursor -= 1
+                        loop {
+                            if node.name_cursor > 0 {
+                                node.name_cursor -= 1
+                            } else {
+                                break;
+                            }
+                            if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
+                                break;
+                            }
                         }
                     }
                 }
                 for tid in &self.edit.tids {
                     if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                        if node.name_cursor > 0 {
-                            node.name_cursor -= 1
+                        loop {
+                            if node.name_cursor > 0 {
+                                node.name_cursor -= 1
+                            } else {
+                                break;
+                            }
+                            if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
+                                break;
+                            }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    fn move_line(&mut self, down: bool) {
+        if self.text_content_shown && self.edit.tids.len() == 1 {
+            if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+                if down {
+                    if node.content_line < node.content.len() - 1 {
+                        node.content_line += 1;
+                        if node.content_cursor > node.content[node.content_line].len() {
+                            node.content_cursor = node.content[node.content_line].len();
+                        }
+                    } else {
+                        node.content_cursor = node.content[node.content_line].len();
+                    }
+                } else {
+                    if node.content_line > 0 {
+                        node.content_line -= 1;
+                        if node.content_cursor > node.content[node.content_line].len() {
+                            node.content_cursor = node.content[node.content_line].len();
+                        }
+                    } else {
+                        node.content_cursor = 0;
                     }
                 }
             }
@@ -1607,47 +1696,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         use KeyCode::*;
                         match keycode {
                             Escape => self.string_searcher = None,
-                            Left => self.move_cursor(false),
-                            Right => self.move_cursor(true),
-                            Down => {
-                                if self.text_content_shown && self.edit.tids.len() == 1 {
-                                    if let Some(node) =
-                                        &mut self.transition_nodes[self.edit.tids[0] as usize]
-                                    {
-                                        if node.content_line < node.content.len() - 1 {
-                                            node.content_line += 1;
-                                            if node.content_cursor
-                                                > node.content[node.content_line].len()
-                                            {
-                                                node.content_cursor =
-                                                    node.content[node.content_line].len();
-                                            }
-                                        } else {
-                                            node.content_cursor =
-                                                node.content[node.content_line].len();
-                                        }
-                                    }
-                                }
-                            }
-                            Up => {
-                                if self.text_content_shown && self.edit.tids.len() == 1 {
-                                    if let Some(node) =
-                                        &mut self.transition_nodes[self.edit.tids[0] as usize]
-                                    {
-                                        if node.content_line > 0 {
-                                            node.content_line -= 1;
-                                            if node.content_cursor
-                                                > node.content[node.content_line].len()
-                                            {
-                                                node.content_cursor =
-                                                    node.content[node.content_line].len();
-                                            }
-                                        } else {
-                                            node.content_cursor = 0;
-                                        }
-                                    }
-                                }
-                            }
+                            Left => self.move_cursor(false, self.modifiers.ctrl),
+                            Right => self.move_cursor(true, self.modifiers.ctrl),
+                            Up => self.move_line(false),
+                            Down => self.move_line(true),
                             Tab => {
                                 if let Some(string_searcher) = &mut self.string_searcher {
                                     if let Some(index) = &mut string_searcher.index {
