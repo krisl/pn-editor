@@ -565,11 +565,10 @@ impl GraphEditor {
                 text.insert(*index, character);
                 *index += 1;
             } else if whitespace && character != '\t' {
-                if *index != 0
-                    && text[*index - 1] != ' '
-                    && (*index == text.len() || text[*index] != ' ')
-                {
-                    text.insert(*index, ' ');
+                if *index != 0 && text[*index - 1] != ' ' {
+                    if *index == text.len() || text[*index] != ' ' {
+                        text.insert(*index, ' ');
+                    }
                     *index += 1;
                 }
             } else if character == '\x08' && *index > 0 {
