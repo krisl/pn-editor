@@ -37,7 +37,8 @@ impl GraphRenderer {
         pos: Vector2<f32>,
         font: &nanovg::Font<'_>,
         name: &String,
-        text_pos: usize,
+        name_cursor: usize,
+        show_cursor: bool,
         count: u32,
         marked: bool,
     ) {
@@ -118,10 +119,10 @@ impl GraphRenderer {
                 },
             );
 
-            if marked && index <= text_pos {
+            if show_cursor && index <= name_cursor {
                 let mut glyph_positions = frame.text_glyph_positions((x, y), line.text);
                 while let Some(glyph) = glyph_positions.next() {
-                    if index == text_pos {
+                    if index == name_cursor {
                         index += 1;
                         frame.path(
                             |path| {
@@ -135,7 +136,7 @@ impl GraphRenderer {
 
                     index += 1;
                 }
-                if index == text_pos {
+                if index == name_cursor {
                     frame.path(
                         |path| {
                             path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
@@ -155,7 +156,8 @@ impl GraphRenderer {
         pos: Vector2<f32>,
         font: &nanovg::Font<'_>,
         name: &String,
-        text_pos: usize,
+        name_cursor: usize,
+        show_cursor: bool,
         marked: bool,
         forward: bool,
         backwards: bool,
@@ -234,10 +236,10 @@ impl GraphRenderer {
 
             frame.text(*font, (x, y), &line.text, options);
 
-            if marked && index <= text_pos {
+            if show_cursor && index <= name_cursor {
                 let mut glyph_positions = frame.text_glyph_positions((x, y), line.text);
                 while let Some(glyph) = glyph_positions.next() {
-                    if index == text_pos {
+                    if index == name_cursor {
                         index += 1;
                         frame.path(
                             |path| {
@@ -251,7 +253,7 @@ impl GraphRenderer {
 
                     index += 1;
                 }
-                if index == text_pos {
+                if index == name_cursor {
                     frame.path(
                         |path| {
                             path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
@@ -354,7 +356,7 @@ impl GraphRenderer {
         frame: &nanovg::Frame,
         font: &nanovg::Font<'_>,
         text: &String,
-        text_pos: usize,
+        name_cursor: usize,
     ) {
         let xmin = 32.0;
         let xmax = self.width - 32.0;
@@ -397,7 +399,7 @@ impl GraphRenderer {
         let mut index = 0;
         let mut glyph_positions = frame.text_glyph_positions((x, y), text);
         while let Some(glyph) = glyph_positions.next() {
-            if index == text_pos {
+            if index == name_cursor {
                 frame.path(
                     |path| {
                         path.rect((glyph.x, y), (1.0, 24.0));
@@ -448,5 +450,102 @@ impl GraphRenderer {
             },
             Default::default(),
         );
+    }
+
+    pub fn draw_text_box(
+        &mut self,
+        frame: &nanovg::Frame,
+        font: &nanovg::Font<'_>,
+        text: &Vec<String>,
+        text_cursor: usize,
+        text_line: usize,
+    ) {
+        frame.path(
+            |path| {
+                path.rounded_rect(
+                    (16.0 + self.width / 2.0, 8.0),
+                    (self.width / 2.0 - 32.0, self.height - 32.0),
+                    32.0,
+                );
+                path.fill(Color::from_rgba(0xFF, 0xFF, 0xFF, 0x80), Default::default());
+                path.stroke(
+                    Color::from_rgba(0, 0, 0, 0x80),
+                    StrokeOptions {
+                        width: 4.0,
+                        ..Default::default()
+                    },
+                );
+            },
+            Default::default(),
+        );
+
+        let options = TextOptions {
+            color: Color::new(0.0, 0.0, 0.0, 1.0),
+            size: HSIZE / 2.0,
+            align: nanovg::Alignment::new().left().top(),
+            ..Default::default()
+        };
+
+        let (x, y) = (32.0 + self.width / 2.0, 32.0);
+        let (w, h) = (self.width / 2.0 - 64.0, self.height - 64.0);
+
+        let mut current_line = 0;
+        for (i, next_line) in text.iter().enumerate() {
+            let mut index = 0;
+            let lines = frame.text_break_lines(*font, next_line, w, options);
+            let mut empty = true;
+            for line in lines {
+                empty = false;
+
+                let (x, y) = (x, y + HSIZE / 2.0 * current_line as f32);
+
+                frame.text(*font, (x, y), &line.text, options);
+
+                if text_line == i && index <= text_cursor {
+                    let mut glyph_positions = frame.text_glyph_positions((x, y), line.text);
+                    while let Some(glyph) = glyph_positions.next() {
+                        if index == text_cursor {
+                            index += 1;
+                            frame.path(
+                                |path| {
+                                    path.rect((glyph.x, y), (1.0, HSIZE / 2.0));
+                                    path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                                },
+                                Default::default(),
+                            );
+                            break;
+                        }
+                        index += 1;
+                    }
+                    if index == text_cursor {
+                        frame.path(
+                            |path| {
+                                path.rect((x + line.width, y), (1.0, HSIZE / 2.0));
+                                path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                            },
+                            Default::default(),
+                        );
+                    }
+                    index += 1;
+                }
+                current_line += 1;
+            }
+
+            if empty {
+                if i == text_line {
+                    frame.path(
+                        |path| {
+                            path.rect(
+                                (x, y + HSIZE / 2.0 * current_line as f32),
+                                (1.0, HSIZE / 2.0),
+                            );
+                            path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                        },
+                        Default::default(),
+                    );
+                }
+                current_line += 1;
+            }
+        }
     }
 }

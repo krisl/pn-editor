@@ -35,7 +35,10 @@ struct Node {
     pos: Vector2<f32>,
     vel: Vector2<f32>,
     name: String,
-    text_pos: usize,
+    name_cursor: usize,
+    content: Vec<String>,
+    content_line: usize,
+    content_cursor: usize,
 }
 
 #[derive(PartialEq, Copy, Clone)]
@@ -53,12 +56,15 @@ enum GrabKind {
 
 impl Node {
     fn new(pos: Vector2<f32>, name: String) -> Node {
-        let text_pos = name.len();
+        let name_cursor = name.len();
         Node {
             pos,
             vel: Vector2::new(0.0, 0.0),
             name,
-            text_pos,
+            name_cursor,
+            content: vec![String::new()],
+            content_line: 0,
+            content_cursor: 0,
         }
     }
 }
@@ -164,7 +170,7 @@ enum ViewMode {
 
 struct StringSearcher {
     name: String,
-    text_pos: usize,
+    name_cursor: usize,
     index: Option<NodeId>,
     pids: Vec<u32>,
     tids: Vec<u32>,
@@ -198,6 +204,7 @@ pub struct GraphEditor {
     net: DynamicNet,
     place_nodes: Vec<Option<Node>>,
     transition_nodes: Vec<Option<Node>>,
+    text_content_shown: bool,
     window_size: Vector2<f32>,
     edit: EditList,
     static_edit: EditList,
@@ -228,6 +235,7 @@ impl GraphEditor {
             net: net.dynamic(),
             place_nodes: Vec::new(),
             transition_nodes: Vec::new(),
+            text_content_shown: false,
             window_size: Vector2::new(W as f32, H as f32),
             edit: EditList::new(),
             static_edit: EditList::new(),
@@ -551,10 +559,12 @@ impl GraphEditor {
             index: &mut usize,
             character: char,
         ) -> bool {
-            if character.is_alphanumeric() {
+            let whitespace = character.is_whitespace();
+            let control = character.is_control();
+            if !whitespace && !control {
                 text.insert(*index, character);
                 *index += 1;
-            } else if character.is_whitespace() && character != '\t' {
+            } else if whitespace && character != '\t' {
                 if *index != 0
                     && text.chars().nth(*index - 1).unwrap() != ' '
                     && (*index == text.len() || text.chars().nth(*index).unwrap() != ' ')
@@ -582,7 +592,14 @@ impl GraphEditor {
         }
 
         if character == '\r' || character == '\n' {
-            if let Some(string_searcher) = &mut self.string_searcher {
+            if self.text_content_shown && self.edit.tids.len() == 1 {
+                if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+                    let line = node.content[node.content_line].split_off(node.content_cursor);
+                    node.content_line += 1;
+                    node.content_cursor = 0;
+                    node.content.insert(node.content_line, line);
+                }
+            } else if let Some(string_searcher) = &mut self.string_searcher {
                 if !self.modifiers.shift {
                     self.edit.clear();
                 }
@@ -623,7 +640,7 @@ impl GraphEditor {
                 if !edit_string(
                     self.modifiers.ctrl,
                     &mut string_searcher.name,
-                    &mut string_searcher.text_pos,
+                    &mut string_searcher.name_cursor,
                     character,
                 ) {
                     return;
@@ -689,13 +706,29 @@ impl GraphEditor {
                         }
                     }
                 }
+            } else if self.text_content_shown && self.edit.tids.len() == 1 {
+                if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+                    if node.content_cursor == 0 && character == '\x08' && node.content_line > 0 {
+                        let line = node.content.remove(node.content_line);
+                        node.content_line -= 1;
+                        node.content_cursor = node.content[node.content_line].len();
+                        node.content[node.content_line].push_str(&line[..]);
+                    } else {
+                        edit_string(
+                            self.modifiers.ctrl,
+                            &mut node.content[node.content_line],
+                            &mut node.content_cursor,
+                            character,
+                        );
+                    }
+                }
             } else {
                 for tid in self.edit.tids.iter() {
                     if let Some(node) = &mut self.transition_nodes[*tid as usize] {
                         edit_string(
                             self.modifiers.ctrl,
                             &mut node.name,
-                            &mut node.text_pos,
+                            &mut node.name_cursor,
                             character,
                         );
                     }
@@ -705,7 +738,7 @@ impl GraphEditor {
                         edit_string(
                             self.modifiers.ctrl,
                             &mut node.name,
-                            &mut node.text_pos,
+                            &mut node.name_cursor,
                             character,
                         );
                     }
@@ -742,7 +775,7 @@ impl GraphEditor {
                 if let Some(path) = save_file_dialog_with_filter(
                     "Choose a file to save",
                     &self.net_path,
-                    &["*.pns", "*.pnl", "*.pnk", "*.pnkp"],
+                    &["*.pns", "*.pnl", "*.pnk", "*.pnkp", "*.story"],
                     "Petri net files",
                 ) {
                     self.net_path = ending_less_path(path);
@@ -752,19 +785,28 @@ impl GraphEditor {
                 }
             }
             let pns = format!("{}.pns", self.net_path);
+            let pnl = format!("{}.pnl", self.net_path);
             let pnk = format!("{}.pnk", self.net_path);
             let pnkp = format!("{}.pnkp", self.net_path);
-            let pnl = format!("{}.pnl", self.net_path);
+            let story = format!("{}.story", self.net_path);
 
             let net = self.net.safe();
-            if let (Ok(mut keys), Ok(mut place_keys), Ok(mut layout)) =
-                (File::create(pnk), File::create(pnkp), File::create(pnl))
-            {
+            if let (Ok(mut layout), Ok(mut keys), Ok(mut place_keys), Ok(mut story)) = (
+                File::create(pnl),
+                File::create(pnk),
+                File::create(pnkp),
+                File::create(story),
+            ) {
                 net.save(&pns);
                 for node in self.transition_nodes.iter() {
                     if let Some(node) = node {
                         let line = &node.name;
                         let _failed = writeln!(keys, "{}", line);
+                        let _failed = writeln!(story, "{}", line);
+                        for line in &node.content {
+                            let _failed = writeln!(story, "{}", line);
+                        }
+                        let _failed = writeln!(story, "");
                         unsafe {
                             let _failed =
                                 layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
@@ -828,9 +870,10 @@ impl GraphEditor {
 
     pub fn load_net(&mut self) {
         let pns = format!("{}.pns", self.net_path);
+        let pnl = format!("{}.pnl", self.net_path);
         let pnk = format!("{}.pnk", self.net_path);
         let pnkp = format!("{}.pnkp", self.net_path);
-        let pnl = format!("{}.pnl", self.net_path);
+        let story = format!("{}.story", self.net_path);
 
         if let Some(net) = Net::load(&pns) {
             self.save_path = true;
@@ -855,6 +898,41 @@ impl GraphEditor {
                 }
             }
             self.reset(net, names, place_names);
+            if let Ok(file) = File::open(story) {
+                let mut current_key = None;
+                let mut current_content = Vec::new();
+                let mut contents = HashMap::new();
+                for line in BufReader::new(file).lines() {
+                    if let Ok(line) = line {
+                        let line = line.trim().to_string();
+                        if line.is_empty() {
+                            if let Some(key) = current_key {
+                                contents.insert(key, current_content);
+                                current_key = None;
+                                current_content = Vec::new();
+                            }
+                        } else if let None = current_key {
+                            current_key = Some(line);
+                        } else {
+                            current_content.push(line);
+                        }
+                    } else {
+                        return;
+                    }
+                }
+                if let Some(key) = current_key {
+                    contents.insert(key, current_content);
+                    current_key = None;
+                    current_content = Vec::new();
+                }
+                for node in &mut self.transition_nodes {
+                    if let Some(node) = node {
+                        if let Some(content) = contents.remove(&node.name) {
+                            node.content = content;
+                        }
+                    }
+                }
+            }
         }
         if let Ok(mut layout) = File::open(pnl) {
             for node_ref in self.transition_nodes.iter_mut() {
@@ -914,7 +992,10 @@ impl GraphEditor {
             if let Some(path) = open_file_dialog(
                 "Choose a file to load",
                 &self.net_path,
-                Some((&["*.pns", "*.pnl", "*.pnk", "*.pnkp"], "Petri net files")),
+                Some((
+                    &["*.pns", "*.pnl", "*.pnk", "*.pnkp", "*.story"],
+                    "Petri net files",
+                )),
             ) {
                 self.net_path = ending_less_path(path);
                 self.load_net()
@@ -1282,44 +1363,62 @@ impl GraphEditor {
     }
 
     fn move_cursor(&mut self, forward: bool) {
-        if let Some(string_searcher) = &mut self.string_searcher {
+        if self.text_content_shown && self.edit.tids.len() == 1 {
+            if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+                if forward {
+                    if node.content_cursor < node.content[node.content_line].len() {
+                        node.content_cursor += 1;
+                    } else if node.content_line < node.content.len() - 1 {
+                        node.content_line += 1;
+                        node.content_cursor = 0;
+                    }
+                } else {
+                    if node.content_cursor > 0 {
+                        node.content_cursor -= 1;
+                    } else if node.content_line > 0 {
+                        node.content_line -= 1;
+                        node.content_cursor = node.content[node.content_line].len();
+                    }
+                }
+            }
+        } else if let Some(string_searcher) = &mut self.string_searcher {
             if forward {
-                if string_searcher.text_pos < string_searcher.name.len() {
-                    string_searcher.text_pos += 1
+                if string_searcher.name_cursor < string_searcher.name.len() {
+                    string_searcher.name_cursor += 1
                 }
             } else {
-                if string_searcher.text_pos > 0 {
-                    string_searcher.text_pos -= 1
+                if string_searcher.name_cursor > 0 {
+                    string_searcher.name_cursor -= 1
                 }
             }
         } else {
             if forward {
                 for pid in &self.edit.pids {
                     if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                        if node.text_pos < node.name.len() {
-                            node.text_pos += 1
+                        if node.name_cursor < node.name.len() {
+                            node.name_cursor += 1
                         }
                     }
                 }
                 for tid in &self.edit.tids {
                     if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                        if node.text_pos < node.name.len() {
-                            node.text_pos += 1
+                        if node.name_cursor < node.name.len() {
+                            node.name_cursor += 1
                         }
                     }
                 }
             } else {
                 for pid in &self.edit.pids {
                     if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                        if node.text_pos > 0 {
-                            node.text_pos -= 1
+                        if node.name_cursor > 0 {
+                            node.name_cursor -= 1
                         }
                     }
                 }
                 for tid in &self.edit.tids {
                     if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                        if node.text_pos > 0 {
-                            node.text_pos -= 1
+                        if node.name_cursor > 0 {
+                            node.name_cursor -= 1
                         }
                     }
                 }
@@ -1506,6 +1605,45 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             Escape => self.string_searcher = None,
                             Left => self.move_cursor(false),
                             Right => self.move_cursor(true),
+                            Down => {
+                                if self.text_content_shown && self.edit.tids.len() == 1 {
+                                    if let Some(node) =
+                                        &mut self.transition_nodes[self.edit.tids[0] as usize]
+                                    {
+                                        if node.content_line < node.content.len() - 1 {
+                                            node.content_line += 1;
+                                            if node.content_cursor
+                                                > node.content[node.content_line].len()
+                                            {
+                                                node.content_cursor =
+                                                    node.content[node.content_line].len();
+                                            }
+                                        } else {
+                                            node.content_cursor =
+                                                node.content[node.content_line].len();
+                                        }
+                                    }
+                                }
+                            }
+                            Up => {
+                                if self.text_content_shown && self.edit.tids.len() == 1 {
+                                    if let Some(node) =
+                                        &mut self.transition_nodes[self.edit.tids[0] as usize]
+                                    {
+                                        if node.content_line > 0 {
+                                            node.content_line -= 1;
+                                            if node.content_cursor
+                                                > node.content[node.content_line].len()
+                                            {
+                                                node.content_cursor =
+                                                    node.content[node.content_line].len();
+                                            }
+                                        } else {
+                                            node.content_cursor = 0;
+                                        }
+                                    }
+                                }
+                            }
                             Tab => {
                                 if let Some(string_searcher) = &mut self.string_searcher {
                                     if let Some(index) = &mut string_searcher.index {
@@ -1562,37 +1700,12 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 Space => self.pull = true,
                                 S => self.save(self.modifiers.shift),
                                 O => self.load(),
-                                /*
-                                E => {
-                                    let place_edits = self.edit.pids.iter().filter_map(|pid| {
-                                        if let Some(node) = &self.place_nodes[*pid as usize] {
-                                            Some(Box::new(TextEditor::new(Vec::new()))
-                                                as Box<dyn Layer<GlobalState, SystemEvent>>)
-                                        } else {
-                                            None
-                                        }
-                                    });
-                                    let transition_edits =
-                                        self.edit.tids.iter().filter_map(|tid| {
-                                            if let Some(node) =
-                                                &self.transition_nodes[*tid as usize]
-                                            {
-                                                Some(Box::new(TextEditor::new(Vec::new()))
-                                                    as Box<dyn Layer<GlobalState, SystemEvent>>)
-                                            } else {
-                                                None
-                                            }
-                                        });
-                                    return Change::add(
-                                        place_edits.chain(transition_edits).collect(),
-                                    );
-                                }
-                                */
+                                E => self.text_content_shown = !self.text_content_shown,
                                 F => {
                                     if self.string_searcher.is_none() {
                                         self.string_searcher = Some(StringSearcher {
                                             name: "".to_string(),
-                                            text_pos: 0,
+                                            name_cursor: 0,
                                             index: None,
                                             pids: Vec::new(),
                                             tids: Vec::new(),
@@ -1967,7 +2080,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 node.pos - self.view_offset,
                                 default_font,
                                 &node.name,
-                                node.text_pos,
+                                node.name_cursor,
+                                self.edit.pids.contains(&(index as u32))
+                                    && !self.text_content_shown
+                                    && self.edit.tids.len() == 1,
                                 count,
                                 self.edit.pids.contains(&(index as u32)),
                             );
@@ -2007,7 +2123,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 node.pos - self.view_offset,
                                 default_font,
                                 &node.name,
-                                node.text_pos,
+                                node.name_cursor,
+                                self.edit.tids.contains(&(index as u32))
+                                    && !self.text_content_shown
+                                    && self.edit.tids.len() == 1,
                                 self.edit.tids.contains(&(index as u32)),
                                 forward,
                                 backwards,
@@ -2052,8 +2171,20 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         frame,
                         default_font,
                         &string_searcher.name,
-                        string_searcher.text_pos,
+                        string_searcher.name_cursor,
                     );
+                }
+
+                if self.text_content_shown && self.edit.tids.len() == 1 {
+                    if let Some(node) = &self.transition_nodes[self.edit.tids[0] as usize] {
+                        self.graph_renderer.draw_text_box(
+                            frame,
+                            default_font,
+                            &node.content,
+                            node.content_cursor,
+                            node.content_line,
+                        );
+                    }
                 }
             }
             Update => {
