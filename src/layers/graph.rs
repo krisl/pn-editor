@@ -584,6 +584,8 @@ impl GraphEditor {
                     *index -= 1;
                     text.remove(*index);
                 }
+            } else if character == '\x7F' && *index < text.len() {
+                text.remove(*index);
             } else {
                 return false;
             }
