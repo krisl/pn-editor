@@ -25,6 +25,7 @@ Here an example of how the editor looks like:
 * `Ctrl + C`: Copy selected
 * `Ctrl + V`: Paste selected
 * `Ctrl + X`: Cut selected
+* `Ctrl + E`: Enalbe text edit; when only one transition is selected, its descriptions can be edited
 * `Ctrl + 1`: Set view mode to default; see and edit everything
 * `Ctrl + 2`: Set view mode to state; see and edit only places
 * `Ctrl + 3`: Set view mode to actions; see and edit only transitions
@@ -35,15 +36,21 @@ Multiple files are generated when saving and loaded when loading:
 * Petri net simulation `.pns`:
   - contains the logical contents of the petri net
   - the exact format is described [here](https://gitlab.com/porky11/pns#initializing-a-petri-net)
-* Petri net keys `.pnk`:
-  - a list of names for all the transitions
-  - if it's missing when loading, the names will be generated automatically
-* Petri net keys for places `.pnkp`:
-  - a list of names for all the places
-  - if it's missing when loading, the names will be empty
 * Petri net layout `.pnl`:
   - describes the layout of the petri net
   - if it's missing when loading, the layout will be generated automatically
+* Petri net keys `.pnk`:
+  - a list of names for all the transitions
+  - if it's missing when loading, the names will be generated automatically
+  - the order is important
+* Petri net keys for places `.pnkp`:
+  - a list of names for all the places
+  - if it's missing when loading, the names will be empty
+  - the order is important
+* Story `.story`:
+  - Stores descriptions for every transition in a single text file
+  - Descriptions use transition names as headers, so order doesn't matter
+  - using the same name for different transitions will cause problems when reloading
 
 Saving and loading while a simulation is active works different and is described later.
 
@@ -94,6 +101,15 @@ Pasting will always create new nodes for everything and never connect to existin
 It's even possible to edit the pasted data as text and copy this text into the editor.
 
 The format is similar to the binary format, but it's a text format and also contains information about the layout and transition names.
+
+### Text Editing
+
+It's possible to toggle text edit mode using `Ctrl + E`.
+
+While it's enabled, and only a single transition is selected, a text editor window will appear on the right side of the screen and text input will go into this window.
+It's supposed to give every transition a meaning, by describing the action, that will be triggered.
+
+The file suffix is `.story`, since this way a story can be told.
 
 ### Searching
 
