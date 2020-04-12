@@ -585,7 +585,16 @@ impl GraphEditor {
                     text.remove(*index);
                 }
             } else if character == '\x7F' && *index < text.len() {
-                text.remove(*index);
+                if back_multi {
+                    while *index < text.len() {
+                        let c = text.remove(*index);
+                        if !c.is_alphanumeric() {
+                            break;
+                        }
+                    }
+                } else {
+                    text.remove(*index);
+                }
             } else {
                 return false;
             }
@@ -636,7 +645,7 @@ impl GraphEditor {
                 }
                 self.string_searcher = None;
             }
-        } else if character == '\x08' || !self.modifiers.ctrl {
+        } else if character == '\x08' || character == '\x7F' || !self.modifiers.ctrl {
             if let Some(string_searcher) = &mut self.string_searcher {
                 if !edit_string(
                     self.modifiers.ctrl,
@@ -1754,7 +1763,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             }
                             Add => self.start_nodes(),
                             Delete => {
-                                if self.modifiers.ctrl {
+                                if self.modifiers.alt {
                                     self.remove_nodes();
                                 }
                             }
