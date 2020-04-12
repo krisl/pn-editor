@@ -1752,7 +1752,11 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 }
                             }
                             Add => self.start_nodes(),
-                            Delete => self.remove_nodes(),
+                            Delete => {
+                                if self.modifiers.ctrl {
+                                    self.remove_nodes();
+                                }
+                            }
                             _ => (),
                         }
                         if self.modifiers.ctrl {
