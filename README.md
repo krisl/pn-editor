@@ -33,7 +33,7 @@ Here an example of how the editor looks like:
 ## Saving and loading
 
 Multiple files are generated when saving and loaded when loading:
-* Petri net simulation `.pns`:
+* Petri net structure `.pns`:
   - contains the logical contents of the petri net
   - the exact format is described [here](https://gitlab.com/porky11/pns#initializing-a-petri-net)
 * Petri net layout `.pnl`:
@@ -53,6 +53,25 @@ Multiple files are generated when saving and loaded when loading:
   - using the same name for different transitions will cause problems when reloading
 
 Saving and loading while a simulation is active works different and is described later.
+
+### Why so many file formats?
+
+These are many different file formats. Why is not just one file created?
+
+You might want to use some of these formats in other programs you write yourself. Maybe you don't care about specific aspects in these other programs.
+
+You almost always care about the petri net structure itself, so you will probably include it.
+
+You almost always want to ignore the layout of the petri net when exporting it.
+
+The transition keys are probably pretty useful as well, but you might not need then, when you just use the story file.
+
+The place keys are not that useful in most cases, since you only want to know, what is possible and what isn't, but you might also want to use them in some cases.
+
+You might want to ignore the more exact descriptions of the story, especially if you didn't use this feature in the editor anyways.
+
+But in some cases, you might not even want to store the petri net structure for representing how your actions relate.
+For example for restricted structures, you might want to use a finite automata or a dependency graph, and write a custom program for simulating, which could increase efficiency. You could also use custom scripts or even more powerful aproaches. In this case, you might still want to store the story descriptions, you defined using this editor, and load them the same way. You might even want to use this program for editing, you ju
 
 ## Editing
 
