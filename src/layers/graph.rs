@@ -806,10 +806,12 @@ impl GraphEditor {
                     if let Some(node) = node {
                         let line: String = node.name.iter().collect();
                         let _failed = writeln!(keys, "{}", line);
-                        let _failed = writeln!(story, "{}", line);
-                        for line in &node.content {
-                            let line: String = line.iter().collect();
-                            let _failed = writeln!(story, "{}", &line);
+                        if !node.content.is_empty() {
+                            let _failed = writeln!(story, "{}", line);
+                            for line in &node.content {
+                                let line: String = line.iter().collect();
+                                let _failed = writeln!(story, "{}", &line);
+                            }
                         }
                         let _failed = writeln!(story, "");
                         unsafe {
@@ -931,7 +933,9 @@ impl GraphEditor {
                 for node in &mut self.transition_nodes {
                     if let Some(node) = node {
                         if let Some(content) = contents.remove(&node.name) {
-                            node.content = content;
+                            if !content.is_empty() {
+                                node.content = content;
+                            }
                         }
                     }
                 }
