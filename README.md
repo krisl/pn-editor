@@ -16,7 +16,7 @@ Here an example of how the editor looks like:
 
 ## Standard Options
 
-* `Del`: Remove selected
+* `Alt + Del`: Remove selected node
 * `Ctrl + O`: Load petri net from file
 * `Ctrl + S`: Save petri net to file
 * `Ctrl + F`: Search for node by name
