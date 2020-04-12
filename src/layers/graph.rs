@@ -34,9 +34,9 @@ const H: usize = 9 * 60;
 struct Node {
     pos: Vector2<f32>,
     vel: Vector2<f32>,
-    name: String,
+    name: Vec<char>,
     name_cursor: usize,
-    content: Vec<String>,
+    content: Vec<Vec<char>>,
     content_line: usize,
     content_cursor: usize,
 }
@@ -60,9 +60,9 @@ impl Node {
         Node {
             pos,
             vel: Vector2::new(0.0, 0.0),
-            name,
+            name: name.chars().collect(),
             name_cursor,
-            content: vec![String::new()],
+            content: vec![Vec::new()],
             content_line: 0,
             content_cursor: 0,
         }
@@ -169,7 +169,7 @@ enum ViewMode {
 }
 
 struct StringSearcher {
-    name: String,
+    name: Vec<char>,
     name_cursor: usize,
     index: Option<NodeId>,
     pids: Vec<u32>,
@@ -555,7 +555,7 @@ impl GraphEditor {
     fn text_input(&mut self, character: char) {
         fn edit_string(
             back_multi: bool,
-            text: &mut String,
+            text: &mut Vec<char>,
             index: &mut usize,
             character: char,
         ) -> bool {
@@ -566,8 +566,8 @@ impl GraphEditor {
                 *index += 1;
             } else if whitespace && character != '\t' {
                 if *index != 0
-                    && text.chars().nth(*index - 1).unwrap() != ' '
-                    && (*index == text.len() || text.chars().nth(*index).unwrap() != ' ')
+                    && text[*index - 1] != ' '
+                    && (*index == text.len() || text[*index] != ' ')
                 {
                     text.insert(*index, ' ');
                     *index += 1;
@@ -646,7 +646,7 @@ impl GraphEditor {
                     return;
                 }
                 let subtext = &string_searcher.name;
-                if subtext == "" {
+                if subtext.is_empty() {
                     string_searcher.pids.clear();
                     string_searcher.tids.clear();
                     string_searcher.index = None;
@@ -657,7 +657,9 @@ impl GraphEditor {
                         .enumerate()
                         .filter_map(|(pid, node)| {
                             if let Some(node) = node {
-                                if node.name.contains(subtext) {
+                                let node_name: String = node.name.iter().collect();
+                                let subtext: String = subtext.iter().collect();
+                                if node_name.contains(&subtext) {
                                     return Some(pid as u32);
                                 }
                             }
@@ -670,7 +672,9 @@ impl GraphEditor {
                         .enumerate()
                         .filter_map(|(tid, node)| {
                             if let Some(node) = node {
-                                if node.name.contains(subtext) {
+                                let node_name: String = node.name.iter().collect();
+                                let subtext: String = subtext.iter().collect();
+                                if node_name.contains(&subtext) {
                                     return Some(tid as u32);
                                 }
                             }
@@ -712,7 +716,7 @@ impl GraphEditor {
                         let line = node.content.remove(node.content_line);
                         node.content_line -= 1;
                         node.content_cursor = node.content[node.content_line].len();
-                        node.content[node.content_line].push_str(&line[..]);
+                        node.content[node.content_line].extend(&line);
                     } else {
                         edit_string(
                             self.modifiers.ctrl,
@@ -800,11 +804,12 @@ impl GraphEditor {
                 net.save(&pns);
                 for node in self.transition_nodes.iter() {
                     if let Some(node) = node {
-                        let line = &node.name;
+                        let line: String = node.name.iter().collect();
                         let _failed = writeln!(keys, "{}", line);
                         let _failed = writeln!(story, "{}", line);
                         for line in &node.content {
-                            let _failed = writeln!(story, "{}", line);
+                            let line: String = line.iter().collect();
+                            let _failed = writeln!(story, "{}", &line);
                         }
                         let _failed = writeln!(story, "");
                         unsafe {
@@ -821,7 +826,7 @@ impl GraphEditor {
                 }
                 for node in self.place_nodes.iter() {
                     if let Some(node) = node {
-                        let line = &node.name;
+                        let line: String = node.name.iter().collect();
                         let _failed = writeln!(place_keys, "{}", line);
                         unsafe {
                             let _failed =
@@ -904,7 +909,7 @@ impl GraphEditor {
                 let mut contents = HashMap::new();
                 for line in BufReader::new(file).lines() {
                     if let Ok(line) = line {
-                        let line = line.trim().to_string();
+                        let line: Vec<_> = line.trim().chars().collect();
                         if line.is_empty() {
                             if let Some(key) = current_key {
                                 contents.insert(key, current_content);
@@ -922,8 +927,6 @@ impl GraphEditor {
                 }
                 if let Some(key) = current_key {
                     contents.insert(key, current_content);
-                    current_key = None;
-                    current_content = Vec::new();
                 }
                 for node in &mut self.transition_nodes {
                     if let Some(node) = node {
@@ -1017,7 +1020,7 @@ impl GraphEditor {
             for pid in &self.edit.pids {
                 let node = &self.place_nodes[*pid as usize];
                 if let Some(node) = node {
-                    let name = &node.name;
+                    let name: String = node.name.iter().collect();
                     let pos = node.pos - self.relative_mouse_pos();
                     let count = self.net.safe().initial_token_counts()[*pid as usize];
                     result = format!("{}{}\n{} {} {}\n", result, name, pos.x, pos.y, count);
@@ -1027,7 +1030,7 @@ impl GraphEditor {
             for tid in self.edit.tids.iter() {
                 let node = &self.transition_nodes[*tid as usize];
                 if let Some(node) = node {
-                    let name = &node.name;
+                    let name: String = node.name.iter().collect();
                     let pos = node.pos - self.relative_mouse_pos();
                     result = format!("{}{}\n{} {}\n", result, name, pos.x, pos.y);
                     let transition = &self.net.safe().transitions()[*tid as usize];
@@ -1073,7 +1076,7 @@ impl GraphEditor {
                             let node = self.add_place(index, pos, None);
                             new_places.insert(i, index);
                             if let Some(node) = &mut self.place_nodes[index as usize] {
-                                node.name = name.to_string();
+                                node.name = name.chars().collect();
                             }
                             new_nodes.push(node);
                         }
@@ -1104,7 +1107,7 @@ impl GraphEditor {
                                 }
                                 let node = self.add_transition(index, pos, None);
                                 if let Some(node) = &mut self.transition_nodes[index as usize] {
-                                    node.name = name.to_string();
+                                    node.name = name.chars().collect();
                                 }
                                 new_nodes.push(node);
                             }
@@ -1271,6 +1274,7 @@ impl GraphEditor {
             }
             let mut new_nodes = Vec::new();
             for (node_id, pos, name) in node_infos {
+                let name: String = name.iter().collect();
                 use NodeKind::*;
                 match node_id.kind {
                     Transition => {
@@ -1704,7 +1708,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 F => {
                                     if self.string_searcher.is_none() {
                                         self.string_searcher = Some(StringSearcher {
-                                            name: "".to_string(),
+                                            name: Vec::new(),
                                             name_cursor: 0,
                                             index: None,
                                             pids: Vec::new(),
@@ -2074,12 +2078,13 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 if self.view_mode != ViewMode::Actions {
                     for (index, node) in self.place_nodes.iter().enumerate() {
                         if let Some(node) = node {
+                            let name: String = node.name.iter().collect();
                             let count = self.token_count(index);
                             self.graph_renderer.draw_place(
                                 frame,
                                 node.pos - self.view_offset,
                                 default_font,
-                                &node.name,
+                                &name,
                                 node.name_cursor,
                                 self.edit.pids.contains(&(index as u32))
                                     && !self.text_content_shown
@@ -2112,6 +2117,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 if self.view_mode != ViewMode::State {
                     for (index, node) in self.transition_nodes.iter().enumerate() {
                         if let Some(node) = node {
+                            let name: String = node.name.iter().collect();
                             let (forward, backwards) = if let Some(_) = self.net.simulated() {
                                 let info = &self.state_infos[self.simulation];
                                 info.callables[index]
@@ -2122,7 +2128,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 frame,
                                 node.pos - self.view_offset,
                                 default_font,
-                                &node.name,
+                                &name,
                                 node.name_cursor,
                                 self.edit.tids.contains(&(index as u32))
                                     && !self.text_content_shown
@@ -2167,10 +2173,11 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 }
 
                 if let Some(string_searcher) = &self.string_searcher {
+                    let name: String = string_searcher.name.iter().collect();
                     self.graph_renderer.draw_field(
                         frame,
                         default_font,
-                        &string_searcher.name,
+                        &name,
                         string_searcher.name_cursor,
                     );
                 }

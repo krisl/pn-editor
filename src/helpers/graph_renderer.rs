@@ -456,7 +456,7 @@ impl GraphRenderer {
         &mut self,
         frame: &nanovg::Frame,
         font: &nanovg::Font<'_>,
-        text: &Vec<String>,
+        text: &Vec<Vec<char>>,
         text_cursor: usize,
         text_line: usize,
     ) {
@@ -491,6 +491,7 @@ impl GraphRenderer {
 
         let mut current_line = 0;
         for (i, next_line) in text.iter().enumerate() {
+            let next_line: String = next_line.iter().collect();
             let mut index = 0;
             let lines = frame.text_break_lines(*font, next_line, w, options);
             let mut empty = true;
