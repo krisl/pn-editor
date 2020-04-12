@@ -16,9 +16,11 @@ Here an example of how the editor looks like:
 
 ## Standard Options
 
-* `Alt + Del`: Remove selected node
+* `Alt + Del`: Remove node selected
 * `Ctrl + O`: Load petri net from file
+* `Alt + O`: Load petri net state from file
 * `Ctrl + S`: Save petri net to file
+* `Alt + S`: Save petri net state to file
 * `Ctrl + F`: Search for node by name
 * `Ctrl + N`: Reset and use empty petri net
 * `Ctrl + P`: Play simulation (also switches to simulation mode)
@@ -51,8 +53,6 @@ Multiple files are generated when saving and loaded when loading:
   - Stores descriptions for every transition in a single text file
   - Descriptions use transition names as headers, so order doesn't matter
   - using the same name for different transitions will cause problems when reloading
-
-Saving and loading while a simulation is active works different and is described later.
 
 ### Why so many file formats?
 
@@ -157,8 +157,9 @@ Pressing `Ctrl + P` again reverts to edit mode.
 
 `Tab` will switch between different states.
 
-Saving and loading just works as before, but is applied to the states instead of the net.
-In order to save the net, you have to go back to edit mode.
+Saving and loading the net just works as before.
+
+It's also possible to save and load states (the current progress) instead of the net.
 When loading, a new state will be created and added.
 
 Except of the restriction, most features work in this mode, also searching.

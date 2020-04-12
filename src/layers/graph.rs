@@ -764,7 +764,7 @@ impl GraphEditor {
         }
     }
 
-    fn save(&mut self, force_path: bool) {
+    fn save_progress(&mut self, force_path: bool) {
         if self.net.simulated().is_some() {
             self.reset_press_state();
             let info = &mut self.state_infos[self.simulation];
@@ -786,82 +786,84 @@ impl GraphEditor {
                 net.state(self.simulation).save(&pni);
             }
             info.changes = false;
-        } else {
-            if !self.save_path || force_path {
-                self.reset_press_state();
-                if let Some(path) = save_file_dialog_with_filter(
-                    "Choose a file to save",
-                    &self.net_path,
-                    &["*.pns", "*.pnl", "*.pnk", "*.pnkp", "*.story"],
-                    "Petri net files",
-                ) {
-                    self.net_path = ending_less_path(path);
-                    self.save_path = true;
-                } else {
-                    return;
-                }
-            }
-            let pns = format!("{}.pns", self.net_path);
-            let pnl = format!("{}.pnl", self.net_path);
-            let pnk = format!("{}.pnk", self.net_path);
-            let pnkp = format!("{}.pnkp", self.net_path);
-            let story = format!("{}.story", self.net_path);
+        }
+    }
 
-            let net = self.net.safe();
-            if let (Ok(mut layout), Ok(mut keys), Ok(mut place_keys), Ok(mut story)) = (
-                File::create(pnl),
-                File::create(pnk),
-                File::create(pnkp),
-                File::create(story),
+    fn save(&mut self, force_path: bool) {
+        if !self.save_path || force_path {
+            self.reset_press_state();
+            if let Some(path) = save_file_dialog_with_filter(
+                "Choose a file to save",
+                &self.net_path,
+                &["*.pns", "*.pnl", "*.pnk", "*.pnkp", "*.story"],
+                "Petri net files",
             ) {
-                net.save(&pns);
-                for node in self.transition_nodes.iter() {
-                    if let Some(node) = node {
-                        let line: String = node.name.iter().collect();
-                        let _failed = writeln!(keys, "{}", line);
-                        let lines: Vec<_> = node
-                            .content
-                            .iter()
-                            .filter(|line| !line.is_empty())
-                            .collect();
-                        if !lines.is_empty() {
-                            let _failed = writeln!(story, "{}", line);
-                            for line in lines {
-                                let line: String = line.iter().collect();
-                                let _failed = writeln!(story, "{}", &line);
-                            }
-                            let _failed = writeln!(story, "");
-                        }
-                        unsafe {
-                            let _failed =
-                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
-                        }
-                    } else {
-                        let _failed = writeln!(keys, "");
-                        unsafe {
-                            let _failed =
-                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(0x7FFFFFFFu64));
-                        }
-                    }
-                }
-                for node in self.place_nodes.iter() {
-                    if let Some(node) = node {
-                        let line: String = node.name.iter().collect();
-                        let _failed = writeln!(place_keys, "{}", line);
-                        unsafe {
-                            let _failed =
-                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
-                        }
-                    } else {
-                        let _failed = writeln!(place_keys, "");
-                        unsafe {
-                            let _failed =
-                                layout.write_all(&std::mem::transmute::<_, [u8; 8]>(0x7FFFFFFFu64));
-                        }
-                    }
-                }
-                self.changes = false;
+                self.net_path = ending_less_path(path);
+                self.save_path = true;
+            } else {
+                return;
             }
+        }
+        let pns = format!("{}.pns", self.net_path);
+        let pnl = format!("{}.pnl", self.net_path);
+        let pnk = format!("{}.pnk", self.net_path);
+        let pnkp = format!("{}.pnkp", self.net_path);
+        let story = format!("{}.story", self.net_path);
+
+        let net = self.net.safe();
+        if let (Ok(mut layout), Ok(mut keys), Ok(mut place_keys), Ok(mut story)) = (
+            File::create(pnl),
+            File::create(pnk),
+            File::create(pnkp),
+            File::create(story),
+        ) {
+            net.save(&pns);
+            for node in self.transition_nodes.iter() {
+                if let Some(node) = node {
+                    let line: String = node.name.iter().collect();
+                    let _failed = writeln!(keys, "{}", line);
+                    let lines: Vec<_> = node
+                        .content
+                        .iter()
+                        .filter(|line| !line.is_empty())
+                        .collect();
+                    if !lines.is_empty() {
+                        let _failed = writeln!(story, "{}", line);
+                        for line in lines {
+                            let line: String = line.iter().collect();
+                            let _failed = writeln!(story, "{}", &line);
+                        }
+                        let _failed = writeln!(story, "");
+                    }
+                    unsafe {
+                        let _failed =
+                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                    }
+                } else {
+                    let _failed = writeln!(keys, "");
+                    unsafe {
+                        let _failed =
+                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(0x7FFFFFFFu64));
+                    }
+                }
+            }
+            for node in self.place_nodes.iter() {
+                if let Some(node) = node {
+                    let line: String = node.name.iter().collect();
+                    let _failed = writeln!(place_keys, "{}", line);
+                    unsafe {
+                        let _failed =
+                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                    }
+                } else {
+                    let _failed = writeln!(place_keys, "");
+                    unsafe {
+                        let _failed =
+                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(0x7FFFFFFFu64));
+                    }
+                }
+            }
+            self.changes = false;
         }
     }
 
@@ -991,7 +993,7 @@ impl GraphEditor {
         }
     }
 
-    fn load(&mut self) {
+    fn load_progress(&mut self) {
         if self.net.simulated_mut().is_some() {
             self.reset_press_state();
             let info = &mut self.state_infos[self.simulation];
@@ -1009,22 +1011,24 @@ impl GraphEditor {
                     }
                 }
             }
-        } else {
-            if !self.ensure_saved(false) {
-                return;
-            }
-            self.reset_press_state();
-            if let Some(path) = open_file_dialog(
-                "Choose a file to load",
-                &self.net_path,
-                Some((
-                    &["*.pns", "*.pnl", "*.pnk", "*.pnkp", "*.story"],
-                    "Petri net files",
-                )),
-            ) {
-                self.net_path = ending_less_path(path);
-                self.load_net()
-            }
+        }
+    }
+
+    fn load(&mut self) {
+        if !self.ensure_saved(false) {
+            return;
+        }
+        self.reset_press_state();
+        if let Some(path) = open_file_dialog(
+            "Choose a file to load",
+            &self.net_path,
+            Some((
+                &["*.pns", "*.pnl", "*.pnk", "*.pnkp", "*.story"],
+                "Petri net files",
+            )),
+        ) {
+            self.net_path = ending_less_path(path);
+            self.load_net()
         }
     }
 
@@ -1837,6 +1841,12 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 Key1 => self.view_mode = ViewMode::Default,
                                 Key2 => self.view_mode = ViewMode::State,
                                 Key3 => self.view_mode = ViewMode::Actions,
+                                _ => (),
+                            }
+                        } else if self.modifiers.alt {
+                            match keycode {
+                                S => self.save_progress(self.modifiers.shift),
+                                O => self.load_progress(),
                                 _ => (),
                             }
                         }
