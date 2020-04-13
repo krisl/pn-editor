@@ -2277,8 +2277,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 &name,
                                 node.name_cursor,
                                 self.edit.pids.contains(&(index as u32))
-                                    && !self.text_content_shown
-                                    && self.edit.tids.len() == 1,
+                                    && (!self.text_content_shown || self.edit.tids.len() != 1),
                                 count,
                                 self.edit.pids.contains(&(index as u32)),
                             );
@@ -2321,8 +2320,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 &name,
                                 node.name_cursor,
                                 self.edit.tids.contains(&(index as u32))
-                                    && !self.text_content_shown
-                                    && self.edit.tids.len() == 1,
+                                    && (!self.text_content_shown || self.edit.tids.len() != 1),
                                 self.edit.tids.contains(&(index as u32)),
                                 forward,
                                 backwards,
