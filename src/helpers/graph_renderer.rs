@@ -342,9 +342,9 @@ impl GraphRenderer {
             |path| {
                 let dir = (to - last_point).normalize();
                 let orth = Vector2::new(dir.y, -dir.x);
-                let tip = to + dir * 8.0;
-                let left = to - dir * 8.0 + orth * 8.0;
-                let right = to - dir * 8.0 - orth * 8.0;
+                let tip = to + dir * 4.0;
+                let left = to - dir * 12.0 + orth * 8.0;
+                let right = to - dir * 12.0 - orth * 8.0;
 
                 path.move_to((tip.x, tip.y));
                 path.line_to((left.x, left.y));
