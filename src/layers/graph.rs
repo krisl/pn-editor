@@ -839,8 +839,9 @@ impl GraphEditor {
                         let _failed = writeln!(story, "");
                     }
                     unsafe {
-                        let _failed =
-                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                        let _failed = layout.write_all(&std::mem::transmute::<_, [u8; 8]>(
+                            node.pos - self.window_size / 2.0 * self.zoom - self.view_offset,
+                        ));
                     }
                 } else {
                     let _failed = writeln!(keys, "");
@@ -855,8 +856,9 @@ impl GraphEditor {
                     let line: String = node.name.iter().collect();
                     let _failed = writeln!(place_keys, "{}", line);
                     unsafe {
-                        let _failed =
-                            layout.write_all(&std::mem::transmute::<_, [u8; 8]>(node.pos));
+                        let _failed = layout.write_all(&std::mem::transmute::<_, [u8; 8]>(
+                            node.pos - self.window_size / 2.0 * self.zoom - self.view_offset,
+                        ));
                     }
                 } else {
                     let _failed = writeln!(place_keys, "");
@@ -973,6 +975,7 @@ impl GraphEditor {
                         let _failed = layout.read(&mut buffer);
                         if 0x7FFFFFFFu64 != std::mem::transmute(buffer) {
                             node.pos = std::mem::transmute(buffer);
+                            node.pos += self.window_size / 2.0;
                         } else {
                             *node_ref = None;
                         }
@@ -987,6 +990,7 @@ impl GraphEditor {
                         let _failed = layout.read(&mut buffer);
                         if 0x7FFFFFFFu64 != std::mem::transmute(buffer) {
                             node.pos = std::mem::transmute(buffer);
+                            node.pos += self.window_size / 2.0;
                         } else {
                             *node_ref = None;
                         }
