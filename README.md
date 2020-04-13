@@ -10,7 +10,17 @@ In case the program runs slow, try to compile using the `--release` option for C
 
 Here an example of how the editor looks like:
 
-![example](examples/simple.jpg)
+![Simple example](examples/simple.jpg)
+
+It's possible to use restricted modes, which are only useful in specific cases and might be easier to understand.
+
+This one only displays the state:
+
+![Simple example (state only)](examples/simple_state.jpg)
+
+This one only displays the actions:
+
+![Simple example (actions only)](examples/simple_actions.jpg)
 
 # Usage
 
