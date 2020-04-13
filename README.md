@@ -165,6 +165,11 @@ When loading, a new state will be created and added.
 Except of the restriction, most features work in this mode, also searching.
 Duplication and copying will not necessarily copy the current token counts. The exact token counts are calculated dynamically based on the calls of the transitions, so this wouldn't make sense.
 
+When some operation does not work in this mode, the reason is, some operations might break the current story.
+This means, if there exists any state, that could be created before, but cannot be created by fireing the same transitions in the same order afterwards, some operation is invalid.
+
+Using simulation mode for editing is not just helpful for simulation, but if you already have a working game and want add new content, it's easy to ensure, you don't break it, this way.
+
 ## View Modes
 
 There are three modes:
