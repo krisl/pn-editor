@@ -651,7 +651,7 @@ impl GraphEditor {
                 }
                 self.string_searcher = None;
             }
-        } else if character == '\x08' || character == '\x7F' || self.modifiers.ctrl {
+        } else if character == '\x08' || character == '\x7F' || !self.modifiers.ctrl {
             if let Some(string_searcher) = &mut self.string_searcher {
                 if !edit_string(
                     self.modifiers.ctrl,
@@ -1783,7 +1783,11 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     self.switch_simulation()
                                 }
                             }
-                            Add => self.start_nodes(),
+                            Add => {
+                                if self.modifiers.ctrl {
+                                    self.start_nodes()
+                                }
+                            }
                             Delete => {
                                 if self.modifiers.alt {
                                     self.remove_nodes();

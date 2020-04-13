@@ -28,6 +28,7 @@ Here an example of how the editor looks like:
 * `Ctrl + V`: Paste selected
 * `Ctrl + X`: Cut selected
 * `Ctrl + E`: Enalbe text edit; when only one transition is selected, its descriptions can be edited
+* `Ctrl + Plus`: Increase token count of selected places
 * `Ctrl + 1`: Set view mode to default; see and edit everything
 * `Ctrl + 2`: Set view mode to state; see and edit only places
 * `Ctrl + 3`: Set view mode to actions; see and edit only transitions
