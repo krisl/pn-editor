@@ -277,75 +277,66 @@ impl GraphRenderer {
     ) {
         let from = from / self.zoom;
         let to = to / self.zoom;
+        let dv = to - from;
+        let poffset = dv.normalize() * RAD / self.zoom;
+        let toffset = if dv.x.abs() / dv.y.abs() > WSIZE / HSIZE {
+            Vector2::new(
+                if dv.x > 0.0 {
+                    WSIZE / self.zoom
+                } else {
+                    -WSIZE / self.zoom
+                },
+                0.0,
+            )
+        } else {
+            Vector2::new(
+                0.0,
+                if dv.y > 0.0 {
+                    HSIZE / self.zoom
+                } else {
+                    -HSIZE / self.zoom
+                },
+            )
+        } / 2.0;
+        let (from_offset, to_offset) = if from_place {
+            (poffset, toffset)
+        } else {
+            (toffset, poffset)
+        };
+
+        let from = from + from_offset;
+        let to = if to_point { to } else { to - to_offset };
+        let mag = (to - from).norm();
+        let from2 = from + from_offset.normalize() * mag / 3.0;
+        let to2 = to - to_offset.normalize() * mag / 3.0;
+
         frame.path(
             |path| {
-                let (start_color, end_color) = if to_point {
-                    (
-                        Color::new(0.0, 0.0, 0.0, 0.5),
-                        Color::new(0.0, 0.0, 0.0, 0.5),
-                    )
-                } else {
-                    if from_place {
-                        (
-                            Color::from_rgb(0xFF, 0x80, 0x00),
-                            Color::from_rgb(0x40, 0xC0, 0x40),
-                        )
-                    } else {
-                        (
-                            Color::from_rgb(0x40, 0xC0, 0x40),
-                            Color::from_rgb(0x00, 0x80, 0xFF),
-                        )
-                    }
-                };
-                let dv = to - from;
-                let poffset = dv.normalize() * RAD / self.zoom;
-                let toffset = if dv.x.abs() / dv.y.abs() > WSIZE / HSIZE {
-                    Vector2::new(
-                        if dv.x > 0.0 {
-                            WSIZE / self.zoom
-                        } else {
-                            -WSIZE / self.zoom
-                        },
-                        0.0,
-                    )
-                } else {
-                    Vector2::new(
-                        0.0,
-                        if dv.y > 0.0 {
-                            HSIZE / self.zoom
-                        } else {
-                            -HSIZE / self.zoom
-                        },
-                    )
-                } / 2.0;
-                let (from_offset, to_offset) = if from_place {
-                    (poffset, toffset)
-                } else {
-                    (toffset, poffset)
-                };
-                let from = from + from_offset;
-                let to = if to_point { to } else { to - to_offset };
-                let mag = (to - from).norm();
-                let from2 = from + from_offset.normalize() * mag / 3.0;
-                let to2 = to - to_offset.normalize() * mag / 3.0;
                 path.move_to((from.x, from.y));
-                if to_point {
-                    path.quad_bezier_to((to.x, to.y), (from2.x, from2.y));
-                } else {
-                    path.cubic_bezier_to((to.x, to.y), (from2.x, from2.y), (to2.x, to2.y));
-                }
+                path.cubic_bezier_to((to.x, to.y), (from2.x, from2.y), (to2.x, to2.y));
                 path.stroke(
-                    Gradient::Linear {
-                        start: (from.x, from.y),
-                        end: (to.x, to.y),
-                        start_color,
-                        end_color,
-                    },
+                    Color::new(0.0, 0.0, 0.0, 1.0),
                     StrokeOptions {
                         width: 4.0,
                         ..Default::default()
                     },
                 );
+            },
+            Default::default(),
+        );
+        frame.path(
+            |path| {
+                let dir = (to - to2).normalize();
+                let orth = Vector2::new(dir.y, -dir.x);
+                let tip = to + dir * 8.0;
+                let left = to - dir * 8.0 + orth * 8.0;
+                let right = to - dir * 8.0 - orth * 8.0;
+
+                path.move_to((tip.x, tip.y));
+                path.line_to((left.x, left.y));
+                path.line_to((right.x, right.y));
+                path.line_to((tip.x, tip.y));
+                path.fill(Color::new(0.0, 0.0, 0.0, 1.0), Default::default())
             },
             Default::default(),
         );

@@ -2087,6 +2087,101 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 frame,
                 default_font,
             }) => {
+                if self.view_mode != ViewMode::Actions {
+                    for (index, node) in self.place_nodes.iter().enumerate() {
+                        if let Some(node) = node {
+                            let name: String = node.name.iter().collect();
+                            let count = self.token_count(index);
+                            self.graph_renderer.draw_place(
+                                frame,
+                                node.pos - self.view_offset,
+                                default_font,
+                                &name,
+                                node.name_cursor,
+                                self.edit.pids.contains(&(index as u32))
+                                    && (!self.text_content_shown || self.edit.tids.len() != 1),
+                                count,
+                                self.edit.pids.contains(&(index as u32)),
+                            );
+                        }
+                    }
+
+                    if let Some(Grab {
+                        kind: GrabKind::Connect,
+                        ..
+                    }) = self.grab
+                    {
+                        for pid in &self.edit.pids {
+                            let node = &self.place_nodes[*pid as usize].as_ref().unwrap();
+
+                            self.graph_renderer.draw_arrow(
+                                frame,
+                                node.pos - self.view_offset,
+                                self.mouse_pos * self.zoom,
+                                true,
+                                true,
+                            );
+                        }
+                    }
+                }
+
+                if self.view_mode != ViewMode::State {
+                    for (index, node) in self.transition_nodes.iter().enumerate() {
+                        if let Some(node) = node {
+                            let name: String = node.name.iter().collect();
+                            let (forward, backwards) = if let Some(_) = self.net.simulated() {
+                                let info = &self.state_infos[self.simulation];
+                                info.callables[index]
+                            } else {
+                                (false, false)
+                            };
+                            self.graph_renderer.draw_transition(
+                                frame,
+                                node.pos - self.view_offset,
+                                default_font,
+                                &name,
+                                node.name_cursor,
+                                self.edit.tids.contains(&(index as u32))
+                                    && (!self.text_content_shown || self.edit.tids.len() != 1),
+                                self.edit.tids.contains(&(index as u32)),
+                                forward,
+                                backwards,
+                            );
+                        }
+                    }
+
+                    if let Some(Grab {
+                        kind: GrabKind::Connect,
+                        ..
+                    }) = self.grab
+                    {
+                        for tid in &self.edit.tids {
+                            let node = &self.transition_nodes[*tid as usize].as_ref().unwrap();
+
+                            self.graph_renderer.draw_arrow(
+                                frame,
+                                node.pos - self.view_offset,
+                                self.mouse_pos * self.zoom,
+                                false,
+                                true,
+                            );
+                        }
+                    }
+                }
+
+                if let Some(Grab {
+                    pos: grab_pos,
+                    kind: grab_kind,
+                }) = self.grab
+                {
+                    if grab_kind == GrabKind::Select {
+                        let local_grab_pos = grab_pos - self.view_offset;
+                        let real_mouse_pos = self.mouse_pos * self.zoom;
+                        self.graph_renderer
+                            .draw_select_box(frame, local_grab_pos, real_mouse_pos);
+                    }
+                }
+
                 match self.view_mode {
                     ViewMode::Actions => {
                         for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
@@ -2262,101 +2357,6 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 }
                             }
                         }
-                    }
-                }
-
-                if self.view_mode != ViewMode::Actions {
-                    for (index, node) in self.place_nodes.iter().enumerate() {
-                        if let Some(node) = node {
-                            let name: String = node.name.iter().collect();
-                            let count = self.token_count(index);
-                            self.graph_renderer.draw_place(
-                                frame,
-                                node.pos - self.view_offset,
-                                default_font,
-                                &name,
-                                node.name_cursor,
-                                self.edit.pids.contains(&(index as u32))
-                                    && (!self.text_content_shown || self.edit.tids.len() != 1),
-                                count,
-                                self.edit.pids.contains(&(index as u32)),
-                            );
-                        }
-                    }
-
-                    if let Some(Grab {
-                        kind: GrabKind::Connect,
-                        ..
-                    }) = self.grab
-                    {
-                        for pid in &self.edit.pids {
-                            let node = &self.place_nodes[*pid as usize].as_ref().unwrap();
-
-                            self.graph_renderer.draw_arrow(
-                                frame,
-                                node.pos - self.view_offset,
-                                self.mouse_pos * self.zoom,
-                                true,
-                                true,
-                            );
-                        }
-                    }
-                }
-
-                if self.view_mode != ViewMode::State {
-                    for (index, node) in self.transition_nodes.iter().enumerate() {
-                        if let Some(node) = node {
-                            let name: String = node.name.iter().collect();
-                            let (forward, backwards) = if let Some(_) = self.net.simulated() {
-                                let info = &self.state_infos[self.simulation];
-                                info.callables[index]
-                            } else {
-                                (false, false)
-                            };
-                            self.graph_renderer.draw_transition(
-                                frame,
-                                node.pos - self.view_offset,
-                                default_font,
-                                &name,
-                                node.name_cursor,
-                                self.edit.tids.contains(&(index as u32))
-                                    && (!self.text_content_shown || self.edit.tids.len() != 1),
-                                self.edit.tids.contains(&(index as u32)),
-                                forward,
-                                backwards,
-                            );
-                        }
-                    }
-
-                    if let Some(Grab {
-                        kind: GrabKind::Connect,
-                        ..
-                    }) = self.grab
-                    {
-                        for tid in &self.edit.tids {
-                            let node = &self.transition_nodes[*tid as usize].as_ref().unwrap();
-
-                            self.graph_renderer.draw_arrow(
-                                frame,
-                                node.pos - self.view_offset,
-                                self.mouse_pos * self.zoom,
-                                false,
-                                true,
-                            );
-                        }
-                    }
-                }
-
-                if let Some(Grab {
-                    pos: grab_pos,
-                    kind: grab_kind,
-                }) = self.grab
-                {
-                    if grab_kind == GrabKind::Select {
-                        let local_grab_pos = grab_pos - self.view_offset;
-                        let real_mouse_pos = self.mouse_pos * self.zoom;
-                        self.graph_renderer
-                            .draw_select_box(frame, local_grab_pos, real_mouse_pos);
                     }
                 }
 
