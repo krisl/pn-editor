@@ -457,7 +457,7 @@ impl GraphEditor {
 
     pub fn simulated_color(&mut self) {
         let sh = 0.5;
-        let color = if self.is_simulated() {
+        let color = if self.net.simulated().is_some() {
             [sh, sh, sh + 1.0 / 8.0, 1.0]
         } else {
             [sh, sh, sh - 1.0 / 8.0, 1.0]
@@ -511,14 +511,6 @@ impl GraphEditor {
                 + self.net.safe().initial_token_counts()[index]
         } else {
             self.net.safe().initial_token_counts()[index]
-        }
-    }
-
-    fn is_simulated(&self) -> bool {
-        if let Some(_) = self.net.simulated() {
-            true
-        } else {
-            false
         }
     }
 
