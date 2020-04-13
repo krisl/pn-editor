@@ -313,6 +313,8 @@ impl GraphEditor {
 
         self.net = net.dynamic();
 
+        self.simulated_color();
+
         self.state_infos = Vec::new();
         self.zoom = 1.0;
         self.graph_renderer.zoom = 1.0;
