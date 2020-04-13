@@ -344,8 +344,11 @@ impl GraphEditor {
             self.transition_nodes[tid as usize] = new_node;
         } else {
             self.transition_nodes.push(new_node);
-            for info in &mut self.state_infos {
-                info.callables.push((false, false));
+            if let DynamicNet::Simulated(net) = &mut self.net {
+                for (info, state) in &mut self.state_infos.iter_mut().zip(&mut net.states) {
+                    info.callables.push((false, false));
+                    info.update_state(state);
+                }
             }
         }
         NodeId {
