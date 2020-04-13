@@ -2214,11 +2214,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     + prev_offset / place.prev_count as f32)
                                     / 2.0;
 
-                                let apos = Vector2::new(0.0, 0.0);
-
                                 let node_pos = node.pos + offset;
-
-                                let offset = apos - self.view_offset;
 
                                 for tid in place.next() {
                                     if let Some(next_node) =
@@ -2227,8 +2223,8 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                         next_offset += next_node.pos - node.pos;
                                         self.graph_renderer.draw_arrow(
                                             frame,
-                                            node_pos + offset,
-                                            next_node.pos + offset,
+                                            node_pos - self.view_offset,
+                                            next_node.pos - self.view_offset,
                                             true,
                                             true,
                                             false,
@@ -2243,8 +2239,8 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                         prev_offset += prev_node.pos - node_pos;
                                         self.graph_renderer.draw_arrow(
                                             frame,
-                                            prev_node.pos + offset,
-                                            node_pos + offset,
+                                            prev_node.pos - self.view_offset,
+                                            node_pos - self.view_offset,
                                             false,
                                             false,
                                             true,
@@ -2284,19 +2280,15 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     + prev_offset / transition.prev_count as f32)
                                     / 2.0;
 
-                                let apos = Vector2::new(0.0, 0.0);
-
                                 let node_pos = node.pos + offset;
-
-                                let offset = apos - self.view_offset;
 
                                 for pid in transition.next() {
                                     if let Some(next_node) = &mut self.place_nodes[*pid as usize] {
                                         next_offset += next_node.pos - node.pos;
                                         self.graph_renderer.draw_arrow(
                                             frame,
-                                            node_pos + offset,
-                                            next_node.pos + offset,
+                                            node_pos - self.view_offset,
+                                            next_node.pos - self.view_offset,
                                             false,
                                             true,
                                             false,
@@ -2309,8 +2301,8 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                         prev_offset += prev_node.pos - node_pos;
                                         self.graph_renderer.draw_arrow(
                                             frame,
-                                            prev_node.pos + offset,
-                                            node_pos + offset,
+                                            prev_node.pos - self.view_offset,
+                                            node_pos - self.view_offset,
                                             true,
                                             false,
                                             true,
@@ -2328,15 +2320,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     if let Some(next_node) =
                                         &mut self.transition_nodes[*tid as usize]
                                     {
-                                        let vp = (next_node.pos - node.pos).normalize();
-                                        let apos = Vector2::new(-vp.y, vp.x) * 4.0;
-
-                                        let offset = apos - self.view_offset;
-
                                         self.graph_renderer.draw_arrow(
                                             frame,
-                                            node.pos + offset,
-                                            next_node.pos + offset,
+                                            node.pos - self.view_offset,
+                                            next_node.pos - self.view_offset,
                                             true,
                                             false,
                                             false,
@@ -2348,15 +2335,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     if let Some(prev_node) =
                                         &mut self.transition_nodes[*tid as usize]
                                     {
-                                        let vp = (prev_node.pos - node.pos).normalize();
-                                        let apos = Vector2::new(vp.y, -vp.x) * 4.0;
-
-                                        let offset = apos - self.view_offset;
-
                                         self.graph_renderer.draw_arrow(
                                             frame,
-                                            prev_node.pos + offset,
-                                            node.pos + offset,
+                                            prev_node.pos - self.view_offset,
+                                            node.pos - self.view_offset,
                                             false,
                                             false,
                                             false,
