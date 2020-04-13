@@ -1804,7 +1804,27 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 use InputEvent::*;
                 match ev {
                     Resize { width, height } => {
+                        let half_size = self.window_size / 2.0;
+                        for node in self
+                            .transition_nodes
+                            .iter_mut()
+                            .chain(&mut self.place_nodes)
+                        {
+                            if let Some(node) = node {
+                                node.pos -= half_size * self.zoom;
+                            }
+                        }
                         self.window_size = Vector2::new(*width as f32, *height as f32);
+                        let half_size = self.window_size / 2.0;
+                        for node in self
+                            .transition_nodes
+                            .iter_mut()
+                            .chain(&mut self.place_nodes)
+                        {
+                            if let Some(node) = node {
+                                node.pos += half_size * self.zoom;
+                            }
+                        }
                         let size = self.window_size;
                         self.graph_renderer.resize(size.x, size.y, self.zoom);
                         Change::none()
