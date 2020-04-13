@@ -273,6 +273,7 @@ impl GraphRenderer {
         from: Vector2<f32>,
         to: Vector2<f32>,
         from_place: bool,
+        from_point: bool,
         to_point: bool,
     ) {
         let from = from / self.zoom;
@@ -304,16 +305,29 @@ impl GraphRenderer {
             (toffset, poffset)
         };
 
-        let from = from + from_offset;
+        let from = if from_point { from } else { from + from_offset };
         let to = if to_point { to } else { to - to_offset };
         let mag = (to - from).norm();
         let from2 = from + from_offset.normalize() * mag / 3.0;
         let to2 = to - to_offset.normalize() * mag / 3.0;
 
+        let last_point = match (from_point, to_point) {
+            (true, true) => from,
+            (false, true) => from2,
+            (_, false) => to2,
+        };
+
         frame.path(
             |path| {
                 path.move_to((from.x, from.y));
-                path.cubic_bezier_to((to.x, to.y), (from2.x, from2.y), (to2.x, to2.y));
+                match (from_point, to_point) {
+                    (true, true) => path.line_to((to.x, to.y)),
+                    (true, false) => path.quad_bezier_to((to.x, to.y), (to2.x, to2.y)),
+                    (false, true) => path.quad_bezier_to((to.x, to.y), (from2.x, from2.y)),
+                    (false, false) => {
+                        path.cubic_bezier_to((to.x, to.y), (from2.x, from2.y), (to2.x, to2.y))
+                    }
+                }
                 path.stroke(
                     Color::new(0.0, 0.0, 0.0, 1.0),
                     StrokeOptions {
@@ -326,7 +340,7 @@ impl GraphRenderer {
         );
         frame.path(
             |path| {
-                let dir = (to - to2).normalize();
+                let dir = (to - last_point).normalize();
                 let orth = Vector2::new(dir.y, -dir.x);
                 let tip = to + dir * 8.0;
                 let left = to - dir * 8.0 + orth * 8.0;

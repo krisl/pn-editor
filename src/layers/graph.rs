@@ -2119,6 +2119,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 node.pos - self.view_offset,
                                 self.mouse_pos * self.zoom,
                                 true,
+                                false,
                                 true,
                             );
                         }
@@ -2162,6 +2163,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 frame,
                                 node.pos - self.view_offset,
                                 self.mouse_pos * self.zoom,
+                                false,
                                 false,
                                 true,
                             );
@@ -2228,6 +2230,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                             node_pos + offset,
                                             next_node.pos + offset,
                                             true,
+                                            true,
                                             false,
                                         );
                                     }
@@ -2244,6 +2247,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                             node_pos + offset,
                                             false,
                                             false,
+                                            true,
                                         );
                                     }
                                 }
@@ -2294,6 +2298,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                             node_pos + offset,
                                             next_node.pos + offset,
                                             false,
+                                            true,
                                             false,
                                         );
                                     }
@@ -2308,6 +2313,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                             node_pos + offset,
                                             true,
                                             false,
+                                            true,
                                         );
                                     }
                                 }
@@ -2333,6 +2339,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                             next_node.pos + offset,
                                             true,
                                             false,
+                                            false,
                                         );
                                     }
                                 }
@@ -2350,6 +2357,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                             frame,
                                             prev_node.pos + offset,
                                             node.pos + offset,
+                                            false,
                                             false,
                                             false,
                                         );
