@@ -1587,7 +1587,53 @@ impl GraphEditor {
                 }
                 if node.content[node.content_line].len() < node.content_cursor {
                     node.content_cursor = node.content[node.content_line].len();
-                    println!("cursor {}", node.content_cursor);
+                }
+            }
+        }
+    }
+
+    fn move_cursor_border(&mut self, end: bool) {
+        if self.text_content_shown && self.edit.tids.len() == 1 {
+            if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+                if end {
+                    let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
+                    node.content_offset = node.content.len() - 1 - line_count;
+                    node.content_line = node.content.len() - 1;
+                    node.content_cursor = node.content[node.content_line].len();
+                } else {
+                    node.content_offset = 0;
+                    node.content_line = 0;
+                    node.content_cursor = 0;
+                }
+            }
+        } else if let Some(string_searcher) = &mut self.string_searcher {
+            if end {
+                string_searcher.name_cursor = string_searcher.name.len();
+            } else {
+                string_searcher.name_cursor = 0;
+            }
+        } else {
+            if end {
+                for pid in &self.edit.pids {
+                    if let Some(node) = &mut self.place_nodes[*pid as usize] {
+                        node.name_cursor = node.name.len();
+                    }
+                }
+                for tid in &self.edit.tids {
+                    if let Some(node) = &mut self.transition_nodes[*tid as usize] {
+                        node.name_cursor = node.name.len();
+                    }
+                }
+            } else {
+                for pid in &self.edit.pids {
+                    if let Some(node) = &mut self.place_nodes[*pid as usize] {
+                        node.name_cursor = 0;
+                    }
+                }
+                for tid in &self.edit.tids {
+                    if let Some(node) = &mut self.transition_nodes[*tid as usize] {
+                        node.name_cursor = 0;
+                    }
                 }
             }
         }
@@ -1776,6 +1822,8 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             Down => self.move_line(true),
                             PageUp => self.move_page(false),
                             PageDown => self.move_page(true),
+                            Home => self.move_cursor_border(false),
+                            End => self.move_cursor_border(true),
                             Tab => {
                                 if let Some(string_searcher) = &mut self.string_searcher {
                                     if let Some(index) = &mut string_searcher.index {
