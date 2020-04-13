@@ -1555,6 +1555,44 @@ impl GraphEditor {
         }
     }
 
+    fn move_page(&mut self, down: bool) {
+        if self.text_content_shown && self.edit.tids.len() == 1 {
+            if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+                let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
+                if down {
+                    if node.content_offset + line_count * 2 < node.content.len() - 1 {
+                        node.content_offset += line_count;
+                    } else if node.content_offset + line_count < node.content.len() - 1 {
+                        node.content_offset = node.content.len() - 1 - line_count;
+                    }
+
+                    if node.content_line + line_count < node.content.len() - 1 {
+                        node.content_line += line_count;
+                    } else {
+                        node.content_line = node.content.len() - 1;
+                        node.content_cursor = node.content[node.content_line].len();
+                    }
+                } else {
+                    if node.content_offset > line_count {
+                        node.content_offset -= line_count;
+                    } else {
+                        node.content_offset = 0;
+                    }
+                    if node.content_line > line_count {
+                        node.content_line -= line_count;
+                    } else {
+                        node.content_line = 0;
+                        node.content_cursor = 0;
+                    }
+                }
+                if node.content[node.content_line].len() < node.content_cursor {
+                    node.content_cursor = node.content[node.content_line].len();
+                    println!("cursor {}", node.content_cursor);
+                }
+            }
+        }
+    }
+
     fn release_connect(&mut self) {
         let mut new_nodes = Vec::new();
         if let Some(connect_node) = self.click_info(self.relative_mouse_pos()) {
@@ -1736,6 +1774,8 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             Right => self.move_cursor(true, self.modifiers.ctrl),
                             Up => self.move_line(false),
                             Down => self.move_line(true),
+                            PageUp => self.move_page(false),
+                            PageDown => self.move_page(true),
                             Tab => {
                                 if let Some(string_searcher) = &mut self.string_searcher {
                                     if let Some(index) = &mut string_searcher.index {
