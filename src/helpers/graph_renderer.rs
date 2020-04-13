@@ -459,6 +459,7 @@ impl GraphRenderer {
         text: &Vec<Vec<char>>,
         text_cursor: usize,
         text_line: usize,
+        text_offset: usize,
     ) {
         frame.path(
             |path| {
@@ -489,8 +490,10 @@ impl GraphRenderer {
         let (x, y) = (32.0 + self.width / 2.0, 32.0);
         let (w, h) = (self.width / 2.0 - 64.0, self.height - 64.0);
 
+        let line_count = (self.height / HSIZE * 2.0) as usize - 4;
+
         let mut current_line = 0;
-        for (i, next_line) in text.iter().enumerate() {
+        for (i, next_line) in text[text_offset..].iter().enumerate() {
             let next_line: String = next_line.iter().collect();
             let mut index = 0;
             let lines = frame.text_break_lines(*font, next_line, w, options);
@@ -502,7 +505,7 @@ impl GraphRenderer {
 
                 frame.text(*font, (x, y), &line.text, options);
 
-                if text_line == i && index <= text_cursor {
+                if text_line - text_offset == i && index <= text_cursor {
                     let mut glyph_positions = frame.text_glyph_positions((x, y), line.text);
                     while let Some(glyph) = glyph_positions.next() {
                         if index == text_cursor {
@@ -530,10 +533,17 @@ impl GraphRenderer {
                     index += 1;
                 }
                 current_line += 1;
+                if current_line > line_count {
+                    break;
+                }
+            }
+
+            if current_line > line_count {
+                break;
             }
 
             if empty {
-                if i == text_line {
+                if i == text_line - text_offset {
                     frame.path(
                         |path| {
                             path.rect(

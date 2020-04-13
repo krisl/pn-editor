@@ -39,6 +39,7 @@ struct Node {
     content: Vec<Vec<char>>,
     content_line: usize,
     content_cursor: usize,
+    content_offset: usize,
 }
 
 #[derive(PartialEq, Copy, Clone)]
@@ -65,6 +66,7 @@ impl Node {
             content: vec![Vec::new()],
             content_line: 0,
             content_cursor: 0,
+            content_offset: 0,
         }
     }
 }
@@ -606,6 +608,10 @@ impl GraphEditor {
                 if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
                     let line = node.content[node.content_line].split_off(node.content_cursor);
                     node.content_line += 1;
+                    let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
+                    if node.content_line >= node.content_offset + line_count {
+                        node.content_offset = node.content_line - line_count;
+                    }
                     node.content_cursor = 0;
                     node.content.insert(node.content_line, line);
                 }
@@ -645,7 +651,7 @@ impl GraphEditor {
                 }
                 self.string_searcher = None;
             }
-        } else if character == '\x08' || character == '\x7F' || !self.modifiers.ctrl {
+        } else if character == '\x08' || character == '\x7F' || self.modifiers.ctrl {
             if let Some(string_searcher) = &mut self.string_searcher {
                 if !edit_string(
                     self.modifiers.ctrl,
@@ -1525,6 +1531,10 @@ impl GraphEditor {
                         if node.content_cursor > node.content[node.content_line].len() {
                             node.content_cursor = node.content[node.content_line].len();
                         }
+                        let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
+                        if node.content_line >= node.content_offset + line_count {
+                            node.content_offset = node.content_line - line_count;
+                        }
                     } else {
                         node.content_cursor = node.content[node.content_line].len();
                     }
@@ -1533,6 +1543,9 @@ impl GraphEditor {
                         node.content_line -= 1;
                         if node.content_cursor > node.content[node.content_line].len() {
                             node.content_cursor = node.content[node.content_line].len();
+                        }
+                        if node.content_line < node.content_offset {
+                            node.content_offset = node.content_line;
                         }
                     } else {
                         node.content_cursor = 0;
@@ -2275,6 +2288,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             &node.content,
                             node.content_cursor,
                             node.content_line,
+                            node.content_offset,
                         );
                     }
                 }
