@@ -605,6 +605,7 @@ impl GraphEditor {
 
         if character == '\r' || character == '\n' {
             if self.text_content_shown && self.edit.tids.len() == 1 {
+                self.changes = true;
                 if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
                     let line = node.content[node.content_line].split_off(node.content_cursor);
                     node.content_line += 1;
@@ -727,6 +728,7 @@ impl GraphEditor {
                     }
                 }
             } else if self.text_content_shown && self.edit.tids.len() == 1 {
+                self.changes = true;
                 if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
                     if node.content_cursor == 0 && character == '\x08' && node.content_line > 0 {
                         let line = node.content.remove(node.content_line);
@@ -743,6 +745,7 @@ impl GraphEditor {
                     }
                 }
             } else {
+                self.changes = true;
                 for tid in self.edit.tids.iter() {
                     if let Some(node) = &mut self.transition_nodes[*tid as usize] {
                         edit_string(
