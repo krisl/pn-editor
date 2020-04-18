@@ -1405,6 +1405,9 @@ impl GraphEditor {
     fn move_cursor(&mut self, forward: bool, multiple: bool) {
         if self.text_content_shown && self.edit.tids.len() == 1 {
             if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+                if multiple && !forward && node.content_cursor > 0 {
+                    node.content_cursor -= 1;
+                }
                 loop {
                     if forward {
                         if node.content_cursor < node.content[node.content_line].len() {
@@ -1433,11 +1436,17 @@ impl GraphEditor {
                     if !multiple
                         || !node.content[node.content_line][node.content_cursor].is_alphanumeric()
                     {
+                        if multiple && !forward {
+                            node.content_cursor += 1;
+                        }
                         break;
                     }
                 }
             }
         } else if let Some(string_searcher) = &mut self.string_searcher {
+            if multiple && !forward && string_searcher.name_cursor > 0 {
+                string_searcher.name_cursor -= 1;
+            }
             loop {
                 if forward {
                     if string_searcher.name_cursor < string_searcher.name.len() {
@@ -1457,6 +1466,9 @@ impl GraphEditor {
                 }
                 if !multiple || !string_searcher.name[string_searcher.name_cursor].is_alphanumeric()
                 {
+                    if multiple && !forward {
+                        string_searcher.name_cursor += 1;
+                    }
                     break;
                 }
             }
@@ -1499,6 +1511,9 @@ impl GraphEditor {
             } else {
                 for pid in &self.edit.pids {
                     if let Some(node) = &mut self.place_nodes[*pid as usize] {
+                        if multiple && node.name_cursor > 0 {
+                            node.name_cursor -= 1;
+                        }
                         loop {
                             if node.name_cursor > 0 {
                                 node.name_cursor -= 1
@@ -1506,6 +1521,9 @@ impl GraphEditor {
                                 break;
                             }
                             if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
+                                if multiple {
+                                    node.name_cursor += 1;
+                                }
                                 break;
                             }
                         }
@@ -1513,6 +1531,9 @@ impl GraphEditor {
                 }
                 for tid in &self.edit.tids {
                     if let Some(node) = &mut self.transition_nodes[*tid as usize] {
+                        if multiple && node.name_cursor > 0 {
+                            node.name_cursor -= 1;
+                        }
                         loop {
                             if node.name_cursor > 0 {
                                 node.name_cursor -= 1
@@ -1520,6 +1541,9 @@ impl GraphEditor {
                                 break;
                             }
                             if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
+                                if multiple {
+                                    node.name_cursor += 1;
+                                }
                                 break;
                             }
                         }
