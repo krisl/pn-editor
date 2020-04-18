@@ -1842,7 +1842,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
 
                         use KeyCode::*;
                         match keycode {
-                            Escape => self.string_searcher = None,
+                            Escape => {
+                                self.string_searcher = None;
+                                self.text_content_shown = false;
+                            }
                             Left => self.move_cursor(false, self.modifiers.ctrl),
                             Right => self.move_cursor(true, self.modifiers.ctrl),
                             Up => self.move_line(false),
