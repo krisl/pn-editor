@@ -1604,7 +1604,9 @@ impl GraphEditor {
             if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
                 if end {
                     let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
-                    node.content_offset = node.content.len() - 1 - line_count;
+                    if node.content.len() > line_count {
+                        node.content_offset = node.content.len() - 1 - line_count;
+                    }
                     node.content_line = node.content.len() - 1;
                     node.content_cursor = node.content[node.content_line].len();
                 } else {
