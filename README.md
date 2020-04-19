@@ -22,6 +22,25 @@ This one only displays the actions:
 
 ![Simple example (actions only)](examples/simple_actions.jpg)
 
+# Installation
+
+In order to install the latest release, you need `cargo`, which you can install using [Rustup](https://rustup.rs/).
+
+When you have `cargo` installed, you can just install this program without the need of manually cloning the repo using this command:
+```
+$ cargo install --git https://gitlab.com/porky11/pn-editor
+```
+
+Then you get a new command called `pn-editor`, which starts the program.
+
+You can also clone the repo yourself, go to the directory, and use `cargo` there to run the program. It works like this:
+```
+$ git clone https://gitlab.com/porky11/pn-editor
+$ cd pn-editor
+$ cargo run --release  # to run the program
+$ cargo install --path .  # to install the program
+```
+
 # Usage
 
 ## Standard Options
