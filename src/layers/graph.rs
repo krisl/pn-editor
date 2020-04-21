@@ -180,8 +180,7 @@ struct StringSearcher {
     name: Vec<char>,
     name_cursor: usize,
     index: Option<NodeId>,
-    pids: Vec<u32>,
-    tids: Vec<u32>,
+    list: EditList,
 }
 
 struct StateInfo {
@@ -627,12 +626,12 @@ impl GraphEditor {
                     self.edit.clear();
                 }
                 if self.modifiers.ctrl {
-                    for pid in &string_searcher.pids {
+                    for pid in &string_searcher.list.pids {
                         if !self.edit.pids.contains(pid) {
                             self.edit.pids.push(*pid);
                         }
                     }
-                    for tid in &string_searcher.tids {
+                    for tid in &string_searcher.list.tids {
                         if !self.edit.tids.contains(tid) {
                             self.edit.tids.push(*tid);
                         }
@@ -642,13 +641,13 @@ impl GraphEditor {
                         use NodeKind::*;
                         match index.kind {
                             Place => {
-                                let pid = string_searcher.pids[index.index as usize];
+                                let pid = string_searcher.list.pids[index.index as usize];
                                 if !self.edit.pids.contains(&pid) {
                                     self.edit.pids.push(pid);
                                 }
                             }
                             Transition => {
-                                let tid = string_searcher.tids[index.index as usize];
+                                let tid = string_searcher.list.tids[index.index as usize];
                                 if !self.edit.tids.contains(&tid) {
                                     self.edit.tids.push(tid);
                                 }
@@ -670,11 +669,11 @@ impl GraphEditor {
                 }
                 let subtext = &string_searcher.name;
                 if subtext.is_empty() {
-                    string_searcher.pids.clear();
-                    string_searcher.tids.clear();
+                    string_searcher.list.pids.clear();
+                    string_searcher.list.tids.clear();
                     string_searcher.index = None;
                 } else {
-                    string_searcher.pids = self
+                    string_searcher.list.pids = self
                         .place_nodes
                         .iter()
                         .enumerate()
@@ -689,7 +688,7 @@ impl GraphEditor {
                             None
                         })
                         .collect();
-                    string_searcher.tids = self
+                    string_searcher.list.tids = self
                         .transition_nodes
                         .iter()
                         .enumerate()
@@ -705,8 +704,8 @@ impl GraphEditor {
                         })
                         .collect();
                     match (
-                        string_searcher.pids.is_empty(),
-                        string_searcher.tids.is_empty(),
+                        string_searcher.list.pids.is_empty(),
+                        string_searcher.list.tids.is_empty(),
                     ) {
                         (true, true) => string_searcher.index = None,
                         (true, false) => {
@@ -1897,16 +1896,16 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                         match index.kind {
                                             Place => {
                                                 if self.modifiers.ctrl {
-                                                    if !string_searcher.tids.is_empty() {
+                                                    if !string_searcher.list.tids.is_empty() {
                                                         index.kind = Transition;
                                                         index.index = 0;
                                                     }
                                                 } else {
                                                     index.index += 1;
-                                                    if string_searcher.pids.len() as u32
+                                                    if string_searcher.list.pids.len() as u32
                                                         == index.index
                                                     {
-                                                        if !string_searcher.tids.is_empty() {
+                                                        if !string_searcher.list.tids.is_empty() {
                                                             index.kind = Transition;
                                                         }
                                                         index.index = 0;
@@ -1915,16 +1914,16 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                             }
                                             Transition => {
                                                 if self.modifiers.ctrl {
-                                                    if !string_searcher.pids.is_empty() {
+                                                    if !string_searcher.list.pids.is_empty() {
                                                         index.kind = Place;
                                                         index.index = 0;
                                                     }
                                                 } else {
                                                     index.index += 1;
-                                                    if string_searcher.tids.len() as u32
+                                                    if string_searcher.list.tids.len() as u32
                                                         == index.index
                                                     {
-                                                        if !string_searcher.pids.is_empty() {
+                                                        if !string_searcher.list.pids.is_empty() {
                                                             index.kind = Place;
                                                         }
                                                         index.index = 0;
@@ -1961,8 +1960,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                             name: Vec::new(),
                                             name_cursor: 0,
                                             index: None,
-                                            pids: Vec::new(),
-                                            tids: Vec::new(),
+                                            list: EditList {
+                                                pids: Vec::new(),
+                                                tids: Vec::new(),
+                                            },
                                         });
                                     }
                                 }
@@ -2559,7 +2560,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         if let Some(goal_pos) = match index.kind {
                             Place => {
                                 let id = index.index;
-                                let pid = string_searcher.pids[id as usize];
+                                let pid = string_searcher.list.pids[id as usize];
                                 if let Some(node) = &self.place_nodes[pid as usize] {
                                     Some(node.transform.pos)
                                 } else {
@@ -2568,7 +2569,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             }
                             Transition => {
                                 let id = index.index;
-                                let tid = string_searcher.tids[id as usize];
+                                let tid = string_searcher.list.tids[id as usize];
                                 if let Some(node) = &self.transition_nodes[tid as usize] {
                                     Some(node.transform.pos)
                                 } else {
