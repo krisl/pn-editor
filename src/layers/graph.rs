@@ -15,6 +15,7 @@ use engine::{Change, Layer};
 
 use tinyfiledialogs::{
     message_box_yes_no, open_file_dialog, save_file_dialog_with_filter, MessageBoxIcon, YesNo,
+
 };
 
 use copypasta::{ClipboardContext, ClipboardProvider};
@@ -738,6 +739,9 @@ impl GraphEditor {
                     if node.content_cursor == 0 && character == '\x08' && node.content_line > 0 {
                         let line = node.content.remove(node.content_line);
                         node.content_line -= 1;
+                        if node.content_offset > 0 {
+                            node.content_offset -= 1;
+                        }
                         node.content_cursor = node.content[node.content_line].len();
                         node.content[node.content_line].extend(&line);
                     } else {
