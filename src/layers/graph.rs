@@ -15,7 +15,6 @@ use engine::{Change, Layer};
 
 use tinyfiledialogs::{
     message_box_yes_no, open_file_dialog, save_file_dialog_with_filter, MessageBoxIcon, YesNo,
-
 };
 
 use copypasta::{ClipboardContext, ClipboardProvider};
@@ -210,8 +209,8 @@ impl StateInfo {
 
 pub struct GraphEditor {
     net: DynamicNet,
-    place_nodes: Vec<Option<Node>>,
-    transition_nodes: Vec<Option<Node>>,
+    place_nodes: Vec<Node>,
+    transition_nodes: Vec<Node>,
     text_content_shown: bool,
     window_size: Vector2<f32>,
     edit: EditList,
@@ -300,7 +299,7 @@ impl GraphEditor {
                 ),
                 name,
             );
-            place_nodes.push(Some(node));
+            place_nodes.push(node);
         }
 
         for i in 0..net.transitions().len() {
@@ -316,7 +315,7 @@ impl GraphEditor {
                 ),
                 name,
             );
-            transition_nodes.push(Some(node));
+            transition_nodes.push(node);
         }
 
         self.net = net.dynamic();
@@ -347,7 +346,7 @@ impl GraphEditor {
                 format!("Act {}", tid)
             }
         };
-        let new_node = Some(Node::new(pos, name));
+        let new_node = Node::new(pos, name);
         if tid < self.transition_nodes.len() as u32 {
             self.transition_nodes[tid as usize] = new_node;
         } else {
@@ -367,14 +366,14 @@ impl GraphEditor {
 
     fn add_place(&mut self, pid: u32, pos: Vector2<f32>, name: Option<String>) -> NodeId {
         self.changes = true;
-        let new_node = Some(Node::new(
+        let new_node = Node::new(
             pos,
             if let Some(name) = name {
                 name
             } else {
                 String::new()
             },
-        ));
+        );
         if pid < self.place_nodes.len() as u32 {
             self.place_nodes[pid as usize] = new_node;
         } else {
@@ -389,18 +388,16 @@ impl GraphEditor {
     fn click_info(&mut self, pos: Vector2<f32>) -> Option<NodeId> {
         if self.view_mode != ViewMode::State {
             for (id, node) in self.transition_nodes.iter().enumerate().rev() {
-                if let Some(node) = node {
-                    for transform in &node.transforms {
-                        if transform.pos.x - WSIZE / 2.0 < pos.x
-                            && pos.x < transform.pos.x + WSIZE / 2.0
-                            && transform.pos.y - HSIZE / 2.0 < pos.y
-                            && pos.y < transform.pos.y + HSIZE / 2.0
-                        {
-                            return Some(NodeId {
-                                kind: NodeKind::Transition,
-                                index: id as u32,
-                            });
-                        }
+                for transform in &node.transforms {
+                    if transform.pos.x - WSIZE / 2.0 < pos.x
+                        && pos.x < transform.pos.x + WSIZE / 2.0
+                        && transform.pos.y - HSIZE / 2.0 < pos.y
+                        && pos.y < transform.pos.y + HSIZE / 2.0
+                    {
+                        return Some(NodeId {
+                            kind: NodeKind::Transition,
+                            index: id as u32,
+                        });
                     }
                 }
             }
@@ -408,14 +405,12 @@ impl GraphEditor {
 
         if self.view_mode != ViewMode::Actions {
             for (id, node) in self.place_nodes.iter().enumerate().rev() {
-                if let Some(node) = node {
-                    for transform in &node.transforms {
-                        if (transform.pos - pos).norm() < RAD {
-                            return Some(NodeId {
-                                kind: NodeKind::Place,
-                                index: id as u32,
-                            });
-                        }
+                for transform in &node.transforms {
+                    if (transform.pos - pos).norm() < RAD {
+                        return Some(NodeId {
+                            kind: NodeKind::Place,
+                            index: id as u32,
+                        });
                     }
                 }
             }
@@ -435,18 +430,16 @@ impl GraphEditor {
 
             if self.view_mode != ViewMode::State {
                 for (id, node) in self.transition_nodes.iter().enumerate().rev() {
-                    if let Some(node) = node {
-                        for transform in &node.transforms {
-                            if transform.pos.x - WSIZE / 2.0 < right
-                                && left < transform.pos.x + WSIZE / 2.0
-                                && transform.pos.y - HSIZE / 2.0 < top
-                                && bottom < transform.pos.y + HSIZE / 2.0
-                            {
-                                result.push(NodeId {
-                                    kind: NodeKind::Transition,
-                                    index: id as u32,
-                                });
-                            }
+                    for transform in &node.transforms {
+                        if transform.pos.x - WSIZE / 2.0 < right
+                            && left < transform.pos.x + WSIZE / 2.0
+                            && transform.pos.y - HSIZE / 2.0 < top
+                            && bottom < transform.pos.y + HSIZE / 2.0
+                        {
+                            result.push(NodeId {
+                                kind: NodeKind::Transition,
+                                index: id as u32,
+                            });
                         }
                     }
                 }
@@ -454,18 +447,16 @@ impl GraphEditor {
 
             if self.view_mode != ViewMode::Actions {
                 for (id, node) in self.place_nodes.iter().enumerate().rev() {
-                    if let Some(node) = node {
-                        for transform in &node.transforms {
-                            if transform.pos.x - RAD < right
-                                && left < transform.pos.x + RAD
-                                && transform.pos.y - RAD < top
-                                && bottom < transform.pos.y + RAD
-                            {
-                                result.push(NodeId {
-                                    kind: NodeKind::Place,
-                                    index: id as u32,
-                                });
-                            }
+                    for transform in &node.transforms {
+                        if transform.pos.x - RAD < right
+                            && left < transform.pos.x + RAD
+                            && transform.pos.y - RAD < top
+                            && bottom < transform.pos.y + RAD
+                        {
+                            result.push(NodeId {
+                                kind: NodeKind::Place,
+                                index: id as u32,
+                            });
                         }
                     }
                 }
@@ -551,7 +542,7 @@ impl GraphEditor {
         self.changes = true;
         if self.view_mode != ViewMode::Actions {
             for pid in &self.edit.pids {
-                self.place_nodes[*pid as usize] = None;
+                self.place_nodes[*pid as usize].transforms.clear();
                 self.net.safe_mut().remove_place(*pid);
             }
         }
@@ -559,7 +550,7 @@ impl GraphEditor {
             for tid in self.edit.tids.iter() {
                 if let Some(net) = self.net.default_mut() {
                     net.remove_transition(*tid);
-                    self.transition_nodes[*tid as usize] = None;
+                    self.transition_nodes[*tid as usize].transforms.clear();
                 }
             }
         }
@@ -620,7 +611,7 @@ impl GraphEditor {
         if character == '\r' || character == '\n' {
             if self.text_content_shown && self.edit.tids.len() == 1 {
                 self.changes = true;
-                if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+                if let Some(node) = Some(&mut self.transition_nodes[self.edit.tids[0] as usize]) {
                     let line = node.content[node.content_line].split_off(node.content_cursor);
                     node.content_line += 1;
                     let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
@@ -687,12 +678,10 @@ impl GraphEditor {
                         .iter()
                         .enumerate()
                         .filter_map(|(pid, node)| {
-                            if let Some(node) = node {
-                                let node_name: String = node.name.iter().collect();
-                                let subtext: String = subtext.iter().collect();
-                                if node_name.contains(&subtext) {
-                                    return Some(pid as u32);
-                                }
+                            let node_name: String = node.name.iter().collect();
+                            let subtext: String = subtext.iter().collect();
+                            if node_name.contains(&subtext) {
+                                return Some(pid as u32);
                             }
                             None
                         })
@@ -702,13 +691,12 @@ impl GraphEditor {
                         .iter()
                         .enumerate()
                         .filter_map(|(tid, node)| {
-                            if let Some(node) = node {
-                                let node_name: String = node.name.iter().collect();
-                                let subtext: String = subtext.iter().collect();
-                                if node_name.contains(&subtext) {
-                                    return Some(tid as u32);
-                                }
+                            let node_name: String = node.name.iter().collect();
+                            let subtext: String = subtext.iter().collect();
+                            if node_name.contains(&subtext) {
+                                return Some(tid as u32);
                             }
+
                             None
                         })
                         .collect();
@@ -743,7 +731,7 @@ impl GraphEditor {
                 }
             } else if self.text_content_shown && self.edit.tids.len() == 1 {
                 self.changes = true;
-                if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+                if let Some(node) = Some(&mut self.transition_nodes[self.edit.tids[0] as usize]) {
                     if node.content_cursor == 0 && character == '\x08' && node.content_line > 0 {
                         let line = node.content.remove(node.content_line);
                         node.content_line -= 1;
@@ -764,24 +752,22 @@ impl GraphEditor {
             } else {
                 self.changes = true;
                 for tid in self.edit.tids.iter() {
-                    if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                        edit_string(
-                            self.modifiers.ctrl,
-                            &mut node.name,
-                            &mut node.name_cursor,
-                            character,
-                        );
-                    }
+                    let node = &mut self.transition_nodes[*tid as usize];
+                    edit_string(
+                        self.modifiers.ctrl,
+                        &mut node.name,
+                        &mut node.name_cursor,
+                        character,
+                    );
                 }
                 for pid in self.edit.pids.iter() {
-                    if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                        edit_string(
-                            self.modifiers.ctrl,
-                            &mut node.name,
-                            &mut node.name_cursor,
-                            character,
-                        );
-                    }
+                    let node = &mut self.place_nodes[*pid as usize];
+                    edit_string(
+                        self.modifiers.ctrl,
+                        &mut node.name,
+                        &mut node.name_cursor,
+                        character,
+                    );
                 }
             }
         }
@@ -842,7 +828,7 @@ impl GraphEditor {
         ) {
             net.save(&pns);
             for node in self.transition_nodes.iter() {
-                if let Some(node) = node {
+                if !node.transforms.is_empty() {
                     let line: String = node.name.iter().collect();
                     let _failed = writeln!(keys, "{}", line);
                     let lines: Vec<_> = node
@@ -884,7 +870,7 @@ impl GraphEditor {
                 }
             }
             for node in self.place_nodes.iter() {
-                if let Some(node) = node {
+                if !node.transforms.is_empty() {
                     let line: String = node.name.iter().collect();
                     let _failed = writeln!(place_keys, "{}", line);
                     if node.transforms.len() > 1 {
@@ -1000,7 +986,7 @@ impl GraphEditor {
                     contents.insert(key, current_content);
                 }
                 for node in &mut self.transition_nodes {
-                    if let Some(node) = node {
+                    if !node.transforms.is_empty() {
                         if let Some(content) = contents.remove(&node.name) {
                             if !content.is_empty() {
                                 node.content = content;
@@ -1011,25 +997,16 @@ impl GraphEditor {
             }
         }
         if let Ok(mut layout) = File::open(pnl) {
-            for node_ref in self.transition_nodes.iter_mut() {
-                if let Some(node) = node_ref {
-                    use std::io::Read;
-                    node.transforms.clear();
-                    let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
-                    let _failed = layout.read(&mut buffer);
-                    if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
-                        let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
-                        if first.is_nan() {
-                            for _i in 0..count {
-                                let _failed = layout.read(&mut buffer);
-                                let mut transform = NodeTransform {
-                                    pos: unsafe { std::mem::transmute(buffer) },
-                                    vel: Vector2::new(0.0, 0.0),
-                                };
-                                transform.pos += self.window_size / 2.0;
-                                node.transforms.push(transform);
-                            }
-                        } else {
+            for node in self.transition_nodes.iter_mut() {
+                use std::io::Read;
+                node.transforms.clear();
+                let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
+                let _failed = layout.read(&mut buffer);
+                if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
+                    let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
+                    if first.is_nan() {
+                        for _i in 0..count {
+                            let _failed = layout.read(&mut buffer);
                             let mut transform = NodeTransform {
                                 pos: unsafe { std::mem::transmute(buffer) },
                                 vel: Vector2::new(0.0, 0.0),
@@ -1038,29 +1015,27 @@ impl GraphEditor {
                             node.transforms.push(transform);
                         }
                     } else {
-                        *node_ref = None;
+                        let mut transform = NodeTransform {
+                            pos: unsafe { std::mem::transmute(buffer) },
+                            vel: Vector2::new(0.0, 0.0),
+                        };
+                        transform.pos += self.window_size / 2.0;
+                        node.transforms.push(transform);
                     }
+                } else {
+                    node.transforms.clear();
                 }
             }
-            for node_ref in self.place_nodes.iter_mut() {
-                if let Some(node) = node_ref {
-                    use std::io::Read;
-                    node.transforms.clear();
-                    let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
-                    let _failed = layout.read(&mut buffer);
-                    if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
-                        let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
-                        if first.is_nan() {
-                            for _i in 0..count {
-                                let _failed = layout.read(&mut buffer);
-                                let mut transform = NodeTransform {
-                                    pos: unsafe { std::mem::transmute(buffer) },
-                                    vel: Vector2::new(0.0, 0.0),
-                                };
-                                transform.pos += self.window_size / 2.0;
-                                node.transforms.push(transform);
-                            }
-                        } else {
+            for node in self.place_nodes.iter_mut() {
+                use std::io::Read;
+                node.transforms.clear();
+                let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
+                let _failed = layout.read(&mut buffer);
+                if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
+                    let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
+                    if first.is_nan() {
+                        for _i in 0..count {
+                            let _failed = layout.read(&mut buffer);
                             let mut transform = NodeTransform {
                                 pos: unsafe { std::mem::transmute(buffer) },
                                 vel: Vector2::new(0.0, 0.0),
@@ -1069,8 +1044,15 @@ impl GraphEditor {
                             node.transforms.push(transform);
                         }
                     } else {
-                        *node_ref = None;
+                        let mut transform = NodeTransform {
+                            pos: unsafe { std::mem::transmute(buffer) },
+                            vel: Vector2::new(0.0, 0.0),
+                        };
+                        transform.pos += self.window_size / 2.0;
+                        node.transforms.push(transform);
                     }
+                } else {
+                    node.transforms.clear();
                 }
             }
         }
@@ -1128,7 +1110,7 @@ impl GraphEditor {
             result = format!("{}{}\n", result, place_mappings.len());
             for pid in &self.edit.pids {
                 let node = &self.place_nodes[*pid as usize];
-                if let Some(node) = node {
+                if !node.transforms.is_empty() {
                     for transform in &node.transforms {
                         let name: String = node.name.iter().collect();
                         let pos = transform.pos - self.relative_mouse_pos();
@@ -1140,7 +1122,7 @@ impl GraphEditor {
             result = format!("{}{}\n", result, transition_count);
             for tid in self.edit.tids.iter() {
                 let node = &self.transition_nodes[*tid as usize];
-                if let Some(node) = node {
+                if !node.transforms.is_empty() {
                     for transform in &node.transforms {
                         let name: String = node.name.iter().collect();
                         let pos = transform.pos - self.relative_mouse_pos();
@@ -1188,9 +1170,7 @@ impl GraphEditor {
                             self.net.safe_mut().start(index, count);
                             let node = self.add_place(index, pos, None);
                             new_places.insert(i, index);
-                            if let Some(node) = &mut self.place_nodes[index as usize] {
-                                node.name = name.chars().collect();
-                            }
+                            self.place_nodes[index as usize].name = name.chars().collect();
                             new_nodes.push(node);
                         }
                     }
@@ -1219,9 +1199,7 @@ impl GraphEditor {
                                     net.connect_out(index, out);
                                 }
                                 let node = self.add_transition(index, pos, None);
-                                if let Some(node) = &mut self.transition_nodes[index as usize] {
-                                    node.name = name.chars().collect();
-                                }
+                                self.transition_nodes[index as usize].name = name.chars().collect();
                                 new_nodes.push(node);
                             }
                         }
@@ -1276,17 +1254,16 @@ impl GraphEditor {
                             place_mappings.insert(*pid, index);
                             index
                         };
-                        if let Some(node) = &self.place_nodes[*pid as usize] {
-                            for transform in &node.transforms {
-                                let pos = transform.pos;
-                                let name = &node.name;
-                                let node_id = NodeId {
-                                    kind: NodeKind::Place,
-                                    index,
-                                };
-                                let node_info = (node_id, pos, name.clone());
-                                node_infos.push(node_info);
-                            }
+                        let node = &self.place_nodes[*pid as usize];
+                        for transform in &node.transforms {
+                            let pos = transform.pos;
+                            let name = &node.name;
+                            let node_id = NodeId {
+                                kind: NodeKind::Place,
+                                index,
+                            };
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
                         }
                     }
                     for tid in tids {
@@ -1315,17 +1292,16 @@ impl GraphEditor {
                             self.net.safe_mut().connect_out(index, pid);
                         }
 
-                        if let Some(node) = &self.transition_nodes[*tid as usize] {
-                            for transform in &node.transforms {
-                                let pos = transform.pos;
-                                let name = &node.name;
-                                let node_id = NodeId {
-                                    kind: NodeKind::Transition,
-                                    index,
-                                };
-                                let node_info = (node_id, pos, name.clone());
-                                node_infos.push(node_info);
-                            }
+                        let node = &self.transition_nodes[*tid as usize];
+                        for transform in &node.transforms {
+                            let pos = transform.pos;
+                            let name = &node.name;
+                            let node_id = NodeId {
+                                kind: NodeKind::Transition,
+                                index,
+                            };
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
                         }
                     }
                     for tid in connecting_tids {
@@ -1365,13 +1341,12 @@ impl GraphEditor {
                             kind: NodeKind::Place,
                             index,
                         };
-                        if let Some(node) = &self.place_nodes[*pid as usize] {
-                            for transform in &node.transforms {
-                                let pos = transform.pos;
-                                let name = &node.name;
-                                let node_info = (node_id, pos, name.clone());
-                                node_infos.push(node_info);
-                            }
+                        let node = &self.place_nodes[*pid as usize];
+                        for transform in &node.transforms {
+                            let pos = transform.pos;
+                            let name = &node.name;
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
                         }
                     }
                 }
@@ -1382,13 +1357,12 @@ impl GraphEditor {
                             kind: NodeKind::Transition,
                             index,
                         };
-                        if let Some(node) = &self.transition_nodes[*tid as usize] {
-                            for transform in &node.transforms {
-                                let pos = transform.pos;
-                                let name = &node.name;
-                                let node_info = (node_id, pos, name.clone());
-                                node_infos.push(node_info);
-                            }
+                        let node = &self.transition_nodes[*tid as usize];
+                        for transform in &node.transforms {
+                            let pos = transform.pos;
+                            let name = &node.name;
+                            let node_info = (node_id, pos, name.clone());
+                            node_infos.push(node_info);
                         }
                     }
                 }
@@ -1489,7 +1463,7 @@ impl GraphEditor {
 
     fn move_cursor(&mut self, forward: bool, multiple: bool) {
         if self.text_content_shown && self.edit.tids.len() == 1 {
-            if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+            if let Some(node) = Some(&mut self.transition_nodes[self.edit.tids[0] as usize]) {
                 if multiple && !forward && node.content_cursor > 0 {
                     node.content_cursor -= 1;
                 }
@@ -1560,77 +1534,73 @@ impl GraphEditor {
         } else {
             if forward {
                 for pid in &self.edit.pids {
-                    if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                        loop {
-                            if node.name_cursor < node.name.len() {
-                                node.name_cursor += 1;
-                                if node.name_cursor == node.name.len() {
-                                    break;
-                                }
-                            } else {
+                    let node = &mut self.place_nodes[*pid as usize];
+                    loop {
+                        if node.name_cursor < node.name.len() {
+                            node.name_cursor += 1;
+                            if node.name_cursor == node.name.len() {
                                 break;
                             }
-                            if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
-                                break;
-                            }
+                        } else {
+                            break;
+                        }
+                        if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
+                            break;
                         }
                     }
                 }
                 for tid in &self.edit.tids {
-                    if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                        loop {
-                            if node.name_cursor < node.name.len() {
-                                node.name_cursor += 1;
-                                if node.name_cursor == node.name.len() {
-                                    break;
-                                }
-                            } else {
+                    let node = &mut self.transition_nodes[*tid as usize];
+                    loop {
+                        if node.name_cursor < node.name.len() {
+                            node.name_cursor += 1;
+                            if node.name_cursor == node.name.len() {
                                 break;
                             }
-                            if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
-                                break;
-                            }
+                        } else {
+                            break;
+                        }
+                        if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
+                            break;
                         }
                     }
                 }
             } else {
                 for pid in &self.edit.pids {
-                    if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                        if multiple && node.name_cursor > 0 {
-                            node.name_cursor -= 1;
+                    let node = &mut self.place_nodes[*pid as usize];
+                    if multiple && node.name_cursor > 0 {
+                        node.name_cursor -= 1;
+                    }
+                    loop {
+                        if node.name_cursor > 0 {
+                            node.name_cursor -= 1
+                        } else {
+                            break;
                         }
-                        loop {
-                            if node.name_cursor > 0 {
-                                node.name_cursor -= 1
-                            } else {
-                                break;
+                        if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
+                            if multiple {
+                                node.name_cursor += 1;
                             }
-                            if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
-                                if multiple {
-                                    node.name_cursor += 1;
-                                }
-                                break;
-                            }
+                            break;
                         }
                     }
                 }
                 for tid in &self.edit.tids {
-                    if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                        if multiple && node.name_cursor > 0 {
-                            node.name_cursor -= 1;
+                    let node = &mut self.transition_nodes[*tid as usize];
+                    if multiple && node.name_cursor > 0 {
+                        node.name_cursor -= 1;
+                    }
+                    loop {
+                        if node.name_cursor > 0 {
+                            node.name_cursor -= 1
+                        } else {
+                            break;
                         }
-                        loop {
-                            if node.name_cursor > 0 {
-                                node.name_cursor -= 1
-                            } else {
-                                break;
+                        if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
+                            if multiple {
+                                node.name_cursor += 1;
                             }
-                            if !multiple || !node.name[node.name_cursor].is_alphanumeric() {
-                                if multiple {
-                                    node.name_cursor += 1;
-                                }
-                                break;
-                            }
+                            break;
                         }
                     }
                 }
@@ -1640,7 +1610,7 @@ impl GraphEditor {
 
     fn move_line(&mut self, down: bool) {
         if self.text_content_shown && self.edit.tids.len() == 1 {
-            if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+            if let Some(node) = Some(&mut self.transition_nodes[self.edit.tids[0] as usize]) {
                 if down {
                     if node.content_line < node.content.len() - 1 {
                         node.content_line += 1;
@@ -1673,7 +1643,7 @@ impl GraphEditor {
 
     fn move_page(&mut self, down: bool) {
         if self.text_content_shown && self.edit.tids.len() == 1 {
-            if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+            if let Some(node) = Some(&mut self.transition_nodes[self.edit.tids[0] as usize]) {
                 let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
                 if down {
                     if node.content_offset + line_count * 2 < node.content.len() - 1 {
@@ -1710,7 +1680,7 @@ impl GraphEditor {
 
     fn move_cursor_border(&mut self, end: bool) {
         if self.text_content_shown && self.edit.tids.len() == 1 {
-            if let Some(node) = &mut self.transition_nodes[self.edit.tids[0] as usize] {
+            if let Some(node) = Some(&mut self.transition_nodes[self.edit.tids[0] as usize]) {
                 if end {
                     let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
                     if node.content.len() > line_count {
@@ -1733,25 +1703,19 @@ impl GraphEditor {
         } else {
             if end {
                 for pid in &self.edit.pids {
-                    if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                        node.name_cursor = node.name.len();
-                    }
+                    let node = &mut self.place_nodes[*pid as usize];
+                    node.name_cursor = node.name.len();
                 }
                 for tid in &self.edit.tids {
-                    if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                        node.name_cursor = node.name.len();
-                    }
+                    let node = &mut self.transition_nodes[*tid as usize];
+                    node.name_cursor = node.name.len();
                 }
             } else {
                 for pid in &self.edit.pids {
-                    if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                        node.name_cursor = 0;
-                    }
+                    self.place_nodes[*pid as usize].name_cursor = 0;
                 }
                 for tid in &self.edit.tids {
-                    if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                        node.name_cursor = 0;
-                    }
+                    self.transition_nodes[*tid as usize].name_cursor = 0;
                 }
             }
         }
@@ -1768,10 +1732,9 @@ impl GraphEditor {
                     }
                 }
             } else if pid != connect_node.index || self.modifiers.ctrl {
-                if let (Some(node), Some(other)) = (
-                    &self.place_nodes[pid as usize],
-                    &self.place_nodes[connect_node.index as usize],
-                ) {
+                let node = &self.place_nodes[pid as usize];
+                let other = &self.place_nodes[connect_node.index as usize];
+                {
                     let new_id = self.net.safe_mut().add_place();
                     if let Some((node_pos, _)) =
                         node.transforms.iter().fold(None, |result, transform| {
@@ -1832,10 +1795,9 @@ impl GraphEditor {
                     self.net.safe_mut().connect_out(tid, connect_node.index);
                 }
             } else if tid != connect_node.index || self.modifiers.ctrl {
-                if let (Some(node), Some(other)) = (
-                    &self.transition_nodes[tid as usize],
-                    &self.transition_nodes[connect_node.index as usize],
-                ) {
+                let node = &self.transition_nodes[tid as usize];
+                let other = &self.transition_nodes[connect_node.index as usize];
+                {
                     let new_id = self.net.safe_mut().add_place();
                     if let Some((node_pos, _)) =
                         node.transforms.iter().fold(None, |result, transform| {
@@ -1916,7 +1878,7 @@ impl GraphEditor {
                     let place = self.add_place(connect_id, self.relative_mouse_pos(), None);
                     new_nodes.push(place);
                     for pid in self.edit.pids.clone() {
-                        if let Some(node) = &self.place_nodes[pid as usize] {
+                        if let Some(node) = Some(&self.place_nodes[pid as usize]) {
                             if let Some((pos, _)) =
                                 node.transforms.iter().fold(None, |result, transform| {
                                     let new_distance =
@@ -1944,7 +1906,7 @@ impl GraphEditor {
                 ViewMode::Actions => {
                     let mut new_ids = Vec::new();
                     for tid in self.edit.tids.clone() {
-                        if let Some(node) = &self.transition_nodes[tid as usize] {
+                        if let Some(node) = Some(&self.transition_nodes[tid as usize]) {
                             if let Some((pos, _)) =
                                 node.transforms.iter().fold(None, |result, transform| {
                                     let new_distance =
@@ -2006,7 +1968,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             .iter_mut()
                             .chain(&mut self.place_nodes)
                         {
-                            if let Some(node) = node {
+                            if !node.transforms.is_empty() {
                                 for transform in &mut node.transforms {
                                     transform.pos -= half_size * self.zoom;
                                 }
@@ -2019,7 +1981,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             .iter_mut()
                             .chain(&mut self.place_nodes)
                         {
-                            if let Some(node) = node {
+                            if !node.transforms.is_empty() {
                                 for transform in &mut node.transforms {
                                     transform.pos += half_size * self.zoom;
                                 }
@@ -2318,7 +2280,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
             }) => {
                 if self.view_mode != ViewMode::Actions {
                     for (index, node) in self.place_nodes.iter().enumerate() {
-                        if let Some(node) = node {
+                        if !node.transforms.is_empty() {
                             for transform in &node.transforms {
                                 let name: String = node.name.iter().collect();
                                 let count = self.token_count(index);
@@ -2343,7 +2305,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                     }) = self.grab
                     {
                         for pid in &self.edit.pids {
-                            let node = &self.place_nodes[*pid as usize].as_ref().unwrap();
+                            let node = &self.place_nodes[*pid as usize];
                             for transform in &node.transforms {
                                 self.graph_renderer.draw_arrow(
                                     frame,
@@ -2360,7 +2322,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
 
                 if self.view_mode != ViewMode::State {
                     for (index, node) in self.transition_nodes.iter().enumerate() {
-                        if let Some(node) = node {
+                        if !node.transforms.is_empty() {
                             let name: String = node.name.iter().collect();
                             let (forward, backwards) = if let Some(_) = self.net.simulated() {
                                 let info = &self.state_infos[self.simulation];
@@ -2391,7 +2353,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                     }) = self.grab
                     {
                         for tid in &self.edit.tids {
-                            let node = &self.transition_nodes[*tid as usize].as_ref().unwrap();
+                            let node = &self.transition_nodes[*tid as usize];
                             for transform in &node.transforms {
                                 self.graph_renderer.draw_arrow(
                                     frame,
@@ -2422,7 +2384,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 match self.view_mode {
                     ViewMode::Actions => {
                         for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
-                            if let Some(node) = node {
+                            if !node.transforms.is_empty() {
                                 for transform in &node.transforms {
                                     if place.next_count == 0 || place.prev_count == 0 {
                                         continue;
@@ -2431,22 +2393,18 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     let mut prev_offset = Vector2::new(0.0, 0.0);
 
                                     for tid in place.next() {
-                                        if let Some(next_node) =
-                                            &mut self.transition_nodes[*tid as usize]
+                                        for next_transform in
+                                            &self.transition_nodes[*tid as usize].transforms
                                         {
-                                            for next_transform in &next_node.transforms {
-                                                next_offset += next_transform.pos - transform.pos;
-                                            }
+                                            next_offset += next_transform.pos - transform.pos;
                                         }
                                     }
 
                                     for tid in place.prev() {
-                                        if let Some(prev_node) =
-                                            &mut self.transition_nodes[*tid as usize]
+                                        for prev_transform in
+                                            &self.transition_nodes[*tid as usize].transforms
                                         {
-                                            for prev_transform in &prev_node.transforms {
-                                                prev_offset += prev_transform.pos - transform.pos;
-                                            }
+                                            prev_offset += prev_transform.pos - transform.pos;
                                         }
                                     }
 
@@ -2457,38 +2415,34 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     let node_pos = transform.pos + offset;
 
                                     for tid in place.next() {
-                                        if let Some(next_node) =
-                                            &mut self.transition_nodes[*tid as usize]
+                                        for next_transform in
+                                            &self.transition_nodes[*tid as usize].transforms
                                         {
-                                            for next_transform in &next_node.transforms {
-                                                next_offset += next_transform.pos - transform.pos;
-                                                self.graph_renderer.draw_arrow(
-                                                    frame,
-                                                    node_pos - self.view_offset,
-                                                    next_transform.pos - self.view_offset,
-                                                    true,
-                                                    true,
-                                                    false,
-                                                );
-                                            }
+                                            next_offset += next_transform.pos - transform.pos;
+                                            self.graph_renderer.draw_arrow(
+                                                frame,
+                                                node_pos - self.view_offset,
+                                                next_transform.pos - self.view_offset,
+                                                true,
+                                                true,
+                                                false,
+                                            );
                                         }
                                     }
 
                                     for tid in place.prev() {
-                                        if let Some(prev_node) =
-                                            &mut self.transition_nodes[*tid as usize]
+                                        for prev_transform in
+                                            &self.transition_nodes[*tid as usize].transforms
                                         {
-                                            for prev_transform in &prev_node.transforms {
-                                                prev_offset += prev_transform.pos - node_pos;
-                                                self.graph_renderer.draw_arrow(
-                                                    frame,
-                                                    prev_transform.pos - self.view_offset,
-                                                    node_pos - self.view_offset,
-                                                    false,
-                                                    false,
-                                                    true,
-                                                );
-                                            }
+                                            prev_offset += prev_transform.pos - node_pos;
+                                            self.graph_renderer.draw_arrow(
+                                                frame,
+                                                prev_transform.pos - self.view_offset,
+                                                node_pos - self.view_offset,
+                                                false,
+                                                false,
+                                                true,
+                                            );
                                         }
                                     }
                                 }
@@ -2502,7 +2456,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             .iter()
                             .zip(self.net.safe().transitions())
                         {
-                            if let Some(node) = node {
+                            if !node.transforms.is_empty() {
                                 for transform in &node.transforms {
                                     if transition.next_count == 0 || transition.prev_count == 0 {
                                         continue;
@@ -2511,22 +2465,18 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     let mut prev_offset = Vector2::new(0.0, 0.0);
 
                                     for pid in transition.next() {
-                                        if let Some(next_node) =
-                                            &mut self.place_nodes[*pid as usize]
+                                        for next_transform in
+                                            &self.place_nodes[*pid as usize].transforms
                                         {
-                                            for next_transform in &next_node.transforms {
-                                                next_offset += next_transform.pos - transform.pos;
-                                            }
+                                            next_offset += next_transform.pos - transform.pos;
                                         }
                                     }
 
                                     for pid in transition.prev() {
-                                        if let Some(prev_node) =
-                                            &mut self.place_nodes[*pid as usize]
+                                        for prev_transform in
+                                            &self.place_nodes[*pid as usize].transforms
                                         {
-                                            for prev_transform in &prev_node.transforms {
-                                                prev_offset += prev_transform.pos - transform.pos;
-                                            }
+                                            prev_offset += prev_transform.pos - transform.pos;
                                         }
                                     }
 
@@ -2537,38 +2487,34 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     let node_pos = transform.pos + offset;
 
                                     for pid in transition.next() {
-                                        if let Some(next_node) =
-                                            &mut self.place_nodes[*pid as usize]
+                                        for next_transform in
+                                            &self.place_nodes[*pid as usize].transforms
                                         {
-                                            for next_transform in &next_node.transforms {
-                                                next_offset += next_transform.pos - transform.pos;
-                                                self.graph_renderer.draw_arrow(
-                                                    frame,
-                                                    node_pos - self.view_offset,
-                                                    next_transform.pos - self.view_offset,
-                                                    false,
-                                                    true,
-                                                    false,
-                                                );
-                                            }
+                                            next_offset += next_transform.pos - transform.pos;
+                                            self.graph_renderer.draw_arrow(
+                                                frame,
+                                                node_pos - self.view_offset,
+                                                next_transform.pos - self.view_offset,
+                                                false,
+                                                true,
+                                                false,
+                                            );
                                         }
                                     }
 
                                     for pid in transition.prev() {
-                                        if let Some(prev_node) =
-                                            &mut self.place_nodes[*pid as usize]
+                                        for prev_transform in
+                                            &self.place_nodes[*pid as usize].transforms
                                         {
-                                            for prev_transform in &prev_node.transforms {
-                                                prev_offset += prev_transform.pos - node_pos;
-                                                self.graph_renderer.draw_arrow(
-                                                    frame,
-                                                    prev_transform.pos - self.view_offset,
-                                                    node_pos - self.view_offset,
-                                                    true,
-                                                    false,
-                                                    true,
-                                                );
-                                            }
+                                            prev_offset += prev_transform.pos - node_pos;
+                                            self.graph_renderer.draw_arrow(
+                                                frame,
+                                                prev_transform.pos - self.view_offset,
+                                                node_pos - self.view_offset,
+                                                true,
+                                                false,
+                                                true,
+                                            );
                                         }
                                     }
                                 }
@@ -2578,39 +2524,35 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
 
                     ViewMode::Default => {
                         for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
-                            if let Some(node) = node {
+                            if !node.transforms.is_empty() {
                                 for transform in &node.transforms {
                                     for tid in place.next() {
-                                        if let Some(next_node) =
-                                            &mut self.transition_nodes[*tid as usize]
+                                        for next_transform in
+                                            &self.transition_nodes[*tid as usize].transforms
                                         {
-                                            for next_transform in &next_node.transforms {
-                                                self.graph_renderer.draw_arrow(
-                                                    frame,
-                                                    transform.pos - self.view_offset,
-                                                    next_transform.pos - self.view_offset,
-                                                    true,
-                                                    false,
-                                                    false,
-                                                );
-                                            }
+                                            self.graph_renderer.draw_arrow(
+                                                frame,
+                                                transform.pos - self.view_offset,
+                                                next_transform.pos - self.view_offset,
+                                                true,
+                                                false,
+                                                false,
+                                            );
                                         }
                                     }
 
                                     for tid in place.prev() {
-                                        if let Some(prev_node) =
-                                            &mut self.transition_nodes[*tid as usize]
+                                        for prev_transform in
+                                            &self.transition_nodes[*tid as usize].transforms
                                         {
-                                            for prev_transform in &prev_node.transforms {
-                                                self.graph_renderer.draw_arrow(
-                                                    frame,
-                                                    prev_transform.pos - self.view_offset,
-                                                    transform.pos - self.view_offset,
-                                                    false,
-                                                    false,
-                                                    false,
-                                                );
-                                            }
+                                            self.graph_renderer.draw_arrow(
+                                                frame,
+                                                prev_transform.pos - self.view_offset,
+                                                transform.pos - self.view_offset,
+                                                false,
+                                                false,
+                                                false,
+                                            );
                                         }
                                     }
                                 }
@@ -2630,16 +2572,15 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 }
 
                 if self.text_content_shown && self.edit.tids.len() == 1 {
-                    if let Some(node) = &self.transition_nodes[self.edit.tids[0] as usize] {
-                        self.graph_renderer.draw_text_box(
-                            frame,
-                            default_font,
-                            &node.content,
-                            node.content_cursor,
-                            node.content_line,
-                            node.content_offset,
-                        );
-                    }
+                    let node = &self.transition_nodes[self.edit.tids[0] as usize];
+                    self.graph_renderer.draw_text_box(
+                        frame,
+                        default_font,
+                        &node.content,
+                        node.content_cursor,
+                        node.content_line,
+                        node.content_offset,
+                    );
                 }
             }
             Update => {
@@ -2687,17 +2628,15 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                     match move_type {
                         MoveType::Nodes => {
                             for pid in &self.edit.pids {
-                                if let Some(node) = &mut self.place_nodes[*pid as usize] {
-                                    for transform in &mut node.transforms {
-                                        transform.vel += accvec / F;
-                                    }
+                                for transform in &mut self.place_nodes[*pid as usize].transforms {
+                                    transform.vel += accvec / F;
                                 }
                             }
                             for tid in &self.edit.tids {
-                                if let Some(node) = &mut self.transition_nodes[*tid as usize] {
-                                    for transform in &mut node.transforms {
-                                        transform.vel += accvec / F;
-                                    }
+                                for transform in
+                                    &mut self.transition_nodes[*tid as usize].transforms
+                                {
+                                    transform.vel += accvec / F;
                                 }
                             }
                             *grab_pos += accvec;
@@ -2709,59 +2648,51 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 }
 
                 if self.pull {
-                    fn pull_nodes(
-                        indices: &[u32],
-                        node: &mut Node,
-                        other_nodes: &mut Vec<Option<Node>>,
-                    ) {
+                    fn pull_nodes(indices: &[u32], node: &mut Node, other_nodes: &mut Vec<Node>) {
                         for transform in &mut node.transforms {
                             let count = indices.len() as f32;
                             let mut avarage_distance = 0.0;
                             for index in indices {
-                                if let Some(other_node) = &mut other_nodes[*index as usize] {
-                                    for other_transform in &other_node.transforms {
-                                        let distance_vector = transform.pos - other_transform.pos;
-                                        avarage_distance += distance_vector.norm();
-                                    }
+                                let other_node = &mut other_nodes[*index as usize];
+                                for other_transform in &other_node.transforms {
+                                    let distance_vector = transform.pos - other_transform.pos;
+                                    avarage_distance += distance_vector.norm();
                                 }
                             }
                             avarage_distance /= count;
                             for index in indices {
-                                if let Some(other_node) = &mut other_nodes[*index as usize] {
-                                    for other_transform in &mut other_node.transforms {
-                                        let distance_vector = transform.pos - other_transform.pos;
-                                        let current_distance = distance_vector.norm();
-                                        let accvec = distance_vector / current_distance
-                                            * (avarage_distance - current_distance);
-                                        transform.vel += accvec / F / count / 4.0;
-                                        other_transform.vel -= accvec / F / count / 4.0;
-                                    }
+                                let other_node = &mut other_nodes[*index as usize];
+                                for other_transform in &mut other_node.transforms {
+                                    let distance_vector = transform.pos - other_transform.pos;
+                                    let current_distance = distance_vector.norm();
+                                    let accvec = distance_vector / current_distance
+                                        * (avarage_distance - current_distance);
+                                    transform.vel += accvec / F / count / 4.0;
+                                    other_transform.vel -= accvec / F / count / 4.0;
                                 }
                             }
                         }
                     }
 
                     for pid in 0..(self.place_nodes.len()) {
-                        if let Some(node) = &mut self.place_nodes[pid] {
-                            let place = &self.net.safe().places()[pid];
-                            if place.next_count > 0 {
-                                pull_nodes(place.next(), node, &mut self.transition_nodes);
-                            }
-                            if place.prev_count > 0 {
-                                pull_nodes(place.prev(), node, &mut self.transition_nodes);
-                            }
+                        let node = &mut self.place_nodes[pid];
+                        let place = &self.net.safe().places()[pid];
+                        if place.next_count > 0 {
+                            pull_nodes(place.next(), node, &mut self.transition_nodes);
+                        }
+                        if place.prev_count > 0 {
+                            pull_nodes(place.prev(), node, &mut self.transition_nodes);
                         }
                     }
 
                     for tid in 0..(self.transition_nodes.len()) {
-                        if let Some(node) = &mut self.transition_nodes[tid] {
-                            let transition = &self.net.safe().transitions()[tid];
-                            if transition.next_count > 0 {
-                                pull_nodes(transition.next(), node, &mut self.place_nodes);
-                            }
-                            if transition.prev_count > 0 {
-                                pull_nodes(transition.prev(), node, &mut self.place_nodes);
-                            }
+                        let node = &mut self.transition_nodes[tid];
+                        let transition = &self.net.safe().transitions()[tid];
+                        if transition.next_count > 0 {
+                            pull_nodes(transition.next(), node, &mut self.place_nodes);
+                        }
+                        if transition.prev_count > 0 {
+                            pull_nodes(transition.prev(), node, &mut self.place_nodes);
                         }
                     }
                 }
@@ -2777,7 +2708,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             Place => {
                                 let id = index.index;
                                 let pid = string_searcher.list.pids[id as usize];
-                                if let Some(node) = &self.place_nodes[pid as usize] {
+                                if let Some(node) = Some(&self.place_nodes[pid as usize]) {
                                     node.transforms.iter().fold(None, |result, transform| {
                                         let new_distance =
                                             (transform.pos - view_center).norm_squared();
@@ -2795,7 +2726,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             Transition => {
                                 let id = index.index;
                                 let tid = string_searcher.list.tids[id as usize];
-                                if let Some(node) = &self.transition_nodes[tid as usize] {
+                                if let Some(node) = Some(&self.transition_nodes[tid as usize]) {
                                     node.transforms.iter().fold(None, |result, transform| {
                                         let new_distance =
                                             (transform.pos - view_center).norm_squared();
@@ -2821,7 +2752,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                     .iter_mut()
                     .chain(self.transition_nodes.iter_mut())
                 {
-                    if let Some(node) = node {
+                    if !node.transforms.is_empty() {
                         for transform in &mut node.transforms {
                             transform.pos += transform.vel;
                             transform.vel *= (F - 1.0) / F
