@@ -31,6 +31,7 @@ const W: usize = 16 * 60;
 const B: usize = 0x40;
 const H: usize = 9 * 60;
 
+#[derive(Clone)]
 struct NodeTransform {
     pos: Vector2<f32>,
     vel: Vector2<f32>,
@@ -1417,13 +1418,21 @@ impl GraphEditor {
                     return;
                 }
                 let pid = net.add_place();
-                self.add_place(pid, self.relative_mouse_pos(), None)
+                let nid = self.add_place(pid, self.relative_mouse_pos(), None);
+                let mut next_transform = self.place_nodes[pid as usize].transforms[0].clone();
+                next_transform.pos += Vector2::new(0.0, 32.0);
+                self.place_nodes[pid as usize].transforms.push(next_transform);
+                nid
             } else {
                 if self.view_mode == ViewMode::State {
                     return;
                 }
                 let tid = net.add_transition();
-                self.add_transition(tid, self.relative_mouse_pos(), None)
+                let nid = self.add_transition(tid, self.relative_mouse_pos(), None);
+                let mut next_transform = self.transition_nodes[tid as usize].transforms[0].clone();
+                next_transform.pos += Vector2::new(0.0, 32.0);
+                self.transition_nodes[tid as usize].transforms.push(next_transform);
+                nid
             };
             if !self.modifiers.shift && !self.modifiers.alt {
                 self.edit.clear();
