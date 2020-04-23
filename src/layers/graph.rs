@@ -1722,7 +1722,7 @@ impl GraphEditor {
             } else if pid != connect_node.index || self.modifiers.ctrl {
                 let node = &self.place_nodes[pid as usize];
                 let other = &self.place_nodes[connect_node.index as usize];
-                let new_id = self.net.safe_mut().add_place();
+                let new_id = self.net.safe_mut().add_transition();
                 if let Some((node_pos, _)) =
                     node.transforms.iter().fold(None, |result, transform| {
                         let new_distance =
