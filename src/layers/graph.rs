@@ -88,6 +88,7 @@ mod edit_list {
     pub struct NodeId {
         pub kind: NodeKind,
         pub index: u32,
+        pub subindex: usize,
     }
 
     pub struct EditList {
@@ -361,6 +362,7 @@ impl GraphEditor {
         NodeId {
             kind: NodeKind::Transition,
             index: tid,
+            subindex: 0,
         }
     }
 
@@ -382,13 +384,14 @@ impl GraphEditor {
         NodeId {
             kind: NodeKind::Place,
             index: pid,
+            subindex: 0,
         }
     }
 
     fn click_info(&mut self, pos: Vector2<f32>) -> Option<NodeId> {
         if self.view_mode != ViewMode::State {
             for (id, node) in self.transition_nodes.iter().enumerate().rev() {
-                for transform in &node.transforms {
+                for (subindex, transform) in node.transforms.iter().enumerate() {
                     if transform.pos.x - WSIZE / 2.0 < pos.x
                         && pos.x < transform.pos.x + WSIZE / 2.0
                         && transform.pos.y - HSIZE / 2.0 < pos.y
@@ -397,6 +400,7 @@ impl GraphEditor {
                         return Some(NodeId {
                             kind: NodeKind::Transition,
                             index: id as u32,
+                            subindex,
                         });
                     }
                 }
@@ -405,11 +409,12 @@ impl GraphEditor {
 
         if self.view_mode != ViewMode::Actions {
             for (id, node) in self.place_nodes.iter().enumerate().rev() {
-                for transform in &node.transforms {
+                for (subindex, transform) in node.transforms.iter().enumerate() {
                     if (transform.pos - pos).norm() < RAD {
                         return Some(NodeId {
                             kind: NodeKind::Place,
                             index: id as u32,
+                            subindex,
                         });
                     }
                 }
@@ -430,7 +435,7 @@ impl GraphEditor {
 
             if self.view_mode != ViewMode::State {
                 for (id, node) in self.transition_nodes.iter().enumerate().rev() {
-                    for transform in &node.transforms {
+                    for (subindex, transform) in node.transforms.iter().enumerate() {
                         if transform.pos.x - WSIZE / 2.0 < right
                             && left < transform.pos.x + WSIZE / 2.0
                             && transform.pos.y - HSIZE / 2.0 < top
@@ -439,6 +444,7 @@ impl GraphEditor {
                             result.push(NodeId {
                                 kind: NodeKind::Transition,
                                 index: id as u32,
+                                subindex,
                             });
                         }
                     }
@@ -447,7 +453,7 @@ impl GraphEditor {
 
             if self.view_mode != ViewMode::Actions {
                 for (id, node) in self.place_nodes.iter().enumerate().rev() {
-                    for transform in &node.transforms {
+                    for (subindex, transform) in node.transforms.iter().enumerate() {
                         if transform.pos.x - RAD < right
                             && left < transform.pos.x + RAD
                             && transform.pos.y - RAD < top
@@ -456,6 +462,7 @@ impl GraphEditor {
                             result.push(NodeId {
                                 kind: NodeKind::Place,
                                 index: id as u32,
+                                subindex,
                             });
                         }
                     }
@@ -708,12 +715,14 @@ impl GraphEditor {
                             string_searcher.index = Some(NodeId {
                                 kind: NodeKind::Transition,
                                 index: 0,
+                                subindex: 0,
                             })
                         }
                         (false, true) => {
                             string_searcher.index = Some(NodeId {
                                 kind: NodeKind::Place,
                                 index: 0,
+                                subindex: 0,
                             })
                         }
                         (false, false) => {
@@ -723,6 +732,7 @@ impl GraphEditor {
                                 string_searcher.index = Some(NodeId {
                                     kind: NodeKind::Transition,
                                     index: 0,
+                                    subindex: 0,
                                 });
                             }
                         }
@@ -1247,12 +1257,13 @@ impl GraphEditor {
                             index
                         };
                         let node = &self.place_nodes[*pid as usize];
-                        for transform in &node.transforms {
+                        for (subindex, transform) in node.transforms.iter().enumerate() {
                             let pos = transform.pos;
                             let name = &node.name;
                             let node_id = NodeId {
                                 kind: NodeKind::Place,
                                 index,
+                                subindex,
                             };
                             let node_info = (node_id, pos, name.clone());
                             node_infos.push(node_info);
@@ -1285,12 +1296,13 @@ impl GraphEditor {
                         }
 
                         let node = &self.transition_nodes[*tid as usize];
-                        for transform in &node.transforms {
+                        for (subindex, transform) in node.transforms.iter().enumerate() {
                             let pos = transform.pos;
                             let name = &node.name;
                             let node_id = NodeId {
                                 kind: NodeKind::Transition,
                                 index,
+                                subindex,
                             };
                             let node_info = (node_id, pos, name.clone());
                             node_infos.push(node_info);
@@ -1332,6 +1344,7 @@ impl GraphEditor {
                         let node_id = NodeId {
                             kind: NodeKind::Place,
                             index,
+                            subindex: 0,
                         };
                         let node = &self.place_nodes[*pid as usize];
                         for transform in &node.transforms {
@@ -1348,6 +1361,7 @@ impl GraphEditor {
                         let node_id = NodeId {
                             kind: NodeKind::Transition,
                             index,
+                            subindex: 0,
                         };
                         let node = &self.transition_nodes[*tid as usize];
                         for transform in &node.transforms {
