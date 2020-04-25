@@ -61,13 +61,16 @@ enum GrabKind {
 }
 
 impl Node {
-    fn new(pos: Vector2<f32>, name: String) -> Node {
+    fn new(positions: &[Vector2<f32>], name: String) -> Node {
         let name_cursor = name.len();
         Node {
-            transforms: vec![NodeTransform {
-                pos,
-                vel: Vector2::new(0.0, 0.0),
-            }],
+            transforms: positions
+                .iter()
+                .map(|&pos| NodeTransform {
+                    pos,
+                    vel: Vector2::new(0.0, 0.0),
+                })
+                .collect(),
             name: name.chars().collect(),
             name_cursor,
             content: vec![Vec::new()],
@@ -283,10 +286,10 @@ impl GraphEditor {
         for i in 0..net.places().len() {
             let name = place_names.next().unwrap_or(String::new());
             let node = Node::new(
-                Vector2::new(
+                &[Vector2::new(
                     (B + i * 0x100 % r) as f32,
                     (B + i * 0x100 / r * 0x40) as f32,
-                ),
+                )],
                 name,
             );
             place_nodes.push(node);
@@ -299,10 +302,10 @@ impl GraphEditor {
                 format!("Act {}", i)
             });
             let node = Node::new(
-                Vector2::new(
+                &[Vector2::new(
                     (B + (0x80 + i * 0x100) % r) as f32,
                     (B + (0x80 + i * 0x100) / r * 0x40) as f32,
-                ),
+                )],
                 name,
             );
             transition_nodes.push(node);
@@ -336,7 +339,7 @@ impl GraphEditor {
                 format!("Act {}", tid)
             }
         };
-        let new_node = Node::new(pos, name);
+        let new_node = Node::new(&[pos], name);
         if tid < self.transition_nodes.len() as u32 {
             self.transition_nodes[tid as usize] = new_node;
         } else {
@@ -358,7 +361,7 @@ impl GraphEditor {
     fn add_place(&mut self, pid: u32, pos: Vector2<f32>, name: Option<String>) -> NodeId {
         self.changes = true;
         let new_node = Node::new(
-            pos,
+            &[pos],
             if let Some(name) = name {
                 name
             } else {
