@@ -328,7 +328,12 @@ impl GraphEditor {
         self.changes = false;
     }
 
-    fn add_transition(&mut self, tid: u32, pos: Vector2<f32>, name: Option<String>) -> NodeId {
+    fn add_transition(
+        &mut self,
+        tid: u32,
+        positions: &[Vector2<f32>],
+        name: Option<String>,
+    ) -> Vec<NodeId> {
         self.changes = true;
         let name = if let Some(name) = name {
             name
@@ -339,7 +344,7 @@ impl GraphEditor {
                 format!("Act {}", tid)
             }
         };
-        let new_node = Node::new(&[pos], name);
+        let new_node = Node::new(positions, name);
         if tid < self.transition_nodes.len() as u32 {
             self.transition_nodes[tid as usize] = new_node;
         } else {
@@ -351,17 +356,24 @@ impl GraphEditor {
                 }
             }
         }
-        NodeId {
-            kind: NodeKind::Transition,
-            index: tid,
-            subindex: 0,
-        }
+        (0..positions.len())
+            .map(|subindex| NodeId {
+                kind: NodeKind::Transition,
+                index: tid,
+                subindex,
+            })
+            .collect()
     }
 
-    fn add_place(&mut self, pid: u32, pos: Vector2<f32>, name: Option<String>) -> NodeId {
+    fn add_place(
+        &mut self,
+        pid: u32,
+        positions: &[Vector2<f32>],
+        name: Option<String>,
+    ) -> Vec<NodeId> {
         self.changes = true;
         let new_node = Node::new(
-            &[pos],
+            positions,
             if let Some(name) = name {
                 name
             } else {
@@ -373,11 +385,13 @@ impl GraphEditor {
         } else {
             self.place_nodes.push(new_node);
         }
-        NodeId {
-            kind: NodeKind::Place,
-            index: pid,
-            subindex: 0,
-        }
+        (0..positions.len())
+            .map(|subindex| NodeId {
+                kind: NodeKind::Place,
+                index: pid,
+                subindex,
+            })
+            .collect()
     }
 
     fn click_info(&mut self, pos: Vector2<f32>) -> Option<NodeId> {
@@ -1170,10 +1184,10 @@ impl GraphEditor {
                             let pos = self.relative_mouse_pos() + offset;
                             let index = self.net.safe_mut().add_place();
                             self.net.safe_mut().start(index, count);
-                            let node = self.add_place(index, pos, None);
+                            let nodes = self.add_place(index, &[pos], None);
                             new_places.insert(i, index);
                             self.place_nodes[index as usize].name = name.chars().collect();
-                            new_nodes.push(node);
+                            new_nodes.extend(nodes);
                         }
                     }
                     if let Ok(transition_count) = lines.next()?.parse::<u32>() {
@@ -1200,9 +1214,9 @@ impl GraphEditor {
                                 for out in outs {
                                     net.connect_out(index, out);
                                 }
-                                let node = self.add_transition(index, pos, None);
+                                let nodes = self.add_transition(index, &[pos], None);
                                 self.transition_nodes[index as usize].name = name.chars().collect();
-                                new_nodes.push(node);
+                                new_nodes.extend(nodes);
                             }
                         }
                     }
@@ -1382,15 +1396,15 @@ impl GraphEditor {
                         if self.view_mode == ViewMode::State {
                             continue;
                         }
-                        let transition = self.add_transition(node_id.index, pos, Some(name));
-                        new_nodes.push(transition);
+                        let transition = self.add_transition(node_id.index, &[pos], Some(name));
+                        new_nodes.extend(transition);
                     }
                     Place => {
                         if self.view_mode == ViewMode::Actions {
                             continue;
                         }
-                        let place = self.add_place(node_id.index, pos, Some(name));
-                        new_nodes.push(place);
+                        let place = self.add_place(node_id.index, &[pos], Some(name));
+                        new_nodes.extend(place);
                     }
                 }
             }
@@ -1426,30 +1440,30 @@ impl GraphEditor {
         if self.modifiers.ctrl {
             self.changes = true;
             let net = self.net.safe_mut();
-            let new_node = if special {
+            let new_nodes = if special {
                 if self.view_mode == ViewMode::Actions {
                     return;
                 }
                 let pid = net.add_place();
-                let nid = self.add_place(pid, self.relative_mouse_pos(), None);
+                let nids = self.add_place(pid, &[self.relative_mouse_pos()], None);
                 let mut next_transform = self.place_nodes[pid as usize].transforms[0].clone();
                 next_transform.pos += Vector2::new(0.0, 32.0);
                 self.place_nodes[pid as usize]
                     .transforms
                     .push(next_transform);
-                nid
+                nids
             } else {
                 if self.view_mode == ViewMode::State {
                     return;
                 }
                 let tid = net.add_transition();
-                let nid = self.add_transition(tid, self.relative_mouse_pos(), None);
+                let nids = self.add_transition(tid, &[self.relative_mouse_pos()], None);
                 let mut next_transform = self.transition_nodes[tid as usize].transforms[0].clone();
                 next_transform.pos += Vector2::new(0.0, 32.0);
                 self.transition_nodes[tid as usize]
                     .transforms
                     .push(next_transform);
-                nid
+                nids
             };
             if !self.modifiers.shift && !self.modifiers.alt {
                 self.edit.clear();
@@ -1457,8 +1471,9 @@ impl GraphEditor {
             if self.modifiers.alt {
                 self.grab = None
             } else {
-                let new_node = new_node;
-                self.edit.add(new_node);
+                for node in new_nodes {
+                    self.edit.add(node);
+                }
                 self.grab = Some(Grab {
                     pos: self.relative_mouse_pos(),
                     kind: GrabKind::Move(MoveType::Nodes),
@@ -1779,8 +1794,8 @@ impl GraphEditor {
                         if let Some(net) = self.net.default_mut() {
                             net.connect_in(new_id, pid);
                             net.connect_out(new_id, connect_node.index);
-                            let transition = self.add_transition(new_id, new_pos, None);
-                            new_nodes.push(transition);
+                            let transition = self.add_transition(new_id, &[new_pos], None);
+                            new_nodes.extend(transition);
                             return;
                         }
                     }
@@ -1835,8 +1850,8 @@ impl GraphEditor {
                         if let Some(net) = self.net.default_mut() {
                             net.connect_in(connect_node.index, new_id);
                             net.connect_out(tid, new_id);
-                            let place = self.add_place(new_id, new_pos, None);
-                            new_nodes.push(place);
+                            let place = self.add_place(new_id, &[new_pos], None);
+                            new_nodes.extend(place);
                             return;
                         }
                     }
@@ -1859,13 +1874,13 @@ impl GraphEditor {
                         let pids: Vec<_> = self.edit.pids.iter().cloned().collect();
                         let connect_id = self.net.safe_mut().add_connected_transition(&pids[..]);
                         let transition =
-                            self.add_transition(connect_id, self.relative_mouse_pos(), None);
-                        new_nodes.push(transition);
+                            self.add_transition(connect_id, &[self.relative_mouse_pos()], None);
+                        new_nodes.extend(transition);
                     }
                     if self.edit.tids.len() > 0 {
                         let connect_id = self.net.safe_mut().add_place();
-                        let place = self.add_place(connect_id, self.relative_mouse_pos(), None);
-                        new_nodes.push(place);
+                        let place = self.add_place(connect_id, &[self.relative_mouse_pos()], None);
+                        new_nodes.extend(place);
                         for tid in &self.edit.tids {
                             self.net.safe_mut().connect_out(*tid, connect_id);
                         }
@@ -1873,8 +1888,8 @@ impl GraphEditor {
                 }
                 ViewMode::State => {
                     let connect_id = self.net.safe_mut().add_place();
-                    let place = self.add_place(connect_id, self.relative_mouse_pos(), None);
-                    new_nodes.push(place);
+                    let place = self.add_place(connect_id, &[self.relative_mouse_pos()], None);
+                    new_nodes.extend(place);
                     for pid in self.edit.pids.clone() {
                         let node = &self.place_nodes[pid as usize];
                         if let Some((pos, _)) =
@@ -1892,11 +1907,11 @@ impl GraphEditor {
                             let new_id = self.net.safe_mut().add_connected_transition(&[pid]);
                             let transition = self.add_transition(
                                 new_id,
-                                pos + (self.relative_mouse_pos() - pos) / 2.0,
+                                &[pos + (self.relative_mouse_pos() - pos) / 2.0],
                                 None,
                             );
                             self.net.safe_mut().connect_out(new_id, connect_id);
-                            new_nodes.push(transition);
+                            new_nodes.extend(transition);
                         }
                     }
                 }
@@ -1920,17 +1935,17 @@ impl GraphEditor {
                             self.net.safe_mut().connect_out(tid, new_id);
                             let place = self.add_place(
                                 new_id,
-                                pos + (self.relative_mouse_pos() - pos) / 2.0,
+                                &[pos + (self.relative_mouse_pos() - pos) / 2.0],
                                 None,
                             );
-                            new_nodes.push(place);
+                            new_nodes.extend(place);
                             new_ids.push(new_id);
                         }
                     }
                     let connect_id = self.net.safe_mut().add_connected_transition(&new_ids[..]);
                     let transition =
-                        self.add_transition(connect_id, self.relative_mouse_pos(), None);
-                    new_nodes.push(transition);
+                        self.add_transition(connect_id, &[self.relative_mouse_pos()], None);
+                    new_nodes.extend(transition);
                 }
             }
         }
