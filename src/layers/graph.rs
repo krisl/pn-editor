@@ -151,7 +151,7 @@ mod edit_list {
             }
         }
 
-        pub fn merge_into(&mut self, other: EditList) {
+        pub fn merge(&mut self, other: EditList) {
             let EditList { pids, tids } = other;
             for pid in pids {
                 self.pids.push(pid);
@@ -2164,7 +2164,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         self.modifiers = *modifiers;
 
                         self.edit
-                            .merge_into(std::mem::replace(&mut self.static_edit, EditList::new()));
+                            .merge(std::mem::replace(&mut self.static_edit, EditList::new()));
                         if *button == MouseButton::Right {
                             if let Some(Grab { kind, .. }) = self.grab {
                                 match kind {
