@@ -1216,36 +1216,40 @@ impl GraphEditor {
                 place_mappings.insert(pid, place_mappings.len());
             }
             result = format!("{}{}\n", result, place_mappings.len());
-            for pid in self.selected.pids.keys() {
+            for (pid, subindices) in self.selected.pids.iter() {
                 let node = &self.place_nodes[*pid as usize];
-                for transform in &node.transforms {
-                    let name: String = node.name.iter().collect();
+                let name: String = node.name.iter().collect();
+                let count = self.net.safe().initial_token_counts()[*pid as usize];
+                result = format!("{}{}\n{}\n{}\n", result, name, count, subindices.len());
+                for &subindex in subindices {
+                    let transform = &node.transforms[subindex];
                     let pos = transform.pos - self.relative_mouse_pos();
-                    let count = self.net.safe().initial_token_counts()[*pid as usize];
-                    result = format!("{}{}\n{} {} {}\n", result, name, pos.x, pos.y, count);
+                    result = format!("{}{} {}\n", result, pos.x, pos.y);
                 }
             }
             result = format!("{}{}\n", result, transition_count);
-            for tid in self.selected.tids.keys() {
+            for (tid, subindices) in self.selected.tids.iter() {
                 let node = &self.transition_nodes[*tid as usize];
-                for transform in &node.transforms {
-                    let name: String = node.name.iter().collect();
+                let name: String = node.name.iter().collect();
+                result = format!("{}{}\n{}\n", result, name, subindices.len());
+                for &subindex in subindices {
+                    let transform = &node.transforms[subindex];
                     let pos = transform.pos - self.relative_mouse_pos();
-                    result = format!("{}{}\n{} {}\n", result, name, pos.x, pos.y);
-                    let transition = &self.net.safe().transitions()[*tid as usize];
-                    for pid in transition.prev() {
-                        if let Some(mapped_pid) = place_mappings.get(pid) {
-                            result = format!("{}{} ", result, mapped_pid);
-                        }
-                    }
-                    result = format!("{}\n", result);
-                    for pid in transition.next() {
-                        if let Some(mapped_pid) = place_mappings.get(pid) {
-                            result = format!("{}{} ", result, mapped_pid);
-                        }
-                    }
-                    result = format!("{}\n", result);
+                    result = format!("{}{} {}\n", result, pos.x, pos.y);
                 }
+                let transition = &self.net.safe().transitions()[*tid as usize];
+                for pid in transition.prev() {
+                    if let Some(mapped_pid) = place_mappings.get(pid) {
+                        result = format!("{}{} ", result, mapped_pid);
+                    }
+                }
+                result = format!("{}\n", result);
+                for pid in transition.next() {
+                    if let Some(mapped_pid) = place_mappings.get(pid) {
+                        result = format!("{}{} ", result, mapped_pid);
+                    }
+                }
+                result = format!("{}\n", result);
             }
             Some(format!("Petri Net:\n{}", result))
         }
@@ -1263,50 +1267,49 @@ impl GraphEditor {
             let mut new_places = HashMap::new();
             for i in 0..place_count {
                 let name = lines.next()?;
-                let mut pos_line = lines.next()?.split_whitespace();
-                if let (Ok(offset_x), Ok(offset_y), Ok(count)) = (
-                    pos_line.next()?.parse::<f32>(),
-                    pos_line.next()?.parse::<f32>(),
-                    pos_line.next()?.parse::<u32>(),
-                ) {
-                    let offset = Vector2::new(offset_x, offset_y);
-                    let pos = self.relative_mouse_pos() + offset;
-                    let index = self.net.safe_mut().add_place();
-                    self.net.safe_mut().start(index, count);
-                    let nodes = self.add_place(index, &[pos], None);
-                    new_places.insert(i, index);
-                    self.place_nodes[index as usize].name = name.chars().collect();
-                    new_nodes.extend(nodes);
+                let count = lines.next()?.parse::<u32>().ok()?;
+                let mut positions = Vec::new();
+                for _ in 0..lines.next()?.parse::<u32>().ok()? {
+                    let mut pos_line = lines.next()?.split_whitespace();
+                    let offset_x = pos_line.next()?.parse::<f32>().ok()?;
+                    let offset_y = pos_line.next()?.parse::<f32>().ok()?;
+                    positions.push(self.relative_mouse_pos() + Vector2::new(offset_x, offset_y));
                 }
+                let index = self.net.safe_mut().add_place();
+                self.net.safe_mut().start(index, count);
+                let nodes = self.add_place(index, &positions[..], None);
+                new_places.insert(i, index);
+                self.place_nodes[index as usize].name = name.chars().collect();
+                new_nodes.extend(nodes);
             }
             if let Ok(transition_count) = lines.next()?.parse::<u32>() {
                 for _i in 0..transition_count {
                     let name = lines.next()?;
-                    let mut pos_line = lines.next()?.split_whitespace();
+                    let mut positions = Vec::new();
+                    for _ in 0..lines.next()?.parse::<u32>().ok()? {
+                        let mut pos_line = lines.next()?.split_whitespace();
+                        let offset_x = pos_line.next()?.parse::<f32>().ok()?;
+                        let offset_y = pos_line.next()?.parse::<f32>().ok()?;
+                        positions
+                            .push(self.relative_mouse_pos() + Vector2::new(offset_x, offset_y));
+                    }
                     let ins: Vec<u32> = lines
                         .next()?
                         .split_whitespace()
-                        .map(|index| new_places[&index.parse::<u32>().unwrap()])
+                        .map(|index| new_places[&index.parse::<u32>().ok().unwrap()])
                         .collect();
                     let outs = lines
                         .next()?
                         .split_whitespace()
-                        .map(|index| new_places[&index.parse::<u32>().unwrap()]);
-                    if let (Ok(offset_x), Ok(offset_y)) = (
-                        pos_line.next()?.parse::<f32>(),
-                        pos_line.next()?.parse::<f32>(),
-                    ) {
-                        let offset = Vector2::new(offset_x, offset_y);
-                        let pos = self.relative_mouse_pos() + offset;
-                        let net = &mut self.net.safe_mut();
-                        let index = net.add_connected_transition(&ins[..]);
-                        for out in outs {
-                            net.connect_out(index, out);
-                        }
-                        let nodes = self.add_transition(index, &[pos], None);
-                        self.transition_nodes[index as usize].name = name.chars().collect();
-                        new_nodes.extend(nodes);
+                        .map(|index| new_places[&index.parse::<u32>().ok().unwrap()]);
+                    let net = &mut self.net.safe_mut();
+                    let index = net.add_connected_transition(&ins[..]);
+                    for out in outs {
+                        net.connect_out(index, out);
                     }
+                    let nodes = self.add_transition(index, &positions[..], None);
+                    self.transition_nodes[index as usize].name = name.chars().collect();
+                    new_nodes.extend(nodes);
                 }
             }
         }
