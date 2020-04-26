@@ -46,19 +46,6 @@ struct Node {
     content_offset: usize,
 }
 
-#[derive(PartialEq, Copy, Clone)]
-enum MoveType {
-    Nodes,
-    View,
-}
-
-#[derive(PartialEq, Copy, Clone)]
-enum GrabKind {
-    Move(MoveType),
-    Connect,
-    Select,
-}
-
 impl Node {
     fn new(positions: &[Vector2<f32>], name: String) -> Node {
         let name_cursor = name.len();
@@ -225,6 +212,19 @@ mod edit_list {
 }
 
 use edit_list::{EditList, NodeId, NodeKind, SelectionList};
+
+#[derive(PartialEq, Copy, Clone)]
+enum MoveType {
+    Nodes,
+    View,
+}
+
+#[derive(PartialEq, Copy, Clone)]
+enum GrabKind {
+    Move(MoveType),
+    Connect,
+    Select,
+}
 
 #[derive(PartialEq)]
 struct Grab {
