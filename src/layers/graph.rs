@@ -226,13 +226,19 @@ enum GrabKind {
     Select,
 }
 
+#[derive(PartialEq, Copy, Clone)]
+enum DuplicationType {
+    New,
+    Linked,
+}
+
 #[derive(PartialEq)]
 struct Grab {
     kind: GrabKind,
     pos: Vector2<f32>,
     moved: bool,
     deselect: bool,
-    duplicate: bool,
+    duplicate: Option<DuplicationType>,
 }
 
 #[derive(PartialEq)]
@@ -436,6 +442,24 @@ impl GraphEditor {
             .collect()
     }
 
+    fn add_transition_linked(&mut self, tid: u32, positions: &[Vector2<f32>]) -> Vec<NodeId> {
+        self.changes = true;
+        let node = &mut self.transition_nodes[tid as usize];
+        let old_len = node.transforms.len();
+        node.transforms
+            .extend(positions.iter().map(|&pos| NodeTransform {
+                pos,
+                vel: Vector2::new(0.0, 0.0),
+            }));
+        (0..positions.len())
+            .map(|subindex| NodeId {
+                kind: NodeKind::Transition,
+                index: tid,
+                subindex: subindex + old_len,
+            })
+            .collect()
+    }
+
     fn add_place(
         &mut self,
         pid: u32,
@@ -461,6 +485,24 @@ impl GraphEditor {
                 kind: NodeKind::Place,
                 index: pid,
                 subindex,
+            })
+            .collect()
+    }
+
+    fn add_place_linked(&mut self, pid: u32, positions: &[Vector2<f32>]) -> Vec<NodeId> {
+        self.changes = true;
+        let node = &mut self.place_nodes[pid as usize];
+        let old_len = node.transforms.len();
+        node.transforms
+            .extend(positions.iter().map(|&pos| NodeTransform {
+                pos,
+                vel: Vector2::new(0.0, 0.0),
+            }));
+        (0..positions.len())
+            .map(|subindex| NodeId {
+                kind: NodeKind::Place,
+                index: pid,
+                subindex: subindex + old_len,
             })
             .collect()
     }
@@ -1342,7 +1384,15 @@ impl GraphEditor {
             kind: grab_kind,
             moved: false,
             deselect: (is_single || self.modifiers.ctrl) && contains_node,
-            duplicate: self.modifiers.shift && !special,
+            duplicate: if !special && (self.modifiers.shift || self.modifiers.alt) {
+                Some(if self.modifiers.shift {
+                    DuplicationType::New
+                } else {
+                    DuplicationType::Linked
+                })
+            } else {
+                None
+            },
         });
     }
 
@@ -1374,7 +1424,7 @@ impl GraphEditor {
                 kind: GrabKind::Move(MoveType::Nodes),
                 moved: false,
                 deselect: false,
-                duplicate: false,
+                duplicate: None,
             });
         } else {
             self.grab = Some(Grab {
@@ -1386,7 +1436,7 @@ impl GraphEditor {
                 },
                 moved: false,
                 deselect: false,
-                duplicate: false,
+                duplicate: None,
             });
             if !self.modifiers.ctrl && !special {
                 self.selected.clear();
@@ -2140,7 +2190,9 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             if !*moved {
                                 *moved = true;
 
-                                if *duplicate {
+                                if let Some(duplication_type) = duplicate {
+                                    let linked = *duplication_type == DuplicationType::Linked;
+
                                     struct NodeInfo {
                                         kind: NodeKind,
                                         index: u32,
@@ -2156,27 +2208,34 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                             let mut place_mappings = HashMap::new();
                                             let mut connecting_tids = Vec::new();
                                             for (pid, subindices) in pids.iter() {
-                                                let place =
-                                                    &self.net.safe_mut().places()[*pid as usize];
-                                                let mut duplicate = true;
-                                                for tid in place.prev().iter().chain(place.next()) {
-                                                    if tids.contains_key(tid) {
-                                                        duplicate = false;
-                                                    } else {
-                                                        connecting_tids.push(*tid);
+                                                let index = if !linked {
+                                                    let place = &self.net.safe_mut().places()
+                                                        [*pid as usize];
+                                                    let mut duplicate = true;
+                                                    for tid in
+                                                        place.prev().iter().chain(place.next())
+                                                    {
+                                                        if tids.contains_key(tid) {
+                                                            duplicate = false;
+                                                        } else {
+                                                            connecting_tids.push(*tid);
+                                                        }
                                                     }
-                                                }
-                                                let index = if duplicate {
-                                                    self.net.safe_mut().duplicate_place(*pid)
+                                                    if duplicate {
+                                                        self.net.safe_mut().duplicate_place(*pid)
+                                                    } else {
+                                                        let net = self.net.safe_mut();
+                                                        let index = net.add_place();
+                                                        net.start(
+                                                            index,
+                                                            net.initial_token_counts()
+                                                                [*pid as usize],
+                                                        );
+                                                        place_mappings.insert(*pid, index);
+                                                        index
+                                                    }
                                                 } else {
-                                                    let net = self.net.safe_mut();
-                                                    let index = net.add_place();
-                                                    net.start(
-                                                        index,
-                                                        net.initial_token_counts()[*pid as usize],
-                                                    );
-                                                    place_mappings.insert(*pid, index);
-                                                    index
+                                                    *pid
                                                 };
                                                 let node = &self.place_nodes[*pid as usize];
                                                 node_infos.push(NodeInfo {
@@ -2192,39 +2251,44 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                                 });
                                             }
                                             for (tid, subindices) in tids.iter() {
-                                                let transition = &self.net.safe_mut().transitions()
-                                                    [*tid as usize];
-                                                let mut prev_ids = Vec::new();
-                                                let mut next_ids = Vec::new();
-                                                for pid in transition.prev() {
-                                                    let mapped_pid = if let Some(pid) =
-                                                        place_mappings.get(pid)
-                                                    {
-                                                        *pid
-                                                    } else {
-                                                        *pid
-                                                    };
-                                                    prev_ids.push(mapped_pid);
-                                                }
-                                                for pid in transition.next() {
-                                                    let mapped_pid = if let Some(pid) =
-                                                        place_mappings.get(pid)
-                                                    {
-                                                        *pid
-                                                    } else {
-                                                        *pid
-                                                    };
-                                                    next_ids.push(mapped_pid);
-                                                }
-                                                let index = self
-                                                    .net
-                                                    .safe_mut()
-                                                    .add_connected_transition(&prev_ids[..]);
+                                                let index = if !linked {
+                                                    let transition =
+                                                        &self.net.safe_mut().transitions()
+                                                            [*tid as usize];
+                                                    let mut prev_ids = Vec::new();
+                                                    let mut next_ids = Vec::new();
+                                                    for pid in transition.prev() {
+                                                        let mapped_pid = if let Some(pid) =
+                                                            place_mappings.get(pid)
+                                                        {
+                                                            *pid
+                                                        } else {
+                                                            *pid
+                                                        };
+                                                        prev_ids.push(mapped_pid);
+                                                    }
+                                                    for pid in transition.next() {
+                                                        let mapped_pid = if let Some(pid) =
+                                                            place_mappings.get(pid)
+                                                        {
+                                                            *pid
+                                                        } else {
+                                                            *pid
+                                                        };
+                                                        next_ids.push(mapped_pid);
+                                                    }
+                                                    let index = self
+                                                        .net
+                                                        .safe_mut()
+                                                        .add_connected_transition(&prev_ids[..]);
 
-                                                for pid in next_ids {
-                                                    self.net.safe_mut().connect_out(index, pid);
-                                                }
-
+                                                    for pid in next_ids {
+                                                        self.net.safe_mut().connect_out(index, pid);
+                                                    }
+                                                    index
+                                                } else {
+                                                    *tid
+                                                };
                                                 let node = &self.transition_nodes[*tid as usize];
                                                 node_infos.push(NodeInfo {
                                                     kind: NodeKind::Transition,
@@ -2238,45 +2302,51 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                                         .collect(),
                                                 });
                                             }
-                                            for tid in connecting_tids {
-                                                let transition = &self.net.safe_mut().transitions()
-                                                    [tid as usize];
-                                                let mut prev_ids = Vec::new();
-                                                let mut next_ids = Vec::new();
-                                                for pid in transition.prev() {
-                                                    let mapped_pid = if let Some(pid) =
-                                                        place_mappings.get(pid)
-                                                    {
-                                                        *pid
-                                                    } else {
-                                                        *pid
-                                                    };
-                                                    prev_ids.push(mapped_pid);
-                                                }
-                                                for pid in transition.next() {
-                                                    let mapped_pid = if let Some(pid) =
-                                                        place_mappings.get(pid)
-                                                    {
-                                                        *pid
-                                                    } else {
-                                                        *pid
-                                                    };
-                                                    next_ids.push(mapped_pid);
-                                                }
-                                                if let Some(net) = self.net.default_mut() {
-                                                    for pid in prev_ids {
-                                                        net.connect_in(tid, pid);
+                                            if !linked {
+                                                for tid in connecting_tids {
+                                                    let transition =
+                                                        &self.net.safe_mut().transitions()
+                                                            [tid as usize];
+                                                    let mut prev_ids = Vec::new();
+                                                    let mut next_ids = Vec::new();
+                                                    for pid in transition.prev() {
+                                                        let mapped_pid = if let Some(pid) =
+                                                            place_mappings.get(pid)
+                                                        {
+                                                            *pid
+                                                        } else {
+                                                            *pid
+                                                        };
+                                                        prev_ids.push(mapped_pid);
                                                     }
-                                                }
-                                                for pid in next_ids {
-                                                    self.net.safe_mut().connect_out(tid, pid);
+                                                    for pid in transition.next() {
+                                                        let mapped_pid = if let Some(pid) =
+                                                            place_mappings.get(pid)
+                                                        {
+                                                            *pid
+                                                        } else {
+                                                            *pid
+                                                        };
+                                                        next_ids.push(mapped_pid);
+                                                    }
+                                                    if let Some(net) = self.net.default_mut() {
+                                                        for pid in prev_ids {
+                                                            net.connect_in(tid, pid);
+                                                        }
+                                                    }
+                                                    for pid in next_ids {
+                                                        self.net.safe_mut().connect_out(tid, pid);
+                                                    }
                                                 }
                                             }
                                         }
                                         ViewMode::State => {
                                             for (pid, subindices) in self.selected.pids.iter() {
-                                                let index =
-                                                    self.net.safe_mut().duplicate_place(*pid);
+                                                let index = if linked {
+                                                    *pid
+                                                } else {
+                                                    self.net.safe_mut().duplicate_place(*pid)
+                                                };
                                                 let node = &self.place_nodes[*pid as usize];
                                                 node_infos.push(NodeInfo {
                                                     kind: NodeKind::Place,
@@ -2293,8 +2363,11 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                         }
                                         ViewMode::Actions => {
                                             for (tid, subindices) in self.selected.tids.iter() {
-                                                let index =
-                                                    self.net.safe_mut().duplicate_transition(*tid);
+                                                let index = if linked {
+                                                    *tid
+                                                } else {
+                                                    self.net.safe_mut().duplicate_transition(*tid)
+                                                };
                                                 let node = &self.transition_nodes[*tid as usize];
                                                 node_infos.push(NodeInfo {
                                                     kind: NodeKind::Transition,
@@ -2325,22 +2398,33 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                                 if self.view_mode == ViewMode::State {
                                                     continue;
                                                 }
-                                                let transition = self.add_transition(
-                                                    index,
-                                                    &positions[..],
-                                                    Some(name),
-                                                );
+                                                let transition = if linked {
+                                                    self.add_transition_linked(
+                                                        index,
+                                                        &positions[..],
+                                                    )
+                                                } else {
+                                                    self.add_transition(
+                                                        index,
+                                                        &positions[..],
+                                                        Some(name),
+                                                    )
+                                                };
                                                 new_nodes.extend(transition);
                                             }
                                             Place => {
                                                 if self.view_mode == ViewMode::Actions {
                                                     continue;
                                                 }
-                                                let place = self.add_place(
-                                                    index,
-                                                    &positions[..],
-                                                    Some(name),
-                                                );
+                                                let place = if linked {
+                                                    self.add_place_linked(index, &positions[..])
+                                                } else {
+                                                    self.add_place(
+                                                        index,
+                                                        &positions[..],
+                                                        Some(name),
+                                                    )
+                                                };
                                                 new_nodes.extend(place);
                                             }
                                         }
