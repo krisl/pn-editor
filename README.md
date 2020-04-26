@@ -108,9 +108,9 @@ For example for restricted structures, you might want to use a finite automata o
 ### General controls
 
 While editing, the keys `Shift`, `Ctrl` and `Alt` basically have the following meaning:
-* `Shift`: Edit multiple objects
-* `Ctrl`: Create objects
-* `Alt`: Remove objects
+* `Ctrl`: Select multiple objects
+* `Shift`: Create objects
+* `Alt`: Special controls and edit mode
 
 Both mouse buttons are mainly used for these tasks:
 * `Left`: Edit nodes
@@ -118,25 +118,28 @@ Both mouse buttons are mainly used for these tasks:
 
 ### Specific controls
 
-When pressing `Ctrl + Left`, a new transition node is created.
-When pressing `Ctrl + Right`, a new place node is created.
+When pressing `Shift + Left`, a new transition node is created.
+When pressing `Shift + Right`, a new place node is created.
 
 When clicking a node, it will be selected. Selected nodes can be moved around.
 When clicking at some other node or at empty space, the selected nodes will be deselected.
 
-When `Shift` is pressed while clicking a node, it will be selected additionally.
+When `Ctrl` is pressed while clicking a node, it will be selected additionally.
+When the node is already selected, it will be deselected.
 When a new node is created while holding `Shift`, the previously selected nodes won't be deselected.
+When holding `Shift` while moving a node, other nodes won't be deselected.
 
-When clicking `Alt + Left` above a node, it will be removed from the currently selected bides.
-
-When clicking a node with `Ctrl + Left`, it will be duplicated. Both nodes will use the same input and output connections.
+When moving a node with `Shift + Left`, it will be duplicated. Both nodes will use the same input and output connections.
+When multiple nodes are selected and also holding `Ctrl`, all the nodes are duplicated.
+When also holding `Alt`, the duplicates will be linked. This means, the new nodes represent the same node they were copied from.
+If nodes are linked can be seen when one of the nodes is selected. They are connected by special lines. Besides all of them always contain the same data.
+This is mainly useful to improve the layout visually, for example when a place or transition is connected to nodes, which are at very different locations.
 
 When clicking a node with `Right` and releasing it above another node, both nodes will be connected.
-If multiple nodes are selected, all will be connected to the last node.
+When multiple nodes are selected and also holding `Ctrl`, all will be connected to the last node.
+When also holding `Alt`, the existing connections will be removed.
 If both nodes are of the same type, a new node of the other type will be inserted between them.
-When also holding `Ctrl`, releasing in empty space will create a new node of the other type there, when releasing on the same node, a bidirectional connecton to a new node will be created.
-
-`Alt + Right` will remove connections between two nodes. If both nodes are of the same type, all connections to all nodes between them will be removed.
+When also holding `Shift`, releasing in empty space will create a new node of the other type there, when releasing on the same node, a bidirectional connecton to a new node will be created.
 
 ### Copying and Pasting
 
