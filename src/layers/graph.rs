@@ -2337,18 +2337,18 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         let node = &self.place_nodes[pid as usize];
                         if node.transforms.len() > 1 {
                             let mut center = Vector2::new(0.0, 0.0);
-                            let mut weight_all = 0.0;
                             for transform in &node.transforms {
-                                let pos = transform.pos - self.view_offset;
-                                let weight = 1.0 + pos.norm_squared();
-                                center += pos / weight;
-                                weight_all += 1.0 / weight;
+                                center += transform.pos;
                             }
-                            center /= weight_all;
+                            center /= node.transforms.len() as f32;
 
                             for transform in &node.transforms {
                                 let pos = transform.pos - self.view_offset;
-                                self.graph_renderer.draw_line(frame, pos, center);
+                                self.graph_renderer.draw_line(
+                                    frame,
+                                    pos,
+                                    center - self.view_offset,
+                                );
                             }
                         }
                     }
@@ -2359,18 +2359,18 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         let node = &self.transition_nodes[tid as usize];
                         if node.transforms.len() > 1 {
                             let mut center = Vector2::new(0.0, 0.0);
-                            let mut weight_all = 0.0;
                             for transform in &node.transforms {
-                                let pos = transform.pos - self.view_offset;
-                                let weight = 1.0 + pos.norm_squared();
-                                center += pos / weight;
-                                weight_all += 1.0 / weight;
+                                center += transform.pos;
                             }
-                            center /= weight_all;
+                            center /= node.transforms.len() as f32;
 
                             for transform in &node.transforms {
                                 let pos = transform.pos - self.view_offset;
-                                self.graph_renderer.draw_line(frame, pos, center);
+                                self.graph_renderer.draw_line(
+                                    frame,
+                                    pos,
+                                    center - self.view_offset,
+                                );
                             }
                         }
                     }
