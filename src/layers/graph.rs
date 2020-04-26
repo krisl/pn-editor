@@ -1835,8 +1835,8 @@ impl GraphEditor {
     }
 
     fn connect_place(&mut self, connect_node: NodeId, new_nodes: &mut Vec<NodeId>) {
-        let selected_pids: Vec<_> = self.selected.pids.keys().cloned().collect();
-        for pid in selected_pids {
+        let mut new_transitions = Vec::new();
+        for (&pid, subindices) in self.selected.pids.iter() {
             if connect_node.kind != NodeKind::Place {
                 if self.modifiers.alt {
                     self.net.safe_mut().disconnect_in(connect_node.index, pid);
@@ -1847,53 +1847,33 @@ impl GraphEditor {
                 }
             } else if pid != connect_node.index || self.modifiers.ctrl {
                 let node = &self.place_nodes[pid as usize];
+                let node_pos: Vector2<f32> =
+                    subindices.iter().map(|&tid| node.transforms[tid].pos).sum();
+                let node_pos = node_pos / subindices.len() as f32;
                 let other = &self.place_nodes[connect_node.index as usize];
-                let new_id = self.net.safe_mut().add_transition();
-                if let Some((node_pos, _)) =
-                    node.transforms.iter().fold(None, |result, transform| {
-                        let new_distance =
-                            (transform.pos - self.relative_mouse_pos()).norm_squared();
-                        if let Some((position, distance)) = result {
-                            if new_distance >= distance {
-                                return Some((position, distance));
-                            }
-                        }
-                        Some((transform.pos, new_distance))
-                    })
-                {
-                    if let Some((other_pos, _)) =
-                        other.transforms.iter().fold(None, |result, transform| {
-                            let new_distance =
-                                (transform.pos - self.relative_mouse_pos()).norm_squared();
-                            if let Some((position, distance)) = result {
-                                if new_distance >= distance {
-                                    return Some((position, distance));
-                                }
-                            }
-                            Some((transform.pos, new_distance))
-                        })
-                    {
-                        let new_pos = node_pos
-                            + (other_pos - node_pos) / 4.0
-                            + (self.relative_mouse_pos() - node_pos) / 4.0;
-                        if let Some(net) = self.net.default_mut() {
-                            net.connect_in(new_id, pid);
-                            net.connect_out(new_id, connect_node.index);
-                            let transition = self.add_transition(new_id, &[new_pos], None);
-                            new_nodes.extend(transition);
-                            return;
-                        }
-                    }
+                let other_pos = other.transforms[connect_node.subindex].pos;
+                let new_pos = node_pos
+                    + (other_pos - node_pos) / 4.0
+                    + (self.relative_mouse_pos() - node_pos) / 4.0;
+                if let Some(net) = self.net.default_mut() {
+                    let new_id = net.add_transition();
+                    net.connect_in(new_id, pid);
+                    net.connect_out(new_id, connect_node.index);
+                    new_transitions.push((new_id, new_pos));
                 }
             } else {
                 new_nodes.push(connect_node);
             }
         }
+        for (new_id, new_pos) in new_transitions {
+            let transition = self.add_transition(new_id, &[new_pos], None);
+            new_nodes.extend(transition);
+        }
     }
 
     fn connect_transition(&mut self, connect_node: NodeId, new_nodes: &mut Vec<NodeId>) {
-        let selected_tids: Vec<_> = self.selected.tids.keys().cloned().collect();
-        for tid in selected_tids {
+        let mut new_places = Vec::new();
+        for (&tid, subindices) in self.selected.tids.iter() {
             if connect_node.kind != NodeKind::Transition {
                 if self.modifiers.alt {
                     if let Some(net) = self.net.default_mut() {
@@ -1904,47 +1884,27 @@ impl GraphEditor {
                 }
             } else if tid != connect_node.index || self.modifiers.ctrl {
                 let node = &self.transition_nodes[tid as usize];
+                let node_pos: Vector2<f32> =
+                    subindices.iter().map(|&tid| node.transforms[tid].pos).sum();
+                let node_pos = node_pos / subindices.len() as f32;
                 let other = &self.transition_nodes[connect_node.index as usize];
-                let new_id = self.net.safe_mut().add_place();
-                if let Some((node_pos, _)) =
-                    node.transforms.iter().fold(None, |result, transform| {
-                        let new_distance =
-                            (transform.pos - self.relative_mouse_pos()).norm_squared();
-                        if let Some((position, distance)) = result {
-                            if new_distance >= distance {
-                                return Some((position, distance));
-                            }
-                        }
-                        Some((transform.pos, new_distance))
-                    })
-                {
-                    if let Some((other_pos, _)) =
-                        other.transforms.iter().fold(None, |result, transform| {
-                            let new_distance =
-                                (transform.pos - self.relative_mouse_pos()).norm_squared();
-                            if let Some((position, distance)) = result {
-                                if new_distance >= distance {
-                                    return Some((position, distance));
-                                }
-                            }
-                            Some((transform.pos, new_distance))
-                        })
-                    {
-                        let new_pos = node_pos
-                            + (other_pos - node_pos) / 4.0
-                            + (self.relative_mouse_pos() - node_pos) / 4.0;
-                        if let Some(net) = self.net.default_mut() {
-                            net.connect_in(connect_node.index, new_id);
-                            net.connect_out(tid, new_id);
-                            let place = self.add_place(new_id, &[new_pos], None);
-                            new_nodes.extend(place);
-                            return;
-                        }
-                    }
+                let other_pos = other.transforms[connect_node.subindex].pos;
+                let new_pos = node_pos
+                    + (other_pos - node_pos) / 4.0
+                    + (self.relative_mouse_pos() - node_pos) / 4.0;
+                if let Some(net) = self.net.default_mut() {
+                    let new_id = net.add_place();
+                    net.connect_in(connect_node.index, new_id);
+                    net.connect_out(tid, new_id);
+                    new_places.push((new_id, new_pos));
                 }
             } else {
                 new_nodes.push(connect_node);
             }
+        }
+        for (new_id, new_pos) in new_places {
+            let place = self.add_place(new_id, &[new_pos], None);
+            new_nodes.extend(place);
         }
     }
 
