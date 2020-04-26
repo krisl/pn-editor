@@ -156,12 +156,19 @@ mod edit_list {
             }
         }
 
-        fn is_empty(&self) -> bool {
+        pub fn is_empty(&self) -> bool {
             self.0.is_empty()
         }
 
         pub fn len(&self) -> usize {
             self.0.len()
+        }
+
+        pub fn is_single(&self) -> bool {
+            if self.len() != 1 {
+                return false;
+            }
+            self.iter().next().unwrap().1.len() == 1
         }
 
         fn clear(&mut self) {
@@ -1328,11 +1335,14 @@ impl GraphEditor {
         self.changes = true;
         let grab_pos = self.relative_mouse_pos();
         let contains_node = self.selected.contains(&node_id);
-        if !contains_node {
-            if !self.modifiers.ctrl {
-                self.selected.clear();
-            }
-            self.selected.add(node_id);
+        if !self.modifiers.ctrl {
+            self.selected.clear();
+        }
+        let is_single = (self.selected.pids.is_single() && self.selected.tids.is_empty())
+            || (self.selected.tids.is_single() && self.selected.pids.is_empty());
+        let single = !is_single && !self.modifiers.ctrl;
+        if !contains_node || !self.modifiers.ctrl {
+            self.selected.add(node_id)
         }
         if self.modifiers.shift && !special {
             struct NodeInfo {
@@ -1514,19 +1524,17 @@ impl GraphEditor {
                 self.selected = new_edit;
             }
         }
-        if self.modifiers.shift || contains_node {
-            use GrabKind::*;
-            let grab_kind = if special {
-                Connect
-            } else {
-                Move(MoveType::Nodes)
-            };
-            self.grab = Some(Grab {
-                pos: grab_pos,
-                kind: grab_kind,
-                moved: !contains_node,
-            });
-        }
+        use GrabKind::*;
+        let grab_kind = if special {
+            Connect
+        } else {
+            Move(MoveType::Nodes)
+        };
+        self.grab = Some(Grab {
+            pos: grab_pos,
+            kind: grab_kind,
+            moved: !contains_node || single,
+        });
     }
 
     fn grab_empty(&mut self, special: bool) {
