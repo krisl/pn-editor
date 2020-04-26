@@ -719,10 +719,10 @@ impl GraphEditor {
                 node.content_cursor = 0;
                 node.content.insert(node.content_line, line);
             } else if let Some(string_searcher) = &mut self.string_searcher {
-                if !self.modifiers.shift {
+                if !self.modifiers.ctrl {
                     self.selected.clear();
                 }
-                if self.modifiers.ctrl {
+                if self.modifiers.shift {
                     for pid in &string_searcher.list.pids {
                         if !self.selected.pids.contains_key(pid) {
                             self.selected.pids.insert(*pid, 0);
@@ -1326,12 +1326,12 @@ impl GraphEditor {
         self.changes = true;
         let grab_pos = self.relative_mouse_pos();
         if !self.selected.contains(&node_id) {
-            if !self.modifiers.shift {
+            if !self.modifiers.ctrl {
                 self.selected.clear();
             }
             self.selected.add(node_id);
         }
-        if self.modifiers.ctrl && !special {
+        if self.modifiers.shift && !special {
             struct NodeInfo {
                 kind: NodeKind,
                 index: u32,
@@ -1505,7 +1505,7 @@ impl GraphEditor {
             for node in new_nodes {
                 new_edit.add(node);
             }
-            if self.modifiers.shift {
+            if self.modifiers.ctrl {
                 self.static_selected = std::mem::replace(&mut self.selected, new_edit);
             } else {
                 self.selected = new_edit;
@@ -1515,7 +1515,7 @@ impl GraphEditor {
             self.selected.remove_node(node_id);
         }
 
-        if self.modifiers.ctrl || self.selected.contains(&node_id) {
+        if self.modifiers.shift || self.selected.contains(&node_id) {
             use GrabKind::*;
             let grab_kind = if special {
                 Connect
@@ -1530,7 +1530,7 @@ impl GraphEditor {
     }
 
     fn grab_empty(&mut self, special: bool) {
-        if self.modifiers.ctrl {
+        if self.modifiers.shift {
             self.changes = true;
             let net = self.net.safe_mut();
             let new_nodes = if special {
@@ -1546,7 +1546,7 @@ impl GraphEditor {
                 let tid = net.add_transition();
                 self.add_transition(tid, &[self.relative_mouse_pos()], None)
             };
-            if !self.modifiers.shift && !self.modifiers.alt {
+            if !self.modifiers.ctrl && !self.modifiers.alt {
                 self.selected.clear();
             }
             if self.modifiers.alt {
@@ -1569,7 +1569,7 @@ impl GraphEditor {
                     GrabKind::Move(MoveType::View)
                 },
             });
-            if !self.modifiers.shift && !special {
+            if !self.modifiers.ctrl && !special {
                 self.selected.clear();
             }
         }
@@ -1846,7 +1846,7 @@ impl GraphEditor {
                         net.connect_in(connect_node.index, pid);
                     }
                 }
-            } else if pid != connect_node.index || self.modifiers.ctrl {
+            } else if pid != connect_node.index || self.modifiers.shift {
                 let node = &self.place_nodes[pid as usize];
                 let node_pos: Vector2<f32> =
                     subindices.iter().map(|&tid| node.transforms[tid].pos).sum();
@@ -1914,7 +1914,7 @@ impl GraphEditor {
         if let Some(connect_node) = self.click_info(self.relative_mouse_pos()) {
             self.connect_place(connect_node, &mut new_nodes);
             self.connect_transition(connect_node, &mut new_nodes);
-        } else if self.modifiers.ctrl {
+        } else if self.modifiers.shift {
             match self.view_mode {
                 ViewMode::Default => {
                     if self.selected.pids.len() > 0 {
@@ -2002,7 +2002,7 @@ impl GraphEditor {
         for node in new_nodes {
             new_edit.add(node);
         }
-        if self.modifiers.shift {
+        if self.modifiers.ctrl {
             self.static_selected = std::mem::replace(&mut self.selected, new_edit);
         } else {
             self.selected = new_edit;
