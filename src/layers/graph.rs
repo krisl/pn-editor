@@ -231,9 +231,11 @@ mod edit_list {
 
 use edit_list::{EditList, NodeId, NodeKind, SelectionList};
 
+#[derive(PartialEq)]
 struct Grab {
     kind: GrabKind,
     pos: Vector2<f32>,
+    moved: bool,
 }
 
 #[derive(PartialEq)]
@@ -1325,7 +1327,8 @@ impl GraphEditor {
     fn grab_node(&mut self, node_id: NodeId, special: bool) {
         self.changes = true;
         let grab_pos = self.relative_mouse_pos();
-        if !self.selected.contains(&node_id) {
+        let contains_node = self.selected.contains(&node_id);
+        if !contains_node {
             if !self.modifiers.ctrl {
                 self.selected.clear();
             }
@@ -1511,11 +1514,7 @@ impl GraphEditor {
                 self.selected = new_edit;
             }
         }
-        if self.modifiers.alt && !special {
-            self.selected.remove_node(node_id);
-        }
-
-        if self.modifiers.shift || self.selected.contains(&node_id) {
+        if self.modifiers.shift || contains_node {
             use GrabKind::*;
             let grab_kind = if special {
                 Connect
@@ -1525,6 +1524,7 @@ impl GraphEditor {
             self.grab = Some(Grab {
                 pos: grab_pos,
                 kind: grab_kind,
+                moved: !contains_node,
             });
         }
     }
@@ -1546,20 +1546,17 @@ impl GraphEditor {
                 let tid = net.add_transition();
                 self.add_transition(tid, &[self.relative_mouse_pos()], None)
             };
-            if !self.modifiers.ctrl && !self.modifiers.alt {
+            if !self.modifiers.ctrl {
                 self.selected.clear();
             }
-            if self.modifiers.alt {
-                self.grab = None
-            } else {
-                for node in new_nodes {
-                    self.selected.add(node);
-                }
-                self.grab = Some(Grab {
-                    pos: self.relative_mouse_pos(),
-                    kind: GrabKind::Move(MoveType::Nodes),
-                });
+            for node in new_nodes {
+                self.selected.add(node);
             }
+            self.grab = Some(Grab {
+                pos: self.relative_mouse_pos(),
+                kind: GrabKind::Move(MoveType::Nodes),
+                moved: true,
+            });
         } else {
             self.grab = Some(Grab {
                 pos: self.relative_mouse_pos(),
@@ -1568,6 +1565,7 @@ impl GraphEditor {
                 } else {
                     GrabKind::Move(MoveType::View)
                 },
+                moved: true,
             });
             if !self.modifiers.ctrl && !special {
                 self.selected.clear();
@@ -2238,6 +2236,19 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             &mut self.static_selected,
                             SelectionList::new(),
                         ));
+
+                        if let Some(Grab {
+                            kind: GrabKind::Move(MoveType::Nodes),
+                            moved: false,
+                            ..
+                        }) = self.grab
+                        {
+                            let click_pos = self.relative_mouse_pos();
+                            if let Some(node_id) = self.click_info(click_pos) {
+                                self.selected.remove_node(node_id);
+                            }
+                        }
+
                         if *button == MouseButton::Right {
                             if let Some(Grab { kind, .. }) = self.grab {
                                 match kind {
@@ -2309,6 +2320,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                     }
 
                     MouseMove { x, y } => {
+                        if let Some(Grab { moved, .. }) = &mut self.grab {
+                            *moved = true;
+                        }
+
                         self.mouse_pos = Vector2::new(*x, *y);
                         Change::none()
                     }
@@ -2471,6 +2486,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 if let Some(Grab {
                     pos: grab_pos,
                     kind: grab_kind,
+                    ..
                 }) = self.grab
                 {
                     if grab_kind == GrabKind::Select {
@@ -2734,6 +2750,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 if let Some(Grab {
                     pos: grab_pos,
                     kind: GrabKind::Move(move_type),
+                    ..
                 }) = &mut self.grab
                 {
                     let accvec: Vector2<f32> = relative_mouse_pos - *grab_pos;
