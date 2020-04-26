@@ -267,6 +267,25 @@ impl GraphRenderer {
         }
     }
 
+    pub fn draw_line(&mut self, frame: &nanovg::Frame, from: Vector2<f32>, to: Vector2<f32>) {
+        let from = from / self.zoom;
+        let to = to / self.zoom;
+        frame.path(
+            |path| {
+                path.move_to((from.x, from.y));
+                path.line_to((to.x, to.y));
+                path.stroke(
+                    Color::new(1.0, 0.5, 0.5, 0.5),
+                    StrokeOptions {
+                        width: 4.0,
+                        ..Default::default()
+                    },
+                );
+            },
+            Default::default(),
+        );
+    }
+
     pub fn draw_arrow(
         &mut self,
         frame: &nanovg::Frame,

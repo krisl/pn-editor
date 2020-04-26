@@ -2373,6 +2373,50 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 default_font,
             }) => {
                 if self.view_mode != ViewMode::Actions {
+                    for &pid in self.selected.pids.keys() {
+                        let node = &self.place_nodes[pid as usize];
+                        if node.transforms.len() > 1 {
+                            let mut center = Vector2::new(0.0, 0.0);
+                            let mut weight_all = 0.0;
+                            for transform in &node.transforms {
+                                let pos = transform.pos - self.view_offset;
+                                let weight = 1.0 + pos.norm_squared();
+                                center += pos / weight;
+                                weight_all += 1.0 / weight;
+                            }
+                            center /= weight_all;
+
+                            for transform in &node.transforms {
+                                let pos = transform.pos - self.view_offset;
+                                self.graph_renderer.draw_line(frame, pos, center);
+                            }
+                        }
+                    }
+                }
+
+                if self.view_mode != ViewMode::State {
+                    for &tid in self.selected.tids.keys() {
+                        let node = &self.transition_nodes[tid as usize];
+                        if node.transforms.len() > 1 {
+                            let mut center = Vector2::new(0.0, 0.0);
+                            let mut weight_all = 0.0;
+                            for transform in &node.transforms {
+                                let pos = transform.pos - self.view_offset;
+                                let weight = 1.0 + pos.norm_squared();
+                                center += pos / weight;
+                                weight_all += 1.0 / weight;
+                            }
+                            center /= weight_all;
+
+                            for transform in &node.transforms {
+                                let pos = transform.pos - self.view_offset;
+                                self.graph_renderer.draw_line(frame, pos, center);
+                            }
+                        }
+                    }
+                }
+
+                if self.view_mode != ViewMode::Actions {
                     for (index, node) in self.place_nodes.iter().enumerate() {
                         let show_cursor = self.selected.pids.contains_key(&(index as u32))
                             && (!self.text_content_shown || self.selected.tids.len() != 1);
@@ -2614,14 +2658,24 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
 
                         for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
                             for tid in place.next() {
-                                for (transform, next_transform) in iproduct!(
+                                if let Some((pos, next_pos, _)) = iproduct!(
                                     &node.transforms,
                                     &self.transition_nodes[*tid as usize].transforms
-                                ) {
+                                )
+                                .fold(None, |result, (transform, next_transform)| {
+                                    let new_distance =
+                                        (next_transform.pos - transform.pos).norm_squared();
+                                    if let Some((_, _, distance)) = result {
+                                        if new_distance >= distance {
+                                            return result;
+                                        }
+                                    }
+                                    Some((transform.pos, next_transform.pos, new_distance))
+                                }) {
                                     self.graph_renderer.draw_arrow(
                                         frame,
-                                        transform.pos - self.view_offset,
-                                        next_transform.pos - self.view_offset,
+                                        pos - self.view_offset,
+                                        next_pos - self.view_offset,
                                         true,
                                         false,
                                         false,
@@ -2630,14 +2684,24 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             }
 
                             for tid in place.prev() {
-                                for (transform, prev_transform) in iproduct!(
+                                if let Some((pos, prev_pos, _)) = iproduct!(
                                     &node.transforms,
                                     &self.transition_nodes[*tid as usize].transforms
-                                ) {
+                                )
+                                .fold(None, |result, (transform, prev_transform)| {
+                                    let new_distance =
+                                        (prev_transform.pos - transform.pos).norm_squared();
+                                    if let Some((_, _, distance)) = result {
+                                        if new_distance >= distance {
+                                            return result;
+                                        }
+                                    }
+                                    Some((transform.pos, prev_transform.pos, new_distance))
+                                }) {
                                     self.graph_renderer.draw_arrow(
                                         frame,
-                                        prev_transform.pos - self.view_offset,
-                                        transform.pos - self.view_offset,
+                                        prev_pos - self.view_offset,
+                                        pos - self.view_offset,
                                         false,
                                         false,
                                         false,
