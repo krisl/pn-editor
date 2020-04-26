@@ -1255,68 +1255,66 @@ impl GraphEditor {
         self.changes = true;
         let mut lines = data.lines();
         let kind = lines.next()?;
-        match kind.trim_end() {
-            "Petri Net:" => {
-                let mut new_nodes = Vec::new();
-                if let Ok(place_count) = lines.next()?.parse::<u32>() {
-                    let mut new_places = HashMap::new();
-                    for i in 0..place_count {
-                        let name = lines.next()?;
-                        let mut pos_line = lines.next()?.split_whitespace();
-                        if let (Ok(offset_x), Ok(offset_y), Ok(count)) = (
-                            pos_line.next()?.parse::<f32>(),
-                            pos_line.next()?.parse::<f32>(),
-                            pos_line.next()?.parse::<u32>(),
-                        ) {
-                            let offset = Vector2::new(offset_x, offset_y);
-                            let pos = self.relative_mouse_pos() + offset;
-                            let index = self.net.safe_mut().add_place();
-                            self.net.safe_mut().start(index, count);
-                            let nodes = self.add_place(index, &[pos], None);
-                            new_places.insert(i, index);
-                            self.place_nodes[index as usize].name = name.chars().collect();
-                            new_nodes.extend(nodes);
-                        }
-                    }
-                    if let Ok(transition_count) = lines.next()?.parse::<u32>() {
-                        for _i in 0..transition_count {
-                            let name = lines.next()?;
-                            let mut pos_line = lines.next()?.split_whitespace();
-                            let ins: Vec<u32> = lines
-                                .next()?
-                                .split_whitespace()
-                                .map(|index| new_places[&index.parse::<u32>().unwrap()])
-                                .collect();
-                            let outs = lines
-                                .next()?
-                                .split_whitespace()
-                                .map(|index| new_places[&index.parse::<u32>().unwrap()]);
-                            if let (Ok(offset_x), Ok(offset_y)) = (
-                                pos_line.next()?.parse::<f32>(),
-                                pos_line.next()?.parse::<f32>(),
-                            ) {
-                                let offset = Vector2::new(offset_x, offset_y);
-                                let pos = self.relative_mouse_pos() + offset;
-                                let net = &mut self.net.safe_mut();
-                                let index = net.add_connected_transition(&ins[..]);
-                                for out in outs {
-                                    net.connect_out(index, out);
-                                }
-                                let nodes = self.add_transition(index, &[pos], None);
-                                self.transition_nodes[index as usize].name = name.chars().collect();
-                                new_nodes.extend(nodes);
-                            }
-                        }
-                    }
-                }
-                if !self.modifiers.shift {
-                    self.selected.clear();
-                }
-                for node in new_nodes {
-                    self.selected.add(node);
+        if kind.trim_end() != "Petri Net:" {
+            return None;
+        }
+        let mut new_nodes = Vec::new();
+        if let Ok(place_count) = lines.next()?.parse::<u32>() {
+            let mut new_places = HashMap::new();
+            for i in 0..place_count {
+                let name = lines.next()?;
+                let mut pos_line = lines.next()?.split_whitespace();
+                if let (Ok(offset_x), Ok(offset_y), Ok(count)) = (
+                    pos_line.next()?.parse::<f32>(),
+                    pos_line.next()?.parse::<f32>(),
+                    pos_line.next()?.parse::<u32>(),
+                ) {
+                    let offset = Vector2::new(offset_x, offset_y);
+                    let pos = self.relative_mouse_pos() + offset;
+                    let index = self.net.safe_mut().add_place();
+                    self.net.safe_mut().start(index, count);
+                    let nodes = self.add_place(index, &[pos], None);
+                    new_places.insert(i, index);
+                    self.place_nodes[index as usize].name = name.chars().collect();
+                    new_nodes.extend(nodes);
                 }
             }
-            _ => (),
+            if let Ok(transition_count) = lines.next()?.parse::<u32>() {
+                for _i in 0..transition_count {
+                    let name = lines.next()?;
+                    let mut pos_line = lines.next()?.split_whitespace();
+                    let ins: Vec<u32> = lines
+                        .next()?
+                        .split_whitespace()
+                        .map(|index| new_places[&index.parse::<u32>().unwrap()])
+                        .collect();
+                    let outs = lines
+                        .next()?
+                        .split_whitespace()
+                        .map(|index| new_places[&index.parse::<u32>().unwrap()]);
+                    if let (Ok(offset_x), Ok(offset_y)) = (
+                        pos_line.next()?.parse::<f32>(),
+                        pos_line.next()?.parse::<f32>(),
+                    ) {
+                        let offset = Vector2::new(offset_x, offset_y);
+                        let pos = self.relative_mouse_pos() + offset;
+                        let net = &mut self.net.safe_mut();
+                        let index = net.add_connected_transition(&ins[..]);
+                        for out in outs {
+                            net.connect_out(index, out);
+                        }
+                        let nodes = self.add_transition(index, &[pos], None);
+                        self.transition_nodes[index as usize].name = name.chars().collect();
+                        new_nodes.extend(nodes);
+                    }
+                }
+            }
+        }
+        if !self.modifiers.shift {
+            self.selected.clear();
+        }
+        for node in new_nodes {
+            self.selected.add(node);
         }
         Some(())
     }
