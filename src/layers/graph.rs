@@ -174,12 +174,6 @@ mod edit_list {
         fn clear(&mut self) {
             self.0.clear()
         }
-
-        fn merge(&mut self, other: SelectionMap) {
-            for (key, value) in other.0 {
-                self.0.insert(key, value);
-            }
-        }
     }
 
     pub struct SelectionList {
@@ -226,12 +220,6 @@ mod edit_list {
                 Place => self.pids.remove(&node.index, &node.subindex),
                 Transition => self.tids.remove(&node.index, &node.subindex),
             }
-        }
-
-        pub fn merge(&mut self, other: SelectionList) {
-            let SelectionList { pids, tids } = other;
-            self.pids.merge(pids);
-            self.tids.merge(tids);
         }
     }
 }
@@ -290,7 +278,6 @@ pub struct GraphEditor {
     text_content_shown: bool,
     window_size: Vector2<f32>,
     selected: SelectionList,
-    static_selected: SelectionList,
     grab: Option<Grab>,
     modifiers: Modifiers,
     pull: bool,
@@ -321,7 +308,6 @@ impl GraphEditor {
             text_content_shown: false,
             window_size: Vector2::new(W as f32, H as f32),
             selected: SelectionList::new(),
-            static_selected: SelectionList::new(),
             grab: None,
             modifiers: Modifiers {
                 shift: false,
@@ -1518,11 +1504,7 @@ impl GraphEditor {
             for node in new_nodes {
                 new_edit.add(node);
             }
-            if self.modifiers.ctrl {
-                self.static_selected = std::mem::replace(&mut self.selected, new_edit);
-            } else {
-                self.selected = new_edit;
-            }
+            self.selected = new_edit;
         }
         use GrabKind::*;
         let grab_kind = if special {
@@ -2008,11 +1990,7 @@ impl GraphEditor {
         for node in new_nodes {
             new_edit.add(node);
         }
-        if self.modifiers.ctrl {
-            self.static_selected = std::mem::replace(&mut self.selected, new_edit);
-        } else {
-            self.selected = new_edit;
-        }
+        self.selected = new_edit;
     }
 }
 
@@ -2239,11 +2217,6 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         ..
                     } => {
                         self.modifiers = *modifiers;
-
-                        self.selected.merge(std::mem::replace(
-                            &mut self.static_selected,
-                            SelectionList::new(),
-                        ));
 
                         if let Some(Grab {
                             kind: GrabKind::Move(MoveType::Nodes),
