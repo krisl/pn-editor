@@ -1661,20 +1661,25 @@ impl GraphEditor {
         }
     }
 
-    fn move_cursor_border(&mut self, end: bool) {
+    fn move_cursor_border(&mut self, end: bool, all_lines: bool) {
         if self.text_content_shown && self.selected.tids.len() == 1 {
             let node =
                 &mut self.transition_nodes[*self.selected.tids.keys().next().unwrap() as usize];
+
             if end {
-                let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
-                if node.content.len() > line_count {
-                    node.content_offset = node.content.len() - 1 - line_count;
+                if all_lines {
+                    let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
+                    if node.content.len() > line_count {
+                        node.content_offset = node.content.len() - 1 - line_count;
+                    }
+                    node.content_line = node.content.len() - 1;
                 }
-                node.content_line = node.content.len() - 1;
                 node.content_cursor = node.content[node.content_line].len();
             } else {
-                node.content_offset = 0;
-                node.content_line = 0;
+                if all_lines {
+                    node.content_offset = 0;
+                    node.content_line = 0;
+                }
                 node.content_cursor = 0;
             }
         } else if let Some(string_searcher) = &mut self.string_searcher {
@@ -1932,8 +1937,8 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             Down => self.move_line(true),
                             PageUp => self.move_page(false),
                             PageDown => self.move_page(true),
-                            Home => self.move_cursor_border(false),
-                            End => self.move_cursor_border(true),
+                            Home => self.move_cursor_border(false, self.modifiers.ctrl),
+                            End => self.move_cursor_border(true, self.modifiers.ctrl),
                             Tab => {
                                 if let Some(string_searcher) = &mut self.string_searcher {
                                     if let Some(index) = &mut string_searcher.index {
