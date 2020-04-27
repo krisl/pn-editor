@@ -514,7 +514,7 @@ impl GraphRenderer {
         let (x, y) = (32.0 + self.width / 2.0, 32.0);
         let (w, h) = (self.width / 2.0 - 64.0, self.height - 64.0);
 
-        let line_count = (self.height / HSIZE * 2.0) as usize - 4;
+        let line_count = (self.height / HSIZE * 2.0) as usize - 5;
 
         let mut current_line = 0;
         for (i, next_line) in text[text_offset..].iter().enumerate() {
@@ -557,13 +557,9 @@ impl GraphRenderer {
                     index += 1;
                 }
                 current_line += 1;
-                if current_line > line_count {
+                if current_line >= line_count {
                     break;
                 }
-            }
-
-            if current_line > line_count {
-                break;
             }
 
             if empty {
@@ -580,6 +576,10 @@ impl GraphRenderer {
                     );
                 }
                 current_line += 1;
+            }
+
+            if current_line >= line_count {
+                break;
             }
         }
     }
