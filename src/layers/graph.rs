@@ -2512,13 +2512,12 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             && (!self.text_content_shown || self.selected.tids.len() != 1);
 
                         for (subindex, transform) in node.transforms.iter().enumerate() {
-                            let name: String = node.name.iter().collect();
                             let count = self.token_count(index);
                             self.graph_renderer.draw_place(
                                 frame,
                                 transform.pos - self.view_offset,
                                 default_font,
-                                &name,
+                                &node.name,
                                 node.name_cursor,
                                 show_cursor,
                                 count,
@@ -2551,7 +2550,6 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
 
                 if self.view_mode != ViewMode::State {
                     for (index, node) in self.transition_nodes.iter().enumerate() {
-                        let name: String = node.name.iter().collect();
                         let (forward, backwards) = if let Some(_) = self.net.simulated() {
                             let info = &self.state_infos[self.simulation];
                             info.callables[index]
@@ -2565,7 +2563,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 frame,
                                 transform.pos - self.view_offset,
                                 default_font,
-                                &name,
+                                &node.name,
                                 node.name_cursor,
                                 show_cursor,
                                 self.selected.tids.contains(&(index as u32), &subindex),

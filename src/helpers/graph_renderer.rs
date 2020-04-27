@@ -36,7 +36,7 @@ impl GraphRenderer {
         frame: &nanovg::Frame,
         pos: Vector2<f32>,
         font: &nanovg::Font<'_>,
-        name: &String,
+        name: &Vec<char>,
         name_cursor: usize,
         show_cursor: bool,
         count: u32,
@@ -99,8 +99,9 @@ impl GraphRenderer {
 
         frame.text(*font, (pos.x, pos.y), count.to_string(), options);
         let mut index = 0;
+        let name_string: String = name.iter().collect();
         for (i, line) in frame
-            .text_break_lines(*font, name, WSIZE / self.zoom, options)
+            .text_break_lines(*font, &name_string, WSIZE / self.zoom, options)
             .enumerate()
         {
             let (x, y) = (
@@ -133,19 +134,23 @@ impl GraphRenderer {
                         );
                         break;
                     }
-
                     index += 1;
                 }
-                if index == name_cursor {
-                    frame.path(
-                        |path| {
-                            path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
-                            path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
-                        },
-                        Default::default(),
-                    );
+                let end_line_index = index;
+                while index < name.len() && name[index] == ' ' {
+                    index += 1;
                 }
-                index += 1;
+                if end_line_index == name_cursor {
+                    if index == name.len() || end_line_index != index {
+                        frame.path(
+                            |path| {
+                                path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
+                                path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                            },
+                            Default::default(),
+                        );
+                    }
+                }
             }
         }
     }
@@ -155,7 +160,7 @@ impl GraphRenderer {
         frame: &nanovg::Frame,
         pos: Vector2<f32>,
         font: &nanovg::Font<'_>,
-        name: &String,
+        name: &Vec<char>,
         name_cursor: usize,
         show_cursor: bool,
         marked: bool,
@@ -224,10 +229,11 @@ impl GraphRenderer {
             size: HSIZE / 2.0 / self.zoom,
             ..Default::default()
         };
+        let name_string: String = name.iter().collect();
         let count = frame
-            .text_break_lines(*font, &name, WSIZE / self.zoom, options)
+            .text_break_lines(*font, &name_string, WSIZE / self.zoom, options)
             .count();
-        let text_lines = frame.text_break_lines(*font, &name, WSIZE / self.zoom, options);
+        let text_lines = frame.text_break_lines(*font, &name_string, WSIZE / self.zoom, options);
         for (i, line) in text_lines.enumerate() {
             let (x, y) = (
                 pos.x - line.width / 2.0,
@@ -250,19 +256,23 @@ impl GraphRenderer {
                         );
                         break;
                     }
-
                     index += 1;
                 }
-                if index == name_cursor {
-                    frame.path(
-                        |path| {
-                            path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
-                            path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
-                        },
-                        Default::default(),
-                    );
+                let end_line_index = index;
+                while index < name.len() && name[index] == ' ' {
+                    index += 1;
                 }
-                index += 1;
+                if end_line_index == name_cursor {
+                    if index == name.len() || end_line_index != index {
+                        frame.path(
+                            |path| {
+                                path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
+                                path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                            },
+                            Default::default(),
+                        );
+                    }
+                }
             }
         }
     }
@@ -518,13 +528,12 @@ impl GraphRenderer {
 
         let mut current_line = 0;
         for (i, next_line) in text[text_offset..].iter().enumerate() {
-            let next_line: String = next_line.iter().collect();
+            let next_line_string: String = next_line.iter().collect();
+            let lines = frame.text_break_lines(*font, next_line_string, w, options);
             let mut index = 0;
-            let lines = frame.text_break_lines(*font, next_line, w, options);
             let mut empty = true;
             for line in lines {
                 empty = false;
-
                 let (x, y) = (x, y + HSIZE / 2.0 * current_line as f32);
 
                 frame.text(*font, (x, y), &line.text, options);
@@ -545,16 +554,21 @@ impl GraphRenderer {
                         }
                         index += 1;
                     }
-                    if index == text_cursor {
-                        frame.path(
-                            |path| {
-                                path.rect((x + line.width, y), (1.0, HSIZE / 2.0));
-                                path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
-                            },
-                            Default::default(),
-                        );
+                    let end_line_index = index;
+                    while index < next_line.len() && next_line[index] == ' ' {
+                        index += 1;
                     }
-                    index += 1;
+                    if end_line_index == text_cursor {
+                        if index == next_line.len() || end_line_index != index {
+                            frame.path(
+                                |path| {
+                                    path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
+                                    path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                                },
+                                Default::default(),
+                            );
+                        }
+                    }
                 }
                 current_line += 1;
                 if current_line >= line_count {
