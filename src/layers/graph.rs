@@ -690,6 +690,7 @@ impl GraphEditor {
                 }
             }
         }
+        self.selected.clear()
     }
 
     fn text_input(&mut self, character: char) {
