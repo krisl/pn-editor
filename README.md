@@ -108,8 +108,8 @@ For example for restricted structures, you might want to use a finite automata o
 ### General controls
 
 While editing, the keys `Shift`, `Ctrl` and `Alt` basically have the following meaning:
-* `Ctrl`: Select multiple objects
-* `Shift`: Create objects
+* `Shift`: Select multiple objects
+* `Ctrl`: Create objects
 * `Alt`: Special controls and edit mode
 
 Both mouse buttons are mainly used for these tasks:
@@ -118,8 +118,8 @@ Both mouse buttons are mainly used for these tasks:
 
 ### Specific controls
 
-When pressing `Shift + Left`, a new transition node is created.
-When pressing `Shift + Right`, a new place node is created.
+When pressing `Ctrl + Left`, a new transition node is created.
+When pressing `Ctrl + Right`, a new place node is created.
 
 When clicking a node, it will be selected. Selected nodes can be moved around.
 When clicking at some other node or at empty space, the selected nodes will be deselected.
