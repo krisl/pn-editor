@@ -758,10 +758,10 @@ impl GraphEditor {
                 node.content_cursor = 0;
                 node.content.insert(node.content_line, line);
             } else if let Some(string_searcher) = &mut self.string_searcher {
-                if !self.modifiers.ctrl {
+                if !self.modifiers.shift {
                     self.selected.clear();
                 }
-                if self.modifiers.shift {
+                if self.modifiers.ctrl {
                     for pid in &string_searcher.list.pids {
                         if !self.selected.pids.contains_key(pid) {
                             self.selected.pids.insert(*pid, 0);
@@ -1365,12 +1365,12 @@ impl GraphEditor {
         self.changes = true;
         let grab_pos = self.relative_mouse_pos();
         let contains_node = self.selected.contains(&node_id);
-        if !self.modifiers.ctrl {
+        if !self.modifiers.shift {
             self.selected.clear();
         }
         let is_single = (self.selected.pids.is_single() && self.selected.tids.is_empty())
             || (self.selected.tids.is_single() && self.selected.pids.is_empty());
-        if !contains_node || !self.modifiers.ctrl {
+        if !contains_node || !self.modifiers.shift {
             self.selected.add(node_id)
         }
         use GrabKind::*;
@@ -1383,9 +1383,9 @@ impl GraphEditor {
             pos: grab_pos,
             kind: grab_kind,
             moved: false,
-            deselect: (is_single || self.modifiers.ctrl) && contains_node,
-            duplicate: if !special && (self.modifiers.shift || self.modifiers.alt) {
-                Some(if self.modifiers.shift {
+            deselect: (is_single || self.modifiers.shift) && contains_node,
+            duplicate: if !special && (self.modifiers.ctrl || self.modifiers.alt) {
+                Some(if self.modifiers.ctrl {
                     DuplicationType::New
                 } else {
                     DuplicationType::Linked
@@ -1397,7 +1397,7 @@ impl GraphEditor {
     }
 
     fn grab_empty(&mut self, special: bool) {
-        if self.modifiers.shift {
+        if self.modifiers.ctrl {
             self.changes = true;
             let net = self.net.safe_mut();
             let new_nodes = if special {
@@ -1413,7 +1413,7 @@ impl GraphEditor {
                 let tid = net.add_transition();
                 self.add_transition(tid, &[self.relative_mouse_pos()], None)
             };
-            if !self.modifiers.ctrl {
+            if !self.modifiers.shift {
                 self.selected.clear();
             }
             for node in new_nodes {
@@ -1438,7 +1438,7 @@ impl GraphEditor {
                 deselect: false,
                 duplicate: None,
             });
-            if !self.modifiers.ctrl && !special {
+            if !self.modifiers.shift && !special {
                 self.selected.clear();
             }
         }
@@ -1788,7 +1788,7 @@ impl GraphEditor {
         if let Some(connect_node) = self.click_info(self.relative_mouse_pos()) {
             self.connect_place(connect_node, &mut new_nodes);
             self.connect_transition(connect_node, &mut new_nodes);
-        } else if self.modifiers.shift {
+        } else if self.modifiers.ctrl {
             match self.view_mode {
                 ViewMode::Default => {
                     if self.selected.pids.len() > 0 {
