@@ -392,7 +392,7 @@ impl GraphEditor {
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;
         self.selected = SelectionList::new();
-        self.view_offset = Vector2::new(0.0, 0.0) + self.window_size / 2.0 * self.zoom;
+        self.view_offset = Vector2::new(0.0, 0.0);
 
         self.simulation = 0;
         self.changes = false;
@@ -1129,14 +1129,10 @@ impl GraphEditor {
                         if first.is_nan() {
                             for _i in 0..count {
                                 let _failed = layout.read(&mut buffer);
-                                let mut pos = unsafe { std::mem::transmute(buffer) };
-                                pos += self.window_size / 2.0;
-                                node.positions.push(pos);
+                                node.positions.push(unsafe { std::mem::transmute(buffer) });
                             }
                         } else {
-                            let mut pos = unsafe { std::mem::transmute(buffer) };
-                            pos += self.window_size / 2.0;
-                            node.positions.push(pos);
+                            node.positions.push(unsafe { std::mem::transmute(buffer) });
                         }
                     } else {
                         node.positions.clear();
@@ -1152,14 +1148,10 @@ impl GraphEditor {
                         if first.is_nan() {
                             for _i in 0..count {
                                 let _failed = layout.read(&mut buffer);
-                                let mut pos = unsafe { std::mem::transmute(buffer) };
-                                pos += self.window_size / 2.0;
-                                node.positions.push(pos);
+                                node.positions.push(unsafe { std::mem::transmute(buffer) });
                             }
                         } else {
-                            let mut pos = unsafe { std::mem::transmute(buffer) };
-                            pos += self.window_size / 2.0;
-                            node.positions.push(pos);
+                            node.positions.push(unsafe { std::mem::transmute(buffer) });
                         }
                     } else {
                         node.positions.clear();
