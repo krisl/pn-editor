@@ -2834,10 +2834,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 if let Some(string_searcher) = &self.string_searcher {
                     if let Some(index) = string_searcher.index {
                         use NodeKind::*;
-                        let view_center = Vector2::new(
-                            self.window_size.x / 2.0 * self.zoom,
-                            self.window_size.y / 2.0 * self.zoom,
-                        ) + self.view_offset;
+                        let view_center = self.view_offset + self.window_size / 2.0 * self.zoom;
                         if let Some(goal_pos) = match index.kind {
                             Place => {
                                 let id = index.index;
