@@ -23,9 +23,7 @@ fn main() {
     let mut args = std::env::args();
     args.next();
     if let Some(arg) = args.next() {
-        graph_editor.net_path = ending_less_path(arg);
-        graph_editor.save_path = true;
-        graph_editor.load_net();
+        graph_editor.load_net(arg);
     }
     let layers: Vec<Box<Layer>> = vec![Box::new(graph_editor)];
 

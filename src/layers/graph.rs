@@ -1088,15 +1088,16 @@ impl GraphEditor {
         self.pull = false;
     }
 
-    pub fn load_net(&mut self) {
-        let pns = format!("{}.pns", self.net_path);
-        let pnl = format!("{}.pnl", self.net_path);
-        let pnk = format!("{}.pnk", self.net_path);
-        let pnkp = format!("{}.pnkp", self.net_path);
-        let story = format!("{}.story", self.net_path);
+    pub fn load_net(&mut self, path: String) {
+        let pns = format!("{}.pns", path);
+        let pnl = format!("{}.pnl", path);
+        let pnk = format!("{}.pnk", path);
+        let pnkp = format!("{}.pnkp", path);
+        let story = format!("{}.story", path);
 
         if let Some(net) = Net::load(&pns) {
             self.save_path = true;
+            self.net_path = path;
             let mut names = Vec::new();
             if let Ok(file) = File::open(pnk) {
                 for line in BufReader::new(file).lines() {
@@ -1151,18 +1152,25 @@ impl GraphEditor {
                     }
                 }
             }
-        }
-        if let Ok(mut layout) = File::open(pnl) {
-            for node in self.transition_nodes.iter_mut() {
-                use std::io::Read;
-                node.transforms.clear();
-                let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
-                let _failed = layout.read(&mut buffer);
-                if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
-                    let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
-                    if first.is_nan() {
-                        for _i in 0..count {
-                            let _failed = layout.read(&mut buffer);
+            if let Ok(mut layout) = File::open(pnl) {
+                for node in self.transition_nodes.iter_mut() {
+                    use std::io::Read;
+                    node.transforms.clear();
+                    let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
+                    let _failed = layout.read(&mut buffer);
+                    if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
+                        let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
+                        if first.is_nan() {
+                            for _i in 0..count {
+                                let _failed = layout.read(&mut buffer);
+                                let mut transform = NodeTransform {
+                                    pos: unsafe { std::mem::transmute(buffer) },
+                                    vel: Vector2::new(0.0, 0.0),
+                                };
+                                transform.pos += self.window_size / 2.0;
+                                node.transforms.push(transform);
+                            }
+                        } else {
                             let mut transform = NodeTransform {
                                 pos: unsafe { std::mem::transmute(buffer) },
                                 vel: Vector2::new(0.0, 0.0),
@@ -1171,27 +1179,27 @@ impl GraphEditor {
                             node.transforms.push(transform);
                         }
                     } else {
-                        let mut transform = NodeTransform {
-                            pos: unsafe { std::mem::transmute(buffer) },
-                            vel: Vector2::new(0.0, 0.0),
-                        };
-                        transform.pos += self.window_size / 2.0;
-                        node.transforms.push(transform);
+                        node.transforms.clear();
                     }
-                } else {
-                    node.transforms.clear();
                 }
-            }
-            for node in self.place_nodes.iter_mut() {
-                use std::io::Read;
-                node.transforms.clear();
-                let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
-                let _failed = layout.read(&mut buffer);
-                if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
-                    let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
-                    if first.is_nan() {
-                        for _i in 0..count {
-                            let _failed = layout.read(&mut buffer);
+                for node in self.place_nodes.iter_mut() {
+                    use std::io::Read;
+                    node.transforms.clear();
+                    let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
+                    let _failed = layout.read(&mut buffer);
+                    if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
+                        let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
+                        if first.is_nan() {
+                            for _i in 0..count {
+                                let _failed = layout.read(&mut buffer);
+                                let mut transform = NodeTransform {
+                                    pos: unsafe { std::mem::transmute(buffer) },
+                                    vel: Vector2::new(0.0, 0.0),
+                                };
+                                transform.pos += self.window_size / 2.0;
+                                node.transforms.push(transform);
+                            }
+                        } else {
                             let mut transform = NodeTransform {
                                 pos: unsafe { std::mem::transmute(buffer) },
                                 vel: Vector2::new(0.0, 0.0),
@@ -1200,15 +1208,8 @@ impl GraphEditor {
                             node.transforms.push(transform);
                         }
                     } else {
-                        let mut transform = NodeTransform {
-                            pos: unsafe { std::mem::transmute(buffer) },
-                            vel: Vector2::new(0.0, 0.0),
-                        };
-                        transform.pos += self.window_size / 2.0;
-                        node.transforms.push(transform);
+                        node.transforms.clear();
                     }
-                } else {
-                    node.transforms.clear();
                 }
             }
         }
@@ -1223,11 +1224,12 @@ impl GraphEditor {
                 &info.state_path,
                 Some((&["*.pni"], "Petri net interactive files")),
             ) {
-                info.state_path = ending_less_path(path);
-                let pni = format!("{}.pni", info.state_path);
+                let path = ending_less_path(path);
+                let pni = format!("{}.pni", path);
                 if let Some(net) = self.net.simulated_mut() {
                     if let Some(_) = net.load_state(&pni) {
                         info.save_path = true;
+                        info.state_path = path;
                         self.simulation = net.states.len() - 1;
                     }
                 }
@@ -1248,8 +1250,7 @@ impl GraphEditor {
                 "Petri net files",
             )),
         ) {
-            self.net_path = ending_less_path(path);
-            self.load_net()
+            self.load_net(ending_less_path(path))
         }
     }
 
