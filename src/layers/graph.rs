@@ -333,10 +333,10 @@ impl GraphEditor {
 
     fn is_inside(&self, pos: Vector2<f32>, size: Vector2<f32>) -> bool {
         let pos = pos - self.view_offset;
-        pos.x + size.x / 2.0 > 0.0
-            && pos.x - size.x / 2.0 < self.window_size.x * self.zoom
-            && pos.y + size.y / 2.0 > 0.0
-            && pos.y - size.y / 2.0 < self.window_size.y * self.zoom
+        pos.x + size.x / 2.0 > -self.window_size.x * self.zoom / 2.0
+            && pos.x - size.x / 2.0 < self.window_size.x * self.zoom / 2.0
+            && pos.y + size.y / 2.0 > -self.window_size.y * self.zoom / 2.0
+            && pos.y - size.y / 2.0 < self.window_size.y * self.zoom / 2.0
     }
 
     fn reset<Net: SafeNet, T: IntoIterator<Item = String>, U: IntoIterator<Item = String>>(
@@ -394,7 +394,7 @@ impl GraphEditor {
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;
         self.selected = SelectionList::new();
-        self.view_offset = Vector2::new(0.0, 0.0);
+        self.view_offset = Vector2::new(0.0, 0.0) + self.window_size / 2.0 * self.zoom;
 
         self.simulation = 0;
         self.changes = false;
@@ -638,7 +638,7 @@ impl GraphEditor {
     }
 
     fn relative_mouse_pos(&self) -> Vector2<f32> {
-        self.mouse_pos * self.zoom + self.view_offset
+        (self.mouse_pos - self.window_size / 2.0) * self.zoom + self.view_offset
     }
 
     // edit
@@ -990,7 +990,7 @@ impl GraphEditor {
                     for pos in &node.positions {
                         unsafe {
                             let _failed = layout.write_all(&std::mem::transmute::<_, [u8; 8]>(
-                                pos - self.window_size / 2.0 * self.zoom - self.view_offset,
+                                pos - self.view_offset,
                             ));
                         }
                     }
@@ -1017,7 +1017,7 @@ impl GraphEditor {
                     for pos in &node.positions {
                         unsafe {
                             let _failed = layout.write_all(&std::mem::transmute::<_, [u8; 8]>(
-                                pos - self.window_size / 2.0 * self.zoom - self.view_offset,
+                                pos - self.view_offset,
                             ));
                         }
                     }
@@ -1878,8 +1878,9 @@ impl GraphEditor {
                             next_offset += next_transform;
                             self.graph_renderer.draw_arrow(
                                 frame,
-                                offset - self.view_offset,
-                                next_transform - self.view_offset,
+                                offset - self.view_offset + self.window_size / 2.0 * self.zoom,
+                                next_transform - self.view_offset
+                                    + self.window_size / 2.0 * self.zoom,
                                 true,
                                 true,
                                 false,
@@ -1892,8 +1893,9 @@ impl GraphEditor {
                             prev_offset += prev_transform - offset;
                             self.graph_renderer.draw_arrow(
                                 frame,
-                                prev_transform - self.view_offset,
-                                offset - self.view_offset,
+                                prev_transform - self.view_offset
+                                    + self.window_size / 2.0 * self.zoom,
+                                offset - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 false,
                                 false,
                                 true,
@@ -1942,8 +1944,9 @@ impl GraphEditor {
                             next_offset += next_transform - offset;
                             self.graph_renderer.draw_arrow(
                                 frame,
-                                offset - self.view_offset,
-                                next_transform - self.view_offset,
+                                offset - self.view_offset + self.window_size / 2.0 * self.zoom,
+                                next_transform - self.view_offset
+                                    + self.window_size / 2.0 * self.zoom,
                                 false,
                                 true,
                                 false,
@@ -1956,8 +1959,9 @@ impl GraphEditor {
                             prev_offset += prev_transform - offset;
                             self.graph_renderer.draw_arrow(
                                 frame,
-                                prev_transform - self.view_offset,
-                                offset - self.view_offset,
+                                prev_transform - self.view_offset
+                                    + self.window_size / 2.0 * self.zoom,
+                                offset - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 true,
                                 false,
                                 true,
@@ -1987,8 +1991,8 @@ impl GraphEditor {
                         }) {
                             self.graph_renderer.draw_arrow(
                                 frame,
-                                pos - self.view_offset,
-                                next_pos - self.view_offset,
+                                pos - self.view_offset + self.window_size / 2.0 * self.zoom,
+                                next_pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 true,
                                 false,
                                 false,
@@ -2012,8 +2016,8 @@ impl GraphEditor {
                         }) {
                             self.graph_renderer.draw_arrow(
                                 frame,
-                                prev_pos - self.view_offset,
-                                pos - self.view_offset,
+                                prev_pos - self.view_offset + self.window_size / 2.0 * self.zoom,
+                                pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 false,
                                 false,
                                 false,
@@ -2038,29 +2042,12 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 use InputEvent::*;
                 match ev {
                     Resize { width, height } => {
-                        let half_size = self.window_size / 2.0;
-                        for node in self
-                            .transition_nodes
-                            .iter_mut()
-                            .chain(&mut self.place_nodes)
-                        {
-                            for pos in &mut node.positions {
-                                *pos -= half_size * self.zoom;
-                            }
-                        }
                         self.window_size = Vector2::new(*width as f32, *height as f32);
-                        let half_size = self.window_size / 2.0;
-                        for node in self
-                            .transition_nodes
-                            .iter_mut()
-                            .chain(&mut self.place_nodes)
-                        {
-                            for pos in &mut node.positions {
-                                *pos += half_size * self.zoom;
-                            }
-                        }
-                        let size = self.window_size;
-                        self.graph_renderer.resize(size.x, size.y, self.zoom);
+                        self.graph_renderer.resize(
+                            self.window_size.x,
+                            self.window_size.y,
+                            self.zoom,
+                        );
                         Change::none()
                     }
                     Key { down: false, .. } => Change::pass(),
@@ -2601,11 +2588,12 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             center /= node.positions.len() as f32;
 
                             for pos in &node.positions {
-                                let pos = pos - self.view_offset;
+                                let pos =
+                                    pos - self.view_offset + self.window_size / 2.0 * self.zoom;
                                 self.graph_renderer.draw_line(
                                     frame,
                                     pos,
-                                    center - self.view_offset,
+                                    center - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 );
                             }
                         }
@@ -2623,11 +2611,12 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             center /= node.positions.len() as f32;
 
                             for pos in &node.positions {
-                                let pos = pos - self.view_offset;
+                                let pos =
+                                    pos - self.view_offset + self.window_size / 2.0 * self.zoom;
                                 self.graph_renderer.draw_line(
                                     frame,
                                     pos,
-                                    center - self.view_offset,
+                                    center - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 );
                             }
                         }
@@ -2646,7 +2635,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             if self.is_inside(*pos, Vector2::new(RAD * 2.0, RAD * 2.0)) {
                                 self.graph_renderer.draw_place(
                                     frame,
-                                    pos - self.view_offset,
+                                    pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                     default_font,
                                     &node.name,
                                     node.name_cursor,
@@ -2669,7 +2658,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 let pos = &node.positions[subindex];
                                 self.graph_renderer.draw_arrow(
                                     frame,
-                                    pos - self.view_offset,
+                                    pos - self.view_offset - self.window_size / 2.0 * self.zoom,
                                     self.mouse_pos * self.zoom,
                                     true,
                                     false,
@@ -2694,7 +2683,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             if self.is_inside(*pos, Vector2::new(WSIZE, HSIZE)) {
                                 self.graph_renderer.draw_transition(
                                     frame,
-                                    pos - self.view_offset,
+                                    pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                     default_font,
                                     &node.name,
                                     node.name_cursor,
@@ -2718,7 +2707,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 let pos = &node.positions[subindex];
                                 self.graph_renderer.draw_arrow(
                                     frame,
-                                    pos - self.view_offset,
+                                    pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                     self.mouse_pos * self.zoom,
                                     false,
                                     false,
@@ -2736,7 +2725,8 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 }) = self.grab
                 {
                     if grab_kind == GrabKind::Select {
-                        let local_grab_pos = grab_pos - self.view_offset;
+                        let local_grab_pos =
+                            grab_pos - self.view_offset + self.window_size / 2.0 * self.zoom;
                         let real_mouse_pos = self.mouse_pos * self.zoom;
                         self.graph_renderer
                             .draw_select_box(frame, local_grab_pos, real_mouse_pos);
@@ -2834,7 +2824,6 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 if let Some(string_searcher) = &self.string_searcher {
                     if let Some(index) = string_searcher.index {
                         use NodeKind::*;
-                        let view_center = self.view_offset + self.window_size / 2.0 * self.zoom;
                         if let Some(goal_pos) = match index.kind {
                             Place => {
                                 let id = index.index;
@@ -2842,7 +2831,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     *string_searcher.list.pids.iter().nth(id as usize).unwrap();
                                 let node = &self.place_nodes[pid as usize];
                                 node.positions.iter().fold(None, |result, pos| {
-                                    let new_distance = (pos - view_center).norm_squared();
+                                    let new_distance = (pos - self.view_offset).norm_squared();
                                     if let Some((position, distance)) = result {
                                         if new_distance >= distance {
                                             return Some((position, distance));
@@ -2857,7 +2846,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     *string_searcher.list.tids.iter().nth(id as usize).unwrap();
                                 let node = &self.transition_nodes[tid as usize];
                                 node.positions.iter().fold(None, |result, pos| {
-                                    let new_distance = (pos - view_center).norm_squared();
+                                    let new_distance = (pos - self.view_offset).norm_squared();
                                     if let Some((position, distance)) = result {
                                         if new_distance >= distance {
                                             return Some((position, distance));
@@ -2867,7 +2856,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 })
                             }
                         } {
-                            self.view_vel = (goal_pos.0 - view_center) / F;
+                            self.view_vel = (goal_pos.0 - self.view_offset) / F;
                         }
                     }
                 }
