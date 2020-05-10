@@ -284,7 +284,6 @@ pub struct GraphEditor {
     simulation: usize,
     mouse_pos: Vector2<f32>,
     view_offset: Vector2<f32>,
-    view_vel: Vector2<f32>,
     clipboard: ClipboardContext,
     string_searcher: Option<StringSearcher>,
     changes: bool,
@@ -317,7 +316,6 @@ impl GraphEditor {
             save_path: false,
             simulation: 0,
             mouse_pos: Vector2::new(0.0, 0.0),
-            view_vel: Vector2::new(0.0, 0.0),
             view_offset: Vector2::new(0.0, 0.0),
             string_searcher: None,
             clipboard: ClipboardContext::new().unwrap(),
@@ -2762,33 +2760,31 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         kind
                     {
                         const WS: f32 = 6.0;
-                        let velfac = self.zoom * 0x400 as f32;
+                        let movefac = self.zoom * 0x400 as f32;
                         let window_left =
                             (self.mouse_pos.x - self.window_size.x / WS) / self.window_size.x;
                         if window_left < 0.0 {
-                            self.view_vel.x = -window_left.powf(2.0) * velfac;
+                            self.view_offset.x -= window_left.powf(2.0) * movefac;
                         }
                         let window_right = (1.0 - self.mouse_pos.x
                             + self.window_size.x * (WS - 1.0) / WS)
                             / self.window_size.x;
                         if window_right < 0.0 {
-                            self.view_vel.x = window_right.powf(2.0) * velfac;
+                            self.view_offset.x += window_right.powf(2.0) * movefac;
                         }
                         let window_up =
                             (self.mouse_pos.y - self.window_size.y / WS) / self.window_size.y;
                         if window_up < 0.0 {
-                            self.view_vel.y = -window_up.powf(2.0) * velfac;
+                            self.view_offset.y -= window_up.powf(2.0) * movefac;
                         }
                         let window_down = (1.0 - self.mouse_pos.y
                             + self.window_size.y * (WS - 1.0) / WS)
                             / self.window_size.y;
                         if window_down < 0.0 {
-                            self.view_vel.y = window_down.powf(2.0) * velfac;
+                            self.view_offset.y += window_down.powf(2.0) * movefac;
                         }
                     }
                 }
-
-                const F: f32 = 4.0;
 
                 let relative_mouse_pos = self.relative_mouse_pos();
                 if let Some(Grab {
@@ -2797,7 +2793,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                     ..
                 }) = &mut self.grab
                 {
-                    let movevec: Vector2<f32> = relative_mouse_pos - *grab_pos;
+                    let movevec = relative_mouse_pos - *grab_pos;
 
                     match move_type {
                         MoveType::Nodes => {
@@ -2815,9 +2811,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             }
                             *grab_pos += movevec;
                         }
-                        MoveType::View => {
-                            self.view_vel = -movevec / F;
-                        }
+                        MoveType::View => self.view_offset -= movevec,
                     }
                 }
 
@@ -2856,13 +2850,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 })
                             }
                         } {
-                            self.view_vel = (goal_pos.0 - self.view_offset) / F;
+                            self.view_offset += (goal_pos.0 - self.view_offset) / 4.0;
                         }
                     }
                 }
-
-                self.view_offset += self.view_vel;
-                self.view_vel *= (F - 1.0) / F
             }
             Input(ev) => match ev {
                 InputEvent::Key { modifiers, .. } => self.modifiers = *modifiers,
