@@ -2656,7 +2656,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 let pos = &node.positions[subindex];
                                 self.graph_renderer.draw_arrow(
                                     frame,
-                                    pos - self.view_offset - self.window_size / 2.0 * self.zoom,
+                                    pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                     self.mouse_pos * self.zoom,
                                     true,
                                     false,
