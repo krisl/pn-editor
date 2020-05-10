@@ -56,7 +56,8 @@ $ cargo install --path .  # to install the program
 * `Ctrl + C`: Copy selected
 * `Ctrl + V`: Paste selected
 * `Ctrl + X`: Cut selected
-* `Ctrl + E`: Enalbe text edit; when only one transition is selected, its descriptions can be edited
+* `Ctrl + E`: Toggle text edit; disabled by default; when only one transition is selected, its descriptions can be edited
+* `Ctrl + G`: Toggle snapping; enabled by default; view and nodes snap to a grid
 * `Ctrl + Plus`: Increase token count of selected places
 * `Ctrl + 1`: Set view mode to default; see and edit everything
 * `Ctrl + 2`: Set view mode to state; see and edit only places

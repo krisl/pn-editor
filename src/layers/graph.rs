@@ -288,6 +288,7 @@ pub struct GraphEditor {
     string_searcher: Option<StringSearcher>,
     changes: bool,
     zoom: f32,
+    snapping: Option<f32>,
     graph_renderer: GraphRenderer,
 }
 
@@ -321,6 +322,7 @@ impl GraphEditor {
             clipboard: ClipboardContext::new().unwrap(),
             changes: false,
             zoom: 1.0,
+            snapping: Some(16.0),
             graph_renderer,
         };
         result.simulated_color();
@@ -953,6 +955,11 @@ impl GraphEditor {
         let story = format!("{}.story", self.net_path);
 
         let net = self.net.safe();
+        if let Some(snap_size) = self.snapping {
+            let pos = &mut self.view_offset;
+            pos.x = (pos.x / snap_size).round() * snap_size;
+            pos.y = (pos.y / snap_size).round() * snap_size;
+        }
         if let (Ok(mut layout), Ok(mut keys), Ok(mut place_keys), Ok(mut story)) = (
             File::create(pnl),
             File::create(pnk),
@@ -2126,6 +2133,13 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             match keycode {
                                 S => self.save(self.modifiers.shift),
                                 O => self.load(),
+                                G => {
+                                    if self.snapping.is_some() {
+                                        self.snapping = None;
+                                    } else {
+                                        self.snapping = Some(16.0)
+                                    }
+                                }
                                 E => self.text_content_shown = !self.text_content_shown,
                                 F => {
                                     if self.string_searcher.is_none() {
@@ -2243,6 +2257,39 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                     }
                                     GrabKind::Connect => self.release_connect(),
                                     GrabKind::Move(_) => (),
+                                }
+                            }
+                        }
+                        if let Some(snap_size) = self.snapping {
+                            if let Some(Grab {
+                                kind: GrabKind::Move(move_type),
+                                ..
+                            }) = self.grab
+                            {
+                                match move_type {
+                                    MoveType::Nodes => {
+                                        for (tid, subindices) in self.selected.tids.iter() {
+                                            let node = &mut self.transition_nodes[*tid as usize];
+                                            for &index in subindices {
+                                                let pos = &mut node.positions[index];
+                                                pos.x = (pos.x / snap_size).round() * snap_size;
+                                                pos.y = (pos.y / snap_size).round() * snap_size;
+                                            }
+                                        }
+                                        for (pid, subindices) in self.selected.pids.iter() {
+                                            let node = &mut self.place_nodes[*pid as usize];
+                                            for &index in subindices {
+                                                let pos = &mut node.positions[index];
+                                                pos.x = (pos.x / snap_size).round() * snap_size;
+                                                pos.y = (pos.y / snap_size).round() * snap_size;
+                                            }
+                                        }
+                                    }
+                                    MoveType::View => {
+                                        let pos = &mut self.view_offset;
+                                        pos.x = (pos.x / snap_size).round() * snap_size;
+                                        pos.y = (pos.y / snap_size).round() * snap_size;
+                                    }
                                 }
                             }
                         }
