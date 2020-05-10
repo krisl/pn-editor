@@ -344,6 +344,14 @@ impl GraphEditor {
 
     // helpers
 
+    fn is_inside(&self, pos: Vector2<f32>, size: Vector2<f32>) -> bool {
+        let pos = pos - self.view_offset;
+        pos.x + size.x / 2.0 > 0.0
+            && pos.x - size.x / 2.0 < self.window_size.x * self.zoom
+            && pos.y + size.y / 2.0 > 0.0
+            && pos.y - size.y / 2.0 < self.window_size.y * self.zoom
+    }
+
     fn reset<Net: SafeNet, T: IntoIterator<Item = String>, U: IntoIterator<Item = String>>(
         &mut self,
         net: Net,
@@ -2717,16 +2725,18 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
 
                         for (subindex, transform) in node.transforms.iter().enumerate() {
                             let count = self.token_count(index);
-                            self.graph_renderer.draw_place(
-                                frame,
-                                transform.pos - self.view_offset,
-                                default_font,
-                                &node.name,
-                                node.name_cursor,
-                                show_cursor,
-                                count,
-                                self.selected.pids.contains(&(index as u32), &subindex),
-                            );
+                            if self.is_inside(transform.pos, Vector2::new(RAD * 2.0, RAD * 2.0)) {
+                                self.graph_renderer.draw_place(
+                                    frame,
+                                    transform.pos - self.view_offset,
+                                    default_font,
+                                    &node.name,
+                                    node.name_cursor,
+                                    show_cursor,
+                                    count,
+                                    self.selected.pids.contains(&(index as u32), &subindex),
+                                );
+                            }
                         }
                     }
 
@@ -2763,17 +2773,19 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         let show_cursor = self.selected.tids.contains_key(&(index as u32))
                             && (!self.text_content_shown || self.selected.tids.len() != 1);
                         for (subindex, transform) in node.transforms.iter().enumerate() {
-                            self.graph_renderer.draw_transition(
-                                frame,
-                                transform.pos - self.view_offset,
-                                default_font,
-                                &node.name,
-                                node.name_cursor,
-                                show_cursor,
-                                self.selected.tids.contains(&(index as u32), &subindex),
-                                forward,
-                                backwards,
-                            );
+                            if self.is_inside(transform.pos, Vector2::new(WSIZE, HSIZE)) {
+                                self.graph_renderer.draw_transition(
+                                    frame,
+                                    transform.pos - self.view_offset,
+                                    default_font,
+                                    &node.name,
+                                    node.name_cursor,
+                                    show_cursor,
+                                    self.selected.tids.contains(&(index as u32), &subindex),
+                                    forward,
+                                    backwards,
+                                );
+                            }
                         }
                     }
 
