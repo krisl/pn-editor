@@ -288,7 +288,6 @@ pub struct GraphEditor {
     selected: SelectionList,
     grab: Option<Grab>,
     modifiers: Modifiers,
-    pull: bool,
     view_mode: ViewMode,
     pub net_path: String,
     pub save_path: bool,
@@ -323,7 +322,6 @@ impl GraphEditor {
                 alt: false,
                 logo: false,
             },
-            pull: false,
             view_mode: ViewMode::Default,
             net_path: "examples/example".to_string(),
             state_infos: Vec::new(),
@@ -933,7 +931,6 @@ impl GraphEditor {
 
     fn save_progress(&mut self, force_path: bool) {
         if self.net.simulated().is_some() {
-            self.reset_press_state();
             let info = &mut self.state_infos[self.simulation];
             if !info.save_path || force_path {
                 if let Some(path) = save_file_dialog_with_filter(
@@ -958,7 +955,6 @@ impl GraphEditor {
 
     fn save(&mut self, force_path: bool) {
         if !self.save_path || force_path {
-            self.reset_press_state();
             if let Some(path) = save_file_dialog_with_filter(
                 "Choose a file to save",
                 &self.net_path,
@@ -1072,7 +1068,6 @@ impl GraphEditor {
         }
         if ask {
             use YesNo::*;
-            self.reset_press_state();
             Yes == message_box_yes_no(
                 "Warning!",
                 "There are unsaved changes, that will be lost\nAre you sure?",
@@ -1082,10 +1077,6 @@ impl GraphEditor {
         } else {
             true
         }
-    }
-
-    fn reset_press_state(&mut self) {
-        self.pull = false;
     }
 
     pub fn load_net(&mut self, path: String) {
@@ -1217,7 +1208,6 @@ impl GraphEditor {
 
     fn load_progress(&mut self) {
         if self.net.simulated_mut().is_some() {
-            self.reset_press_state();
             let info = &mut self.state_infos[self.simulation];
             if let Some(path) = open_file_dialog(
                 "Choose a file to load",
@@ -1241,7 +1231,6 @@ impl GraphEditor {
         if !self.ensure_saved(false) {
             return;
         }
-        self.reset_press_state();
         if let Some(path) = open_file_dialog(
             "Choose a file to load",
             &self.net_path,
@@ -2123,6 +2112,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         self.graph_renderer.resize(size.x, size.y, self.zoom);
                         Change::none()
                     }
+                    Key { down: false, .. } => Change::pass(),
                     Key {
                         keycode,
                         down: true,
@@ -2206,7 +2196,6 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         }
                         if self.modifiers.ctrl {
                             match keycode {
-                                Space => self.pull = true,
                                 S => self.save(self.modifiers.shift),
                                 O => self.load(),
                                 E => self.text_content_shown = !self.text_content_shown,
@@ -2271,21 +2260,6 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 O => self.load_progress(),
                                 _ => (),
                             }
-                        }
-                        Change::none()
-                    }
-                    Key {
-                        keycode,
-                        down: false,
-                        modifiers,
-                        ..
-                    } => {
-                        self.modifiers = *modifiers;
-
-                        use KeyCode::*;
-                        match keycode {
-                            Space => self.pull = false,
-                            _ => (),
                         }
                         Change::none()
                     }
@@ -2911,56 +2885,6 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         }
                         MoveType::View => {
                             self.view_vel = -accvec / F;
-                        }
-                    }
-                }
-
-                if self.pull {
-                    fn pull_nodes(indices: &[u32], node: &mut Node, other_nodes: &mut Vec<Node>) {
-                        for transform in &mut node.transforms {
-                            let count = indices.len() as f32;
-                            let mut avarage_distance = 0.0;
-                            for index in indices {
-                                let other_node = &mut other_nodes[*index as usize];
-                                for other_transform in &other_node.transforms {
-                                    let distance_vector = transform.pos - other_transform.pos;
-                                    avarage_distance += distance_vector.norm();
-                                }
-                            }
-                            avarage_distance /= count;
-                            for index in indices {
-                                let other_node = &mut other_nodes[*index as usize];
-                                for other_transform in &mut other_node.transforms {
-                                    let distance_vector = transform.pos - other_transform.pos;
-                                    let current_distance = distance_vector.norm();
-                                    let accvec = distance_vector / current_distance
-                                        * (avarage_distance - current_distance);
-                                    transform.vel += accvec / F / count / 4.0;
-                                    other_transform.vel -= accvec / F / count / 4.0;
-                                }
-                            }
-                        }
-                    }
-
-                    for pid in 0..(self.place_nodes.len()) {
-                        let node = &mut self.place_nodes[pid];
-                        let place = &self.net.safe().places()[pid];
-                        if place.next_count > 0 {
-                            pull_nodes(place.next(), node, &mut self.transition_nodes);
-                        }
-                        if place.prev_count > 0 {
-                            pull_nodes(place.prev(), node, &mut self.transition_nodes);
-                        }
-                    }
-
-                    for tid in 0..(self.transition_nodes.len()) {
-                        let node = &mut self.transition_nodes[tid];
-                        let transition = &self.net.safe().transitions()[tid];
-                        if transition.next_count > 0 {
-                            pull_nodes(transition.next(), node, &mut self.place_nodes);
-                        }
-                        if transition.prev_count > 0 {
-                            pull_nodes(transition.prev(), node, &mut self.place_nodes);
                         }
                     }
                 }
