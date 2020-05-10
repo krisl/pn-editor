@@ -1879,6 +1879,202 @@ impl GraphEditor {
         }
         self.selected = new_edit;
     }
+
+    fn draw_arcs(&mut self, frame: &nanovg::Frame) {
+        match self.view_mode {
+            ViewMode::Actions => {
+                for place in self.net.safe().places() {
+                    if place.next_count == 0 || place.prev_count == 0 {
+                        continue;
+                    }
+                    let mut next_offset = Vector2::new(0.0, 0.0);
+                    let mut prev_offset = Vector2::new(0.0, 0.0);
+
+                    for tid in place.next() {
+                        let transforms = &self.transition_nodes[*tid as usize].transforms;
+                        if !transforms.is_empty() {
+                            let mut current_offset = Vector2::new(0.0, 0.0);
+                            for next_transform in transforms {
+                                current_offset += next_transform.pos;
+                            }
+                            next_offset += current_offset / transforms.len() as f32;
+                        }
+                    }
+
+                    for tid in place.prev() {
+                        let transforms = &self.transition_nodes[*tid as usize].transforms;
+                        if !transforms.is_empty() {
+                            let mut current_offset = Vector2::new(0.0, 0.0);
+                            for prev_transform in transforms {
+                                current_offset += prev_transform.pos;
+                            }
+                            prev_offset += current_offset / transforms.len() as f32;
+                        }
+                    }
+
+                    let offset = (next_offset / place.next_count as f32
+                        + prev_offset / place.prev_count as f32)
+                        / 2.0;
+
+                    for tid in place.next() {
+                        for next_transform in &self.transition_nodes[*tid as usize].transforms {
+                            next_offset += next_transform.pos;
+                            self.graph_renderer.draw_arrow(
+                                frame,
+                                offset - self.view_offset,
+                                next_transform.pos - self.view_offset,
+                                true,
+                                true,
+                                false,
+                            );
+                        }
+                    }
+
+                    for tid in place.prev() {
+                        for prev_transform in &self.transition_nodes[*tid as usize].transforms {
+                            prev_offset += prev_transform.pos - offset;
+                            self.graph_renderer.draw_arrow(
+                                frame,
+                                prev_transform.pos - self.view_offset,
+                                offset - self.view_offset,
+                                false,
+                                false,
+                                true,
+                            );
+                        }
+                    }
+                }
+            }
+
+            ViewMode::State => {
+                for transition in self.net.safe().transitions() {
+                    if transition.next_count == 0 || transition.prev_count == 0 {
+                        continue;
+                    }
+                    let mut next_offset = Vector2::new(0.0, 0.0);
+                    let mut prev_offset = Vector2::new(0.0, 0.0);
+
+                    for pid in transition.next() {
+                        let transforms = &self.place_nodes[*pid as usize].transforms;
+                        if !transforms.is_empty() {
+                            let mut current_offset = Vector2::new(0.0, 0.0);
+                            for next_transform in transforms {
+                                current_offset += next_transform.pos;
+                            }
+                            next_offset += current_offset / transforms.len() as f32;
+                        }
+                    }
+
+                    for pid in transition.prev() {
+                        let transforms = &self.place_nodes[*pid as usize].transforms;
+                        if !transforms.is_empty() {
+                            let mut current_offset = Vector2::new(0.0, 0.0);
+                            for prev_transform in transforms {
+                                current_offset += prev_transform.pos;
+                            }
+                            prev_offset += current_offset / transforms.len() as f32;
+                        }
+                    }
+
+                    let offset = (next_offset / transition.next_count as f32
+                        + prev_offset / transition.prev_count as f32)
+                        / 2.0;
+
+                    for pid in transition.next() {
+                        for next_transform in &self.place_nodes[*pid as usize].transforms {
+                            next_offset += next_transform.pos - offset;
+                            self.graph_renderer.draw_arrow(
+                                frame,
+                                offset - self.view_offset,
+                                next_transform.pos - self.view_offset,
+                                false,
+                                true,
+                                false,
+                            );
+                        }
+                    }
+
+                    for pid in transition.prev() {
+                        for prev_transform in &self.place_nodes[*pid as usize].transforms {
+                            prev_offset += prev_transform.pos - offset;
+                            self.graph_renderer.draw_arrow(
+                                frame,
+                                prev_transform.pos - self.view_offset,
+                                offset - self.view_offset,
+                                true,
+                                false,
+                                true,
+                            );
+                        }
+                    }
+                }
+            }
+
+            ViewMode::Default => {
+                use itertools::iproduct;
+
+                for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
+                    for tid in place.next() {
+                        if let Some((pos, next_pos, _)) = iproduct!(
+                            &node.transforms,
+                            &self.transition_nodes[*tid as usize].transforms
+                        )
+                        .fold(
+                            None,
+                            |result, (transform, next_transform)| {
+                                let new_distance =
+                                    (next_transform.pos - transform.pos).norm_squared();
+                                if let Some((_, _, distance)) = result {
+                                    if new_distance >= distance {
+                                        return result;
+                                    }
+                                }
+                                Some((transform.pos, next_transform.pos, new_distance))
+                            },
+                        ) {
+                            self.graph_renderer.draw_arrow(
+                                frame,
+                                pos - self.view_offset,
+                                next_pos - self.view_offset,
+                                true,
+                                false,
+                                false,
+                            );
+                        }
+                    }
+
+                    for tid in place.prev() {
+                        if let Some((pos, prev_pos, _)) = iproduct!(
+                            &node.transforms,
+                            &self.transition_nodes[*tid as usize].transforms
+                        )
+                        .fold(
+                            None,
+                            |result, (transform, prev_transform)| {
+                                let new_distance =
+                                    (prev_transform.pos - transform.pos).norm_squared();
+                                if let Some((_, _, distance)) = result {
+                                    if new_distance >= distance {
+                                        return result;
+                                    }
+                                }
+                                Some((transform.pos, prev_transform.pos, new_distance))
+                            },
+                        ) {
+                            self.graph_renderer.draw_arrow(
+                                frame,
+                                prev_pos - self.view_offset,
+                                pos - self.view_offset,
+                                false,
+                                false,
+                                false,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 impl Layer<GlobalState, SystemEvent> for GraphEditor {
@@ -2512,6 +2708,8 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                     }
                 }
 
+                self.draw_arcs(frame);
+
                 if self.view_mode != ViewMode::Actions {
                     for (index, node) in self.place_nodes.iter().enumerate() {
                         let show_cursor = self.selected.pids.contains_key(&(index as u32))
@@ -2612,198 +2810,6 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         let real_mouse_pos = self.mouse_pos * self.zoom;
                         self.graph_renderer
                             .draw_select_box(frame, local_grab_pos, real_mouse_pos);
-                    }
-                }
-
-                match self.view_mode {
-                    ViewMode::Actions => {
-                        for place in self.net.safe().places() {
-                            if place.next_count == 0 || place.prev_count == 0 {
-                                continue;
-                            }
-                            let mut next_offset = Vector2::new(0.0, 0.0);
-                            let mut prev_offset = Vector2::new(0.0, 0.0);
-
-                            for tid in place.next() {
-                                let transforms = &self.transition_nodes[*tid as usize].transforms;
-                                if !transforms.is_empty() {
-                                    let mut current_offset = Vector2::new(0.0, 0.0);
-                                    for next_transform in transforms {
-                                        current_offset += next_transform.pos;
-                                    }
-                                    next_offset += current_offset / transforms.len() as f32;
-                                }
-                            }
-
-                            for tid in place.prev() {
-                                let transforms = &self.transition_nodes[*tid as usize].transforms;
-                                if !transforms.is_empty() {
-                                    let mut current_offset = Vector2::new(0.0, 0.0);
-                                    for prev_transform in transforms {
-                                        current_offset += prev_transform.pos;
-                                    }
-                                    prev_offset += current_offset / transforms.len() as f32;
-                                }
-                            }
-
-                            let offset = (next_offset / place.next_count as f32
-                                + prev_offset / place.prev_count as f32)
-                                / 2.0;
-
-                            for tid in place.next() {
-                                for next_transform in
-                                    &self.transition_nodes[*tid as usize].transforms
-                                {
-                                    next_offset += next_transform.pos;
-                                    self.graph_renderer.draw_arrow(
-                                        frame,
-                                        offset - self.view_offset,
-                                        next_transform.pos - self.view_offset,
-                                        true,
-                                        true,
-                                        false,
-                                    );
-                                }
-                            }
-
-                            for tid in place.prev() {
-                                for prev_transform in
-                                    &self.transition_nodes[*tid as usize].transforms
-                                {
-                                    prev_offset += prev_transform.pos - offset;
-                                    self.graph_renderer.draw_arrow(
-                                        frame,
-                                        prev_transform.pos - self.view_offset,
-                                        offset - self.view_offset,
-                                        false,
-                                        false,
-                                        true,
-                                    );
-                                }
-                            }
-                        }
-                    }
-
-                    ViewMode::State => {
-                        for transition in self.net.safe().transitions() {
-                            if transition.next_count == 0 || transition.prev_count == 0 {
-                                continue;
-                            }
-                            let mut next_offset = Vector2::new(0.0, 0.0);
-                            let mut prev_offset = Vector2::new(0.0, 0.0);
-
-                            for pid in transition.next() {
-                                let transforms = &self.place_nodes[*pid as usize].transforms;
-                                if !transforms.is_empty() {
-                                    let mut current_offset = Vector2::new(0.0, 0.0);
-                                    for next_transform in transforms {
-                                        current_offset += next_transform.pos;
-                                    }
-                                    next_offset += current_offset / transforms.len() as f32;
-                                }
-                            }
-
-                            for pid in transition.prev() {
-                                let transforms = &self.place_nodes[*pid as usize].transforms;
-                                if !transforms.is_empty() {
-                                    let mut current_offset = Vector2::new(0.0, 0.0);
-                                    for prev_transform in transforms {
-                                        current_offset += prev_transform.pos;
-                                    }
-                                    prev_offset += current_offset / transforms.len() as f32;
-                                }
-                            }
-
-                            let offset = (next_offset / transition.next_count as f32
-                                + prev_offset / transition.prev_count as f32)
-                                / 2.0;
-
-                            for pid in transition.next() {
-                                for next_transform in &self.place_nodes[*pid as usize].transforms {
-                                    next_offset += next_transform.pos - offset;
-                                    self.graph_renderer.draw_arrow(
-                                        frame,
-                                        offset - self.view_offset,
-                                        next_transform.pos - self.view_offset,
-                                        false,
-                                        true,
-                                        false,
-                                    );
-                                }
-                            }
-
-                            for pid in transition.prev() {
-                                for prev_transform in &self.place_nodes[*pid as usize].transforms {
-                                    prev_offset += prev_transform.pos - offset;
-                                    self.graph_renderer.draw_arrow(
-                                        frame,
-                                        prev_transform.pos - self.view_offset,
-                                        offset - self.view_offset,
-                                        true,
-                                        false,
-                                        true,
-                                    );
-                                }
-                            }
-                        }
-                    }
-
-                    ViewMode::Default => {
-                        use itertools::iproduct;
-
-                        for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
-                            for tid in place.next() {
-                                if let Some((pos, next_pos, _)) = iproduct!(
-                                    &node.transforms,
-                                    &self.transition_nodes[*tid as usize].transforms
-                                )
-                                .fold(None, |result, (transform, next_transform)| {
-                                    let new_distance =
-                                        (next_transform.pos - transform.pos).norm_squared();
-                                    if let Some((_, _, distance)) = result {
-                                        if new_distance >= distance {
-                                            return result;
-                                        }
-                                    }
-                                    Some((transform.pos, next_transform.pos, new_distance))
-                                }) {
-                                    self.graph_renderer.draw_arrow(
-                                        frame,
-                                        pos - self.view_offset,
-                                        next_pos - self.view_offset,
-                                        true,
-                                        false,
-                                        false,
-                                    );
-                                }
-                            }
-
-                            for tid in place.prev() {
-                                if let Some((pos, prev_pos, _)) = iproduct!(
-                                    &node.transforms,
-                                    &self.transition_nodes[*tid as usize].transforms
-                                )
-                                .fold(None, |result, (transform, prev_transform)| {
-                                    let new_distance =
-                                        (prev_transform.pos - transform.pos).norm_squared();
-                                    if let Some((_, _, distance)) = result {
-                                        if new_distance >= distance {
-                                            return result;
-                                        }
-                                    }
-                                    Some((transform.pos, prev_transform.pos, new_distance))
-                                }) {
-                                    self.graph_renderer.draw_arrow(
-                                        frame,
-                                        prev_pos - self.view_offset,
-                                        pos - self.view_offset,
-                                        false,
-                                        false,
-                                        false,
-                                    );
-                                }
-                            }
-                        }
                     }
                 }
 

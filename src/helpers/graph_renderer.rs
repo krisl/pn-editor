@@ -114,7 +114,7 @@ impl GraphRenderer {
                 (x, y),
                 &line.text,
                 TextOptions {
-                    color: Color::new(0.0, 0.0, 0.0, 1.0),
+                    color: Color::new(1.0, 1.0, 1.0, 1.0),
                     size: HSIZE / 2.0 / self.zoom,
                     ..Default::default()
                 },
@@ -128,7 +128,7 @@ impl GraphRenderer {
                         frame.path(
                             |path| {
                                 path.rect((glyph.x, y), (1.0, HSIZE / 2.0 / self.zoom));
-                                path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                                path.fill(Color::from_rgba(255, 255, 255, 255), Default::default());
                             },
                             Default::default(),
                         );
@@ -145,7 +145,7 @@ impl GraphRenderer {
                         frame.path(
                             |path| {
                                 path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
-                                path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
+                                path.fill(Color::from_rgba(255, 255, 255, 255), Default::default());
                             },
                             Default::default(),
                         );
@@ -346,6 +346,10 @@ impl GraphRenderer {
             (_, false) => to2,
         };
 
+        let dir = (to - last_point).normalize();
+        let tip = to;
+        let to = tip - dir * 8.0;
+
         frame.path(
             |path| {
                 path.move_to((from.x, from.y));
@@ -369,11 +373,9 @@ impl GraphRenderer {
         );
         frame.path(
             |path| {
-                let dir = (to - last_point).normalize();
                 let orth = Vector2::new(dir.y, -dir.x);
-                let tip = to + dir * 4.0;
-                let left = to - dir * 12.0 + orth * 8.0;
-                let right = to - dir * 12.0 - orth * 8.0;
+                let left = tip - dir * 16.0 + orth * 8.0;
+                let right = tip - dir * 16.0 - orth * 8.0;
 
                 path.move_to((tip.x, tip.y));
                 path.line_to((left.x, left.y));
