@@ -31,13 +31,8 @@ const W: usize = 16 * 60;
 const B: usize = 0x40;
 const H: usize = 9 * 60;
 
-struct NodeTransform {
-    pos: Vector2<f32>,
-    vel: Vector2<f32>,
-}
-
 struct Node {
-    transforms: Vec<NodeTransform>,
+    positions: Vec<Vector2<f32>>,
     name: Vec<char>,
     name_cursor: usize,
     content: Vec<Vec<char>>,
@@ -50,13 +45,7 @@ impl Node {
     fn new(positions: &[Vector2<f32>], name: String) -> Node {
         let name_cursor = name.len();
         Node {
-            transforms: positions
-                .iter()
-                .map(|&pos| NodeTransform {
-                    pos,
-                    vel: Vector2::new(0.0, 0.0),
-                })
-                .collect(),
+            positions: positions.iter().cloned().collect::<Vec<_>>(),
             name: name.chars().collect(),
             name_cursor,
             content: vec![Vec::new()],
@@ -451,12 +440,8 @@ impl GraphEditor {
     fn add_transition_linked(&mut self, tid: u32, positions: &[Vector2<f32>]) -> Vec<NodeId> {
         self.changes = true;
         let node = &mut self.transition_nodes[tid as usize];
-        let old_len = node.transforms.len();
-        node.transforms
-            .extend(positions.iter().map(|&pos| NodeTransform {
-                pos,
-                vel: Vector2::new(0.0, 0.0),
-            }));
+        let old_len = node.positions.len();
+        node.positions.extend(positions);
         (0..positions.len())
             .map(|subindex| NodeId {
                 kind: NodeKind::Transition,
@@ -498,12 +483,8 @@ impl GraphEditor {
     fn add_place_linked(&mut self, pid: u32, positions: &[Vector2<f32>]) -> Vec<NodeId> {
         self.changes = true;
         let node = &mut self.place_nodes[pid as usize];
-        let old_len = node.transforms.len();
-        node.transforms
-            .extend(positions.iter().map(|&pos| NodeTransform {
-                pos,
-                vel: Vector2::new(0.0, 0.0),
-            }));
+        let old_len = node.positions.len();
+        node.positions.extend(positions);
         (0..positions.len())
             .map(|subindex| NodeId {
                 kind: NodeKind::Place,
@@ -513,14 +494,14 @@ impl GraphEditor {
             .collect()
     }
 
-    fn click_info(&mut self, pos: Vector2<f32>) -> Option<NodeId> {
+    fn click_info(&mut self, click_pos: Vector2<f32>) -> Option<NodeId> {
         if self.view_mode != ViewMode::State {
             for (id, node) in self.transition_nodes.iter().enumerate().rev() {
-                for (subindex, transform) in node.transforms.iter().enumerate() {
-                    if transform.pos.x - WSIZE / 2.0 < pos.x
-                        && pos.x < transform.pos.x + WSIZE / 2.0
-                        && transform.pos.y - HSIZE / 2.0 < pos.y
-                        && pos.y < transform.pos.y + HSIZE / 2.0
+                for (subindex, pos) in node.positions.iter().enumerate() {
+                    if pos.x - WSIZE / 2.0 < click_pos.x
+                        && click_pos.x < pos.x + WSIZE / 2.0
+                        && pos.y - HSIZE / 2.0 < click_pos.y
+                        && click_pos.y < pos.y + HSIZE / 2.0
                     {
                         return Some(NodeId {
                             kind: NodeKind::Transition,
@@ -534,8 +515,8 @@ impl GraphEditor {
 
         if self.view_mode != ViewMode::Actions {
             for (id, node) in self.place_nodes.iter().enumerate().rev() {
-                for (subindex, transform) in node.transforms.iter().enumerate() {
-                    if (transform.pos - pos).norm() < RAD {
+                for (subindex, pos) in node.positions.iter().enumerate() {
+                    if (pos - click_pos).norm() < RAD {
                         return Some(NodeId {
                             kind: NodeKind::Place,
                             index: id as u32,
@@ -560,11 +541,11 @@ impl GraphEditor {
 
             if self.view_mode != ViewMode::State {
                 for (id, node) in self.transition_nodes.iter().enumerate().rev() {
-                    for (subindex, transform) in node.transforms.iter().enumerate() {
-                        if transform.pos.x - WSIZE / 2.0 < right
-                            && left < transform.pos.x + WSIZE / 2.0
-                            && transform.pos.y - HSIZE / 2.0 < top
-                            && bottom < transform.pos.y + HSIZE / 2.0
+                    for (subindex, pos) in node.positions.iter().enumerate() {
+                        if pos.x - WSIZE / 2.0 < right
+                            && left < pos.x + WSIZE / 2.0
+                            && pos.y - HSIZE / 2.0 < top
+                            && bottom < pos.y + HSIZE / 2.0
                         {
                             result.push(NodeId {
                                 kind: NodeKind::Transition,
@@ -578,11 +559,11 @@ impl GraphEditor {
 
             if self.view_mode != ViewMode::Actions {
                 for (id, node) in self.place_nodes.iter().enumerate().rev() {
-                    for (subindex, transform) in node.transforms.iter().enumerate() {
-                        if transform.pos.x - RAD < right
-                            && left < transform.pos.x + RAD
-                            && transform.pos.y - RAD < top
-                            && bottom < transform.pos.y + RAD
+                    for (subindex, pos) in node.positions.iter().enumerate() {
+                        if pos.x - RAD < right
+                            && left < pos.x + RAD
+                            && pos.y - RAD < top
+                            && bottom < pos.y + RAD
                         {
                             result.push(NodeId {
                                 kind: NodeKind::Place,
@@ -674,11 +655,11 @@ impl GraphEditor {
         self.changes = true;
         if self.view_mode != ViewMode::Actions {
             for (pid, subindices) in self.selected.pids.iter() {
-                let transforms = &mut self.place_nodes[*pid as usize].transforms;
+                let positions = &mut self.place_nodes[*pid as usize].positions;
                 for index in subindices.iter().rev() {
-                    transforms.remove(*index);
+                    positions.remove(*index);
                 }
-                if transforms.is_empty() {
+                if positions.is_empty() {
                     self.net.safe_mut().remove_place(*pid);
                 }
             }
@@ -686,11 +667,11 @@ impl GraphEditor {
         if self.view_mode != ViewMode::State {
             if let Some(net) = self.net.default_mut() {
                 for (tid, subindices) in self.selected.tids.iter() {
-                    let transforms = &mut self.transition_nodes[*tid as usize].transforms;
+                    let positions = &mut self.transition_nodes[*tid as usize].positions;
                     for index in subindices.iter().rev() {
-                        transforms.remove(*index);
+                        positions.remove(*index);
                     }
-                    if transforms.is_empty() {
+                    if positions.is_empty() {
                         net.remove_transition(*tid);
                     }
                 }
@@ -982,7 +963,7 @@ impl GraphEditor {
         ) {
             net.save(&pns);
             for node in self.transition_nodes.iter() {
-                if !node.transforms.is_empty() {
+                if !node.positions.is_empty() {
                     let line: String = node.name.iter().collect();
                     let _failed = writeln!(keys, "{}", line);
                     let lines: Vec<_> = node
@@ -998,20 +979,18 @@ impl GraphEditor {
                         }
                         let _failed = writeln!(story, "");
                     }
-                    if node.transforms.len() > 1 {
+                    if node.positions.len() > 1 {
                         unsafe {
                             let _failed = layout.write_all(&std::mem::transmute::<_, [u8; 8]>((
                                 std::f32::NAN,
-                                node.transforms.len() as u32,
+                                node.positions.len() as u32,
                             )));
                         }
                     }
-                    for transform in &node.transforms {
+                    for pos in &node.positions {
                         unsafe {
                             let _failed = layout.write_all(&std::mem::transmute::<_, [u8; 8]>(
-                                transform.pos
-                                    - self.window_size / 2.0 * self.zoom
-                                    - self.view_offset,
+                                pos - self.window_size / 2.0 * self.zoom - self.view_offset,
                             ));
                         }
                     }
@@ -1024,23 +1003,21 @@ impl GraphEditor {
                 }
             }
             for node in self.place_nodes.iter() {
-                if !node.transforms.is_empty() {
+                if !node.positions.is_empty() {
                     let line: String = node.name.iter().collect();
                     let _failed = writeln!(place_keys, "{}", line);
-                    if node.transforms.len() > 1 {
+                    if node.positions.len() > 1 {
                         unsafe {
                             let _failed = layout.write_all(&std::mem::transmute::<_, [u8; 8]>((
                                 std::f32::NAN,
-                                node.transforms.len() as u32,
+                                node.positions.len() as u32,
                             )));
                         }
                     }
-                    for transform in &node.transforms {
+                    for pos in &node.positions {
                         unsafe {
                             let _failed = layout.write_all(&std::mem::transmute::<_, [u8; 8]>(
-                                transform.pos
-                                    - self.window_size / 2.0 * self.zoom
-                                    - self.view_offset,
+                                pos - self.window_size / 2.0 * self.zoom - self.view_offset,
                             ));
                         }
                     }
@@ -1146,7 +1123,7 @@ impl GraphEditor {
             if let Ok(mut layout) = File::open(pnl) {
                 for node in self.transition_nodes.iter_mut() {
                     use std::io::Read;
-                    node.transforms.clear();
+                    node.positions.clear();
                     let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
                     let _failed = layout.read(&mut buffer);
                     if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
@@ -1154,28 +1131,22 @@ impl GraphEditor {
                         if first.is_nan() {
                             for _i in 0..count {
                                 let _failed = layout.read(&mut buffer);
-                                let mut transform = NodeTransform {
-                                    pos: unsafe { std::mem::transmute(buffer) },
-                                    vel: Vector2::new(0.0, 0.0),
-                                };
-                                transform.pos += self.window_size / 2.0;
-                                node.transforms.push(transform);
+                                let mut pos = unsafe { std::mem::transmute(buffer) };
+                                pos += self.window_size / 2.0;
+                                node.positions.push(pos);
                             }
                         } else {
-                            let mut transform = NodeTransform {
-                                pos: unsafe { std::mem::transmute(buffer) },
-                                vel: Vector2::new(0.0, 0.0),
-                            };
-                            transform.pos += self.window_size / 2.0;
-                            node.transforms.push(transform);
+                            let mut pos = unsafe { std::mem::transmute(buffer) };
+                            pos += self.window_size / 2.0;
+                            node.positions.push(pos);
                         }
                     } else {
-                        node.transforms.clear();
+                        node.positions.clear();
                     }
                 }
                 for node in self.place_nodes.iter_mut() {
                     use std::io::Read;
-                    node.transforms.clear();
+                    node.positions.clear();
                     let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
                     let _failed = layout.read(&mut buffer);
                     if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
@@ -1183,23 +1154,17 @@ impl GraphEditor {
                         if first.is_nan() {
                             for _i in 0..count {
                                 let _failed = layout.read(&mut buffer);
-                                let mut transform = NodeTransform {
-                                    pos: unsafe { std::mem::transmute(buffer) },
-                                    vel: Vector2::new(0.0, 0.0),
-                                };
-                                transform.pos += self.window_size / 2.0;
-                                node.transforms.push(transform);
+                                let mut pos = unsafe { std::mem::transmute(buffer) };
+                                pos += self.window_size / 2.0;
+                                node.positions.push(pos);
                             }
                         } else {
-                            let mut transform = NodeTransform {
-                                pos: unsafe { std::mem::transmute(buffer) },
-                                vel: Vector2::new(0.0, 0.0),
-                            };
-                            transform.pos += self.window_size / 2.0;
-                            node.transforms.push(transform);
+                            let mut pos = unsafe { std::mem::transmute(buffer) };
+                            pos += self.window_size / 2.0;
+                            node.positions.push(pos);
                         }
                     } else {
-                        node.transforms.clear();
+                        node.positions.clear();
                     }
                 }
             }
@@ -1260,8 +1225,8 @@ impl GraphEditor {
                 let count = self.net.safe().initial_token_counts()[*pid as usize];
                 result = format!("{}{}\n{}\n{}\n", result, name, count, subindices.len());
                 for &subindex in subindices {
-                    let transform = &node.transforms[subindex];
-                    let pos = transform.pos - self.relative_mouse_pos();
+                    let pos = &node.positions[subindex];
+                    let pos = pos - self.relative_mouse_pos();
                     result = format!("{}{} {}\n", result, pos.x, pos.y);
                 }
             }
@@ -1271,8 +1236,8 @@ impl GraphEditor {
                 let name: String = node.name.iter().collect();
                 result = format!("{}{}\n{}\n", result, name, subindices.len());
                 for &subindex in subindices {
-                    let transform = &node.transforms[subindex];
-                    let pos = transform.pos - self.relative_mouse_pos();
+                    let pos = &node.positions[subindex];
+                    let pos = pos - self.relative_mouse_pos();
                     result = format!("{}{} {}\n", result, pos.x, pos.y);
                 }
                 let transition = &self.net.safe().transitions()[*tid as usize];
@@ -1722,10 +1687,10 @@ impl GraphEditor {
             } else if pid != connect_node.index || self.modifiers.shift {
                 let node = &self.place_nodes[pid as usize];
                 let node_pos: Vector2<f32> =
-                    subindices.iter().map(|&tid| node.transforms[tid].pos).sum();
+                    subindices.iter().map(|&tid| node.positions[tid]).sum();
                 let node_pos = node_pos / subindices.len() as f32;
                 let other = &self.place_nodes[connect_node.index as usize];
-                let other_pos = other.transforms[connect_node.subindex].pos;
+                let other_pos = other.positions[connect_node.subindex];
                 let new_pos = node_pos
                     + (other_pos - node_pos) / 4.0
                     + (self.relative_mouse_pos() - node_pos) / 4.0;
@@ -1759,10 +1724,10 @@ impl GraphEditor {
             } else if tid != connect_node.index || self.modifiers.ctrl {
                 let node = &self.transition_nodes[tid as usize];
                 let node_pos: Vector2<f32> =
-                    subindices.iter().map(|&tid| node.transforms[tid].pos).sum();
+                    subindices.iter().map(|&tid| node.positions[tid]).sum();
                 let node_pos = node_pos / subindices.len() as f32;
                 let other = &self.transition_nodes[connect_node.index as usize];
-                let other_pos = other.transforms[connect_node.subindex].pos;
+                let other_pos = other.positions[connect_node.subindex];
                 let new_pos = node_pos
                     + (other_pos - node_pos) / 4.0
                     + (self.relative_mouse_pos() - node_pos) / 4.0;
@@ -1813,18 +1778,15 @@ impl GraphEditor {
                     let selected_pids: Vec<_> = self.selected.pids.keys().cloned().collect();
                     for pid in selected_pids {
                         let node = &self.place_nodes[pid as usize];
-                        if let Some((pos, _)) =
-                            node.transforms.iter().fold(None, |result, transform| {
-                                let new_distance =
-                                    (transform.pos - self.relative_mouse_pos()).norm_squared();
-                                if let Some((position, distance)) = result {
-                                    if new_distance >= distance {
-                                        return Some((position, distance));
-                                    }
+                        if let Some((pos, _)) = node.positions.iter().fold(None, |result, pos| {
+                            let new_distance = (pos - self.relative_mouse_pos()).norm_squared();
+                            if let Some((position, distance)) = result {
+                                if new_distance >= distance {
+                                    return Some((position, distance));
                                 }
-                                Some((transform.pos, new_distance))
-                            })
-                        {
+                            }
+                            Some((*pos, new_distance))
+                        }) {
                             let new_id = self.net.safe_mut().add_connected_transition(&[pid]);
                             let transition = self.add_transition(
                                 new_id,
@@ -1841,18 +1803,15 @@ impl GraphEditor {
                     let selected_tids: Vec<_> = self.selected.tids.keys().cloned().collect();
                     for tid in selected_tids {
                         let node = &self.transition_nodes[tid as usize];
-                        if let Some((pos, _)) =
-                            node.transforms.iter().fold(None, |result, transform| {
-                                let new_distance =
-                                    (transform.pos - self.relative_mouse_pos()).norm_squared();
-                                if let Some((position, distance)) = result {
-                                    if new_distance >= distance {
-                                        return Some((position, distance));
-                                    }
+                        if let Some((pos, _)) = node.positions.iter().fold(None, |result, pos| {
+                            let new_distance = (pos - self.relative_mouse_pos()).norm_squared();
+                            if let Some((position, distance)) = result {
+                                if new_distance >= distance {
+                                    return Some((position, distance));
                                 }
-                                Some((transform.pos, new_distance))
-                            })
-                        {
+                            }
+                            Some((*pos, new_distance))
+                        }) {
                             let new_id = self.net.safe_mut().add_place();
                             self.net.safe_mut().connect_out(tid, new_id);
                             let place = self.add_place(
@@ -1889,24 +1848,24 @@ impl GraphEditor {
                     let mut prev_offset = Vector2::new(0.0, 0.0);
 
                     for tid in place.next() {
-                        let transforms = &self.transition_nodes[*tid as usize].transforms;
-                        if !transforms.is_empty() {
+                        let positions = &self.transition_nodes[*tid as usize].positions;
+                        if !positions.is_empty() {
                             let mut current_offset = Vector2::new(0.0, 0.0);
-                            for next_transform in transforms {
-                                current_offset += next_transform.pos;
+                            for next_transform in positions {
+                                current_offset += next_transform;
                             }
-                            next_offset += current_offset / transforms.len() as f32;
+                            next_offset += current_offset / positions.len() as f32;
                         }
                     }
 
                     for tid in place.prev() {
-                        let transforms = &self.transition_nodes[*tid as usize].transforms;
-                        if !transforms.is_empty() {
+                        let positions = &self.transition_nodes[*tid as usize].positions;
+                        if !positions.is_empty() {
                             let mut current_offset = Vector2::new(0.0, 0.0);
-                            for prev_transform in transforms {
-                                current_offset += prev_transform.pos;
+                            for prev_transform in positions {
+                                current_offset += prev_transform;
                             }
-                            prev_offset += current_offset / transforms.len() as f32;
+                            prev_offset += current_offset / positions.len() as f32;
                         }
                     }
 
@@ -1915,12 +1874,12 @@ impl GraphEditor {
                         / 2.0;
 
                     for tid in place.next() {
-                        for next_transform in &self.transition_nodes[*tid as usize].transforms {
-                            next_offset += next_transform.pos;
+                        for next_transform in &self.transition_nodes[*tid as usize].positions {
+                            next_offset += next_transform;
                             self.graph_renderer.draw_arrow(
                                 frame,
                                 offset - self.view_offset,
-                                next_transform.pos - self.view_offset,
+                                next_transform - self.view_offset,
                                 true,
                                 true,
                                 false,
@@ -1929,11 +1888,11 @@ impl GraphEditor {
                     }
 
                     for tid in place.prev() {
-                        for prev_transform in &self.transition_nodes[*tid as usize].transforms {
-                            prev_offset += prev_transform.pos - offset;
+                        for prev_transform in &self.transition_nodes[*tid as usize].positions {
+                            prev_offset += prev_transform - offset;
                             self.graph_renderer.draw_arrow(
                                 frame,
-                                prev_transform.pos - self.view_offset,
+                                prev_transform - self.view_offset,
                                 offset - self.view_offset,
                                 false,
                                 false,
@@ -1953,24 +1912,24 @@ impl GraphEditor {
                     let mut prev_offset = Vector2::new(0.0, 0.0);
 
                     for pid in transition.next() {
-                        let transforms = &self.place_nodes[*pid as usize].transforms;
-                        if !transforms.is_empty() {
+                        let positions = &self.place_nodes[*pid as usize].positions;
+                        if !positions.is_empty() {
                             let mut current_offset = Vector2::new(0.0, 0.0);
-                            for next_transform in transforms {
-                                current_offset += next_transform.pos;
+                            for next_transform in positions {
+                                current_offset += next_transform;
                             }
-                            next_offset += current_offset / transforms.len() as f32;
+                            next_offset += current_offset / positions.len() as f32;
                         }
                     }
 
                     for pid in transition.prev() {
-                        let transforms = &self.place_nodes[*pid as usize].transforms;
-                        if !transforms.is_empty() {
+                        let positions = &self.place_nodes[*pid as usize].positions;
+                        if !positions.is_empty() {
                             let mut current_offset = Vector2::new(0.0, 0.0);
-                            for prev_transform in transforms {
-                                current_offset += prev_transform.pos;
+                            for prev_transform in positions {
+                                current_offset += prev_transform;
                             }
-                            prev_offset += current_offset / transforms.len() as f32;
+                            prev_offset += current_offset / positions.len() as f32;
                         }
                     }
 
@@ -1979,12 +1938,12 @@ impl GraphEditor {
                         / 2.0;
 
                     for pid in transition.next() {
-                        for next_transform in &self.place_nodes[*pid as usize].transforms {
-                            next_offset += next_transform.pos - offset;
+                        for next_transform in &self.place_nodes[*pid as usize].positions {
+                            next_offset += next_transform - offset;
                             self.graph_renderer.draw_arrow(
                                 frame,
                                 offset - self.view_offset,
-                                next_transform.pos - self.view_offset,
+                                next_transform - self.view_offset,
                                 false,
                                 true,
                                 false,
@@ -1993,11 +1952,11 @@ impl GraphEditor {
                     }
 
                     for pid in transition.prev() {
-                        for prev_transform in &self.place_nodes[*pid as usize].transforms {
-                            prev_offset += prev_transform.pos - offset;
+                        for prev_transform in &self.place_nodes[*pid as usize].positions {
+                            prev_offset += prev_transform - offset;
                             self.graph_renderer.draw_arrow(
                                 frame,
-                                prev_transform.pos - self.view_offset,
+                                prev_transform - self.view_offset,
                                 offset - self.view_offset,
                                 true,
                                 false,
@@ -2014,22 +1973,18 @@ impl GraphEditor {
                 for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
                     for tid in place.next() {
                         if let Some((pos, next_pos, _)) = iproduct!(
-                            &node.transforms,
-                            &self.transition_nodes[*tid as usize].transforms
+                            &node.positions,
+                            &self.transition_nodes[*tid as usize].positions
                         )
-                        .fold(
-                            None,
-                            |result, (transform, next_transform)| {
-                                let new_distance =
-                                    (next_transform.pos - transform.pos).norm_squared();
-                                if let Some((_, _, distance)) = result {
-                                    if new_distance >= distance {
-                                        return result;
-                                    }
+                        .fold(None, |result, (pos, next_transform)| {
+                            let new_distance = (next_transform - pos).norm_squared();
+                            if let Some((_, _, distance)) = result {
+                                if new_distance >= distance {
+                                    return result;
                                 }
-                                Some((transform.pos, next_transform.pos, new_distance))
-                            },
-                        ) {
+                            }
+                            Some((pos, next_transform, new_distance))
+                        }) {
                             self.graph_renderer.draw_arrow(
                                 frame,
                                 pos - self.view_offset,
@@ -2043,22 +1998,18 @@ impl GraphEditor {
 
                     for tid in place.prev() {
                         if let Some((pos, prev_pos, _)) = iproduct!(
-                            &node.transforms,
-                            &self.transition_nodes[*tid as usize].transforms
+                            &node.positions,
+                            &self.transition_nodes[*tid as usize].positions
                         )
-                        .fold(
-                            None,
-                            |result, (transform, prev_transform)| {
-                                let new_distance =
-                                    (prev_transform.pos - transform.pos).norm_squared();
-                                if let Some((_, _, distance)) = result {
-                                    if new_distance >= distance {
-                                        return result;
-                                    }
+                        .fold(None, |result, (pos, prev_transform)| {
+                            let new_distance = (prev_transform - pos).norm_squared();
+                            if let Some((_, _, distance)) = result {
+                                if new_distance >= distance {
+                                    return result;
                                 }
-                                Some((transform.pos, prev_transform.pos, new_distance))
-                            },
-                        ) {
+                            }
+                            Some((pos, prev_transform, new_distance))
+                        }) {
                             self.graph_renderer.draw_arrow(
                                 frame,
                                 prev_pos - self.view_offset,
@@ -2093,8 +2044,8 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             .iter_mut()
                             .chain(&mut self.place_nodes)
                         {
-                            for transform in &mut node.transforms {
-                                transform.pos -= half_size * self.zoom;
+                            for pos in &mut node.positions {
+                                *pos -= half_size * self.zoom;
                             }
                         }
                         self.window_size = Vector2::new(*width as f32, *height as f32);
@@ -2104,8 +2055,8 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             .iter_mut()
                             .chain(&mut self.place_nodes)
                         {
-                            for transform in &mut node.transforms {
-                                transform.pos += half_size * self.zoom;
+                            for pos in &mut node.positions {
+                                *pos += half_size * self.zoom;
                             }
                         }
                         let size = self.window_size;
@@ -2429,9 +2380,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                                     name: node.name.clone(),
                                                     positions: subindices
                                                         .iter()
-                                                        .map(|&subindex| {
-                                                            node.transforms[subindex].pos
-                                                        })
+                                                        .map(|&subindex| node.positions[subindex])
                                                         .collect(),
                                                 });
                                             }
@@ -2481,9 +2430,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                                     name: node.name.clone(),
                                                     positions: subindices
                                                         .iter()
-                                                        .map(|&subindex| {
-                                                            node.transforms[subindex].pos
-                                                        })
+                                                        .map(|&subindex| node.positions[subindex])
                                                         .collect(),
                                                 });
                                             }
@@ -2539,9 +2486,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                                     name: node.name.clone(),
                                                     positions: subindices
                                                         .iter()
-                                                        .map(|&subindex| {
-                                                            node.transforms[subindex].pos
-                                                        })
+                                                        .map(|&subindex| node.positions[subindex])
                                                         .collect(),
                                                 });
                                             }
@@ -2560,9 +2505,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                                     name: node.name.clone(),
                                                     positions: subindices
                                                         .iter()
-                                                        .map(|&subindex| {
-                                                            node.transforms[subindex].pos
-                                                        })
+                                                        .map(|&subindex| node.positions[subindex])
                                                         .collect(),
                                                 });
                                             }
@@ -2650,15 +2593,15 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 if self.view_mode != ViewMode::Actions {
                     for &pid in self.selected.pids.keys() {
                         let node = &self.place_nodes[pid as usize];
-                        if node.transforms.len() > 1 {
+                        if node.positions.len() > 1 {
                             let mut center = Vector2::new(0.0, 0.0);
-                            for transform in &node.transforms {
-                                center += transform.pos;
+                            for pos in &node.positions {
+                                center += pos;
                             }
-                            center /= node.transforms.len() as f32;
+                            center /= node.positions.len() as f32;
 
-                            for transform in &node.transforms {
-                                let pos = transform.pos - self.view_offset;
+                            for pos in &node.positions {
+                                let pos = pos - self.view_offset;
                                 self.graph_renderer.draw_line(
                                     frame,
                                     pos,
@@ -2672,15 +2615,15 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 if self.view_mode != ViewMode::State {
                     for &tid in self.selected.tids.keys() {
                         let node = &self.transition_nodes[tid as usize];
-                        if node.transforms.len() > 1 {
+                        if node.positions.len() > 1 {
                             let mut center = Vector2::new(0.0, 0.0);
-                            for transform in &node.transforms {
-                                center += transform.pos;
+                            for pos in &node.positions {
+                                center += pos;
                             }
-                            center /= node.transforms.len() as f32;
+                            center /= node.positions.len() as f32;
 
-                            for transform in &node.transforms {
-                                let pos = transform.pos - self.view_offset;
+                            for pos in &node.positions {
+                                let pos = pos - self.view_offset;
                                 self.graph_renderer.draw_line(
                                     frame,
                                     pos,
@@ -2698,12 +2641,12 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         let show_cursor = self.selected.pids.contains_key(&(index as u32))
                             && (!self.text_content_shown || self.selected.tids.len() != 1);
 
-                        for (subindex, transform) in node.transforms.iter().enumerate() {
+                        for (subindex, pos) in node.positions.iter().enumerate() {
                             let count = self.token_count(index);
-                            if self.is_inside(transform.pos, Vector2::new(RAD * 2.0, RAD * 2.0)) {
+                            if self.is_inside(*pos, Vector2::new(RAD * 2.0, RAD * 2.0)) {
                                 self.graph_renderer.draw_place(
                                     frame,
-                                    transform.pos - self.view_offset,
+                                    pos - self.view_offset,
                                     default_font,
                                     &node.name,
                                     node.name_cursor,
@@ -2723,10 +2666,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         for (pid, subindices) in self.selected.pids.iter() {
                             let node = &self.place_nodes[*pid as usize];
                             for &subindex in subindices {
-                                let transform = &node.transforms[subindex];
+                                let pos = &node.positions[subindex];
                                 self.graph_renderer.draw_arrow(
                                     frame,
-                                    transform.pos - self.view_offset,
+                                    pos - self.view_offset,
                                     self.mouse_pos * self.zoom,
                                     true,
                                     false,
@@ -2747,11 +2690,11 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         };
                         let show_cursor = self.selected.tids.contains_key(&(index as u32))
                             && (!self.text_content_shown || self.selected.tids.len() != 1);
-                        for (subindex, transform) in node.transforms.iter().enumerate() {
-                            if self.is_inside(transform.pos, Vector2::new(WSIZE, HSIZE)) {
+                        for (subindex, pos) in node.positions.iter().enumerate() {
+                            if self.is_inside(*pos, Vector2::new(WSIZE, HSIZE)) {
                                 self.graph_renderer.draw_transition(
                                     frame,
-                                    transform.pos - self.view_offset,
+                                    pos - self.view_offset,
                                     default_font,
                                     &node.name,
                                     node.name_cursor,
@@ -2772,10 +2715,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         for (tid, subindices) in self.selected.tids.iter() {
                             let node = &self.transition_nodes[*tid as usize];
                             for &subindex in subindices {
-                                let transform = &node.transforms[subindex];
+                                let pos = &node.positions[subindex];
                                 self.graph_renderer.draw_arrow(
                                     frame,
-                                    transform.pos - self.view_offset,
+                                    pos - self.view_offset,
                                     self.mouse_pos * self.zoom,
                                     false,
                                     false,
@@ -2864,27 +2807,26 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                     ..
                 }) = &mut self.grab
                 {
-                    let accvec: Vector2<f32> = relative_mouse_pos - *grab_pos;
+                    let movevec: Vector2<f32> = relative_mouse_pos - *grab_pos;
 
                     match move_type {
                         MoveType::Nodes => {
                             for (pid, subindices) in self.selected.pids.iter() {
-                                let transforms = &mut self.place_nodes[*pid as usize].transforms;
+                                let positions = &mut self.place_nodes[*pid as usize].positions;
                                 for &subindex in subindices {
-                                    transforms[subindex].vel += accvec / F;
+                                    positions[subindex] += movevec;
                                 }
                             }
                             for (tid, subindices) in self.selected.tids.iter() {
-                                let transforms =
-                                    &mut self.transition_nodes[*tid as usize].transforms;
+                                let positions = &mut self.transition_nodes[*tid as usize].positions;
                                 for &subindex in subindices {
-                                    transforms[subindex].vel += accvec / F;
+                                    positions[subindex] += movevec;
                                 }
                             }
-                            *grab_pos += accvec;
+                            *grab_pos += movevec;
                         }
                         MoveType::View => {
-                            self.view_vel = -accvec / F;
+                            self.view_vel = -movevec / F;
                         }
                     }
                 }
@@ -2902,14 +2844,14 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 let pid =
                                     *string_searcher.list.pids.iter().nth(id as usize).unwrap();
                                 let node = &self.place_nodes[pid as usize];
-                                node.transforms.iter().fold(None, |result, transform| {
-                                    let new_distance = (transform.pos - view_center).norm_squared();
+                                node.positions.iter().fold(None, |result, pos| {
+                                    let new_distance = (pos - view_center).norm_squared();
                                     if let Some((position, distance)) = result {
                                         if new_distance >= distance {
                                             return Some((position, distance));
                                         }
                                     }
-                                    Some((transform.pos, new_distance))
+                                    Some((pos, new_distance))
                                 })
                             }
                             Transition => {
@@ -2917,14 +2859,14 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 let tid =
                                     *string_searcher.list.tids.iter().nth(id as usize).unwrap();
                                 let node = &self.transition_nodes[tid as usize];
-                                node.transforms.iter().fold(None, |result, transform| {
-                                    let new_distance = (transform.pos - view_center).norm_squared();
+                                node.positions.iter().fold(None, |result, pos| {
+                                    let new_distance = (pos - view_center).norm_squared();
                                     if let Some((position, distance)) = result {
                                         if new_distance >= distance {
                                             return Some((position, distance));
                                         }
                                     }
-                                    Some((transform.pos, new_distance))
+                                    Some((pos, new_distance))
                                 })
                             }
                         } {
@@ -2933,16 +2875,6 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                     }
                 }
 
-                for node in self
-                    .place_nodes
-                    .iter_mut()
-                    .chain(self.transition_nodes.iter_mut())
-                {
-                    for transform in &mut node.transforms {
-                        transform.pos += transform.vel;
-                        transform.vel *= (F - 1.0) / F
-                    }
-                }
                 self.view_offset += self.view_vel;
                 self.view_vel *= (F - 1.0) / F
             }
