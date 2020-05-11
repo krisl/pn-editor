@@ -169,6 +169,11 @@ mod edit_list {
             self.pids.is_empty() && self.tids.is_empty()
         }
 
+        pub fn is_single(&self) -> bool {
+            (self.pids.is_empty() && self.tids.is_single())
+                || (self.pids.is_single() && self.tids.is_empty())
+        }
+
         pub fn clear(&mut self) {
             self.pids.clear();
             self.tids.clear();
@@ -746,9 +751,6 @@ impl GraphEditor {
                 node.content_cursor = 0;
                 node.content.insert(node.content_line, line);
             } else if let Some(string_searcher) = &mut self.string_searcher {
-                if !self.modifiers.shift {
-                    self.selected.clear();
-                }
                 if self.modifiers.ctrl {
                     for pid in &string_searcher.list.pids {
                         if !self.selected.pids.contains_key(pid) {
@@ -1326,14 +1328,10 @@ impl GraphEditor {
         self.changes = true;
         let grab_pos = self.relative_mouse_pos();
         let contains_node = self.selected.contains(&node_id);
-        if !self.modifiers.shift {
+        if !self.modifiers.shift && !contains_node {
             self.selected.clear();
         }
-        let is_single = (self.selected.pids.is_single() && self.selected.tids.is_empty())
-            || (self.selected.tids.is_single() && self.selected.pids.is_empty());
-        if !contains_node || !self.modifiers.shift {
-            self.selected.add(node_id)
-        }
+        self.selected.add(node_id);
         use GrabKind::*;
         let grab_kind = if special {
             Connect
@@ -1344,7 +1342,7 @@ impl GraphEditor {
             pos: grab_pos,
             kind: grab_kind,
             moved: false,
-            deselect: (is_single || self.modifiers.shift) && contains_node,
+            deselect: (self.selected.is_single() || self.modifiers.shift) && contains_node,
             duplicate: if !special && (self.modifiers.ctrl || self.modifiers.alt) {
                 Some(if self.modifiers.ctrl {
                     DuplicationType::New
@@ -1399,9 +1397,6 @@ impl GraphEditor {
                 deselect: false,
                 duplicate: None,
             });
-            if !self.modifiers.shift && !special {
-                self.selected.clear();
-            }
         }
     }
 
@@ -1827,11 +1822,14 @@ impl GraphEditor {
                 }
             }
         }
-        let mut new_edit = SelectionList::new();
-        for node in new_nodes {
-            new_edit.add(node);
+        if !self.modifiers.shift {
+            self.selected.clear()
         }
-        self.selected = new_edit;
+        if !self.modifiers.alt {
+            for node in new_nodes {
+                self.selected.add(node);
+            }
+        }
     }
 
     fn draw_arcs(&mut self, frame: &nanovg::Frame) {
@@ -2227,15 +2225,26 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         self.modifiers = *modifiers;
 
                         if let Some(Grab {
-                            kind: GrabKind::Move(MoveType::Nodes),
+                            kind: GrabKind::Move(_),
                             moved: false,
-                            deselect: true,
+                            deselect,
                             ..
                         }) = self.grab
                         {
                             let click_pos = self.relative_mouse_pos();
                             if let Some(node_id) = self.click_info(click_pos) {
-                                self.selected.remove_node(node_id);
+                                if self.modifiers.shift {
+                                    if deselect {
+                                        self.selected.remove_node(node_id);
+                                    }
+                                } else {
+                                    self.selected.clear();
+                                    self.selected.add(node_id);
+                                }
+                            } else {
+                                if !self.modifiers.shift {
+                                    self.selected.clear()
+                                }
                             }
                         }
 
@@ -2315,7 +2324,6 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                             if let (true, Some(net)) =
                                 (self.modifiers.alt, self.net.simulated_mut())
                             {
-                                self.selected.clear();
                                 if let NodeKind::Transition = node_id.kind {
                                     let state = &mut net.state_mut(self.simulation);
                                     let info = &mut self.state_infos[self.simulation];
