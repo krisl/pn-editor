@@ -1837,8 +1837,11 @@ impl GraphEditor {
     }
 
     fn draw_arcs(&mut self, frame: &nanovg::Frame) {
+        use itertools::iproduct;
+        use ViewMode::*;
+
         match self.view_mode {
-            ViewMode::Actions => {
+            Actions => {
                 for place in self.net.safe().places() {
                     if place.next_count == 0 || place.prev_count == 0 {
                         continue;
@@ -1904,7 +1907,7 @@ impl GraphEditor {
                 }
             }
 
-            ViewMode::State => {
+            State => {
                 for transition in self.net.safe().transitions() {
                     if transition.next_count == 0 || transition.prev_count == 0 {
                         continue;
@@ -1970,24 +1973,35 @@ impl GraphEditor {
                 }
             }
 
-            ViewMode::Default => {
-                use itertools::iproduct;
-
-                for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
-                    for tid in place.next() {
-                        if let Some((pos, next_pos, _)) = iproduct!(
-                            &node.positions,
-                            &self.transition_nodes[*tid as usize].positions
-                        )
-                        .fold(None, |result, (pos, next_transform)| {
-                            let new_distance = (next_transform - pos).norm_squared();
+            Default => {
+                fn nearest_position_pair(
+                    positions: &Vec<Vector2<f32>>,
+                    other_positions: &Vec<Vector2<f32>>,
+                ) -> Option<(Vector2<f32>, Vector2<f32>)> {
+                    if let Some((pos, other_pos, _)) = iproduct!(positions, other_positions).fold(
+                        None,
+                        |result, (pos, other_pos)| {
+                            let new_distance = (other_pos - pos).norm_squared();
                             if let Some((_, _, distance)) = result {
                                 if new_distance >= distance {
                                     return result;
                                 }
                             }
-                            Some((pos, next_transform, new_distance))
-                        }) {
+                            Some((pos, other_pos, new_distance))
+                        },
+                    ) {
+                        Some((*pos, *other_pos))
+                    } else {
+                        None
+                    }
+                }
+
+                for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
+                    for tid in place.next() {
+                        if let Some((pos, next_pos)) = nearest_position_pair(
+                            &node.positions,
+                            &self.transition_nodes[*tid as usize].positions,
+                        ) {
                             self.graph_renderer.draw_arrow(
                                 frame,
                                 pos - self.view_offset + self.window_size / 2.0 * self.zoom,
@@ -2000,19 +2014,10 @@ impl GraphEditor {
                     }
 
                     for tid in place.prev() {
-                        if let Some((pos, prev_pos, _)) = iproduct!(
+                        if let Some((pos, prev_pos)) = nearest_position_pair(
                             &node.positions,
-                            &self.transition_nodes[*tid as usize].positions
-                        )
-                        .fold(None, |result, (pos, prev_transform)| {
-                            let new_distance = (prev_transform - pos).norm_squared();
-                            if let Some((_, _, distance)) = result {
-                                if new_distance >= distance {
-                                    return result;
-                                }
-                            }
-                            Some((pos, prev_transform, new_distance))
-                        }) {
+                            &self.transition_nodes[*tid as usize].positions,
+                        ) {
                             self.graph_renderer.draw_arrow(
                                 frame,
                                 prev_pos - self.view_offset + self.window_size / 2.0 * self.zoom,
