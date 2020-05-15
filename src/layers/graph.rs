@@ -1191,18 +1191,22 @@ impl GraphEditor {
         }
     }
 
-    fn load(&mut self) {
+    fn load(&mut self, force_path: bool) {
         if !self.ensure_saved(false) {
             return;
         }
-        if let Some(path) = open_file_dialog(
-            "Choose a file to load",
-            &self.net_path,
-            Some((
-                &["*.pns", "*.pnl", "*.pnk", "*.pnkp", "*.story"],
-                "Petri net files",
-            )),
-        ) {
+        if let Some(path) = if !force_path && self.save_path {
+            Some(self.net_path.clone())
+        } else {
+            open_file_dialog(
+                "Choose a file to load",
+                &self.net_path,
+                Some((
+                    &["*.pns", "*.pnl", "*.pnk", "*.pnkp", "*.story"],
+                    "Petri net files",
+                )),
+            )
+        } {
             self.load_net(ending_less_path(path))
         }
     }
@@ -2130,7 +2134,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         if self.modifiers.ctrl {
                             match keycode {
                                 S => self.save(self.modifiers.shift),
-                                O => self.load(),
+                                O => self.load(!self.modifiers.shift),
                                 G => {
                                     if self.snapping.is_some() {
                                         self.snapping = None;
