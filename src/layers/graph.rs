@@ -31,6 +31,11 @@ const W: usize = 16 * 60;
 const B: usize = 0x40;
 const H: usize = 9 * 60;
 
+fn snap(pos: &mut Vector2<f32>, snap_size: f32) {
+    pos.x = (pos.x / snap_size).round() * snap_size;
+    pos.y = (pos.y / snap_size).round() * snap_size;
+}
+
 struct Node {
     positions: Vec<Vector2<f32>>,
     name: Vec<char>,
@@ -958,9 +963,7 @@ impl GraphEditor {
 
         let net = self.net.safe();
         if let Some(snap_size) = self.snapping {
-            let pos = &mut self.view_offset;
-            pos.x = (pos.x / snap_size).round() * snap_size;
-            pos.y = (pos.y / snap_size).round() * snap_size;
+            snap(&mut self.view_offset, snap_size);
         }
         if let (Ok(mut layout), Ok(mut keys), Ok(mut place_keys), Ok(mut story)) = (
             File::create(pnl),
@@ -2287,25 +2290,17 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                         for (tid, subindices) in self.selected.tids.iter() {
                                             let node = &mut self.transition_nodes[*tid as usize];
                                             for &index in subindices {
-                                                let pos = &mut node.positions[index];
-                                                pos.x = (pos.x / snap_size).round() * snap_size;
-                                                pos.y = (pos.y / snap_size).round() * snap_size;
+                                                snap(&mut node.positions[index], snap_size);
                                             }
                                         }
                                         for (pid, subindices) in self.selected.pids.iter() {
                                             let node = &mut self.place_nodes[*pid as usize];
                                             for &index in subindices {
-                                                let pos = &mut node.positions[index];
-                                                pos.x = (pos.x / snap_size).round() * snap_size;
-                                                pos.y = (pos.y / snap_size).round() * snap_size;
+                                                snap(&mut node.positions[index], snap_size);
                                             }
                                         }
                                     }
-                                    MoveType::View => {
-                                        let pos = &mut self.view_offset;
-                                        pos.x = (pos.x / snap_size).round() * snap_size;
-                                        pos.y = (pos.y / snap_size).round() * snap_size;
-                                    }
+                                    MoveType::View => snap(&mut self.view_offset, snap_size),
                                 }
                             }
                         }
