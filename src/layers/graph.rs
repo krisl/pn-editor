@@ -2646,14 +2646,14 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 default_font,
             }) => {
                 if self.view_mode != ViewMode::Actions {
-                    for &pid in self.selected.pids.keys() {
+                    for (&pid, subindices) in self.selected.pids.iter() {
                         let node = &self.place_nodes[pid as usize];
-                        if node.positions.len() > 1 {
+                        if !subindices.is_empty() {
                             let mut center = Vector2::new(0.0, 0.0);
-                            for pos in &node.positions {
-                                center += pos;
+                            for subindex in subindices {
+                                center += node.positions[*subindex];
                             }
-                            center /= node.positions.len() as f32;
+                            center /= subindices.len() as f32;
 
                             for pos in &node.positions {
                                 let pos =
