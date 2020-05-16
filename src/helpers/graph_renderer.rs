@@ -309,31 +309,32 @@ impl GraphRenderer {
         let to = to / self.zoom;
         let dv = to - from;
         let poffset = dv.normalize() * RAD / self.zoom;
-        let (toffset, tdirection) = if dv.x.abs() + HSIZE / 2.0 > dv.y.abs() + WSIZE / 2.0 {
-            (
-                Vector2::new(
-                    if dv.x > 0.0 {
-                        WSIZE / self.zoom
-                    } else {
-                        -WSIZE / self.zoom
-                    },
-                    dv.y / (dv.x.abs() + HSIZE / 2.0) * HSIZE / self.zoom,
-                ) / 2.0,
-                Vector2::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, 0.0),
-            )
-        } else {
-            (
-                Vector2::new(
-                    dv.x / (dv.y.abs() + WSIZE / 2.0) * WSIZE / self.zoom,
-                    if dv.y > 0.0 {
-                        HSIZE / self.zoom
-                    } else {
-                        -HSIZE / self.zoom
-                    },
-                ) / 2.0,
-                Vector2::new(0.0, if dv.y > 0.0 { 1.0 } else { -1.0 }),
-            )
-        };
+        let (toffset, tdirection) =
+            if dv.x.abs() + HSIZE / 2.0 / self.zoom > dv.y.abs() + WSIZE / 2.0 / self.zoom {
+                (
+                    Vector2::new(
+                        if dv.x > 0.0 {
+                            WSIZE / self.zoom
+                        } else {
+                            -WSIZE / self.zoom
+                        },
+                        dv.y / (dv.x.abs() + HSIZE / 2.0 / self.zoom) * HSIZE / self.zoom,
+                    ) / 2.0,
+                    Vector2::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, 0.0),
+                )
+            } else {
+                (
+                    Vector2::new(
+                        dv.x / (dv.y.abs() + WSIZE / 2.0 / self.zoom) * WSIZE / self.zoom,
+                        if dv.y > 0.0 {
+                            HSIZE / self.zoom
+                        } else {
+                            -HSIZE / self.zoom
+                        },
+                    ) / 2.0,
+                    Vector2::new(0.0, if dv.y > 0.0 { 1.0 } else { -1.0 }),
+                )
+            };
         let (from_offset, from_direction, to_offset, to_direction) = if from_place {
             (poffset, poffset.normalize(), toffset, tdirection)
         } else {
