@@ -1837,9 +1837,29 @@ impl GraphEditor {
     }
 
     fn draw_arcs(&mut self, frame: &nanovg::Frame) {
-        use itertools::iproduct;
-        use ViewMode::*;
+        fn nearest_position_pair(
+            positions: &Vec<Vector2<f32>>,
+            other_positions: &Vec<Vector2<f32>>,
+        ) -> Option<(Vector2<f32>, Vector2<f32>)> {
+            use itertools::iproduct;
+            if let Some((pos, other_pos, _)) =
+                iproduct!(positions, other_positions).fold(None, |result, (pos, other_pos)| {
+                    let new_distance = (other_pos - pos).norm_squared();
+                    if let Some((_, _, distance)) = result {
+                        if new_distance >= distance {
+                            return result;
+                        }
+                    }
+                    Some((pos, other_pos, new_distance))
+                })
+            {
+                Some((*pos, *other_pos))
+            } else {
+                None
+            }
+        }
 
+        use ViewMode::*;
         match self.view_mode {
             Actions => {
                 for place in self.net.safe().places() {
@@ -1974,28 +1994,6 @@ impl GraphEditor {
             }
 
             Default => {
-                fn nearest_position_pair(
-                    positions: &Vec<Vector2<f32>>,
-                    other_positions: &Vec<Vector2<f32>>,
-                ) -> Option<(Vector2<f32>, Vector2<f32>)> {
-                    if let Some((pos, other_pos, _)) = iproduct!(positions, other_positions).fold(
-                        None,
-                        |result, (pos, other_pos)| {
-                            let new_distance = (other_pos - pos).norm_squared();
-                            if let Some((_, _, distance)) = result {
-                                if new_distance >= distance {
-                                    return result;
-                                }
-                            }
-                            Some((pos, other_pos, new_distance))
-                        },
-                    ) {
-                        Some((*pos, *other_pos))
-                    } else {
-                        None
-                    }
-                }
-
                 for (node, place) in self.place_nodes.iter().zip(self.net.safe().places()) {
                     for tid in place.next() {
                         if let Some((pos, next_pos)) = nearest_position_pair(
