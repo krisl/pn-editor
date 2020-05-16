@@ -1118,7 +1118,7 @@ impl GraphEditor {
                                 current_key = None;
                                 current_content = Vec::new();
                             }
-                        } else if let None = current_key {
+                        } else if current_key.is_none() {
                             current_key = Some(line);
                         } else {
                             current_content.push(line);
