@@ -309,36 +309,42 @@ impl GraphRenderer {
         let to = to / self.zoom;
         let dv = to - from;
         let poffset = dv.normalize() * RAD / self.zoom;
-        let toffset = if dv.x.abs() / dv.y.abs() > WSIZE / HSIZE {
-            Vector2::new(
-                if dv.x > 0.0 {
-                    WSIZE / self.zoom
-                } else {
-                    -WSIZE / self.zoom
-                },
-                0.0,
+        let (toffset, tdirection) = if dv.x.abs() + HSIZE / 2.0 > dv.y.abs() + WSIZE / 2.0 {
+            (
+                Vector2::new(
+                    if dv.x > 0.0 {
+                        WSIZE / self.zoom
+                    } else {
+                        -WSIZE / self.zoom
+                    },
+                    dv.y / (dv.x.abs() + HSIZE / 2.0) * HSIZE / self.zoom,
+                ) / 2.0,
+                Vector2::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, 0.0),
             )
         } else {
-            Vector2::new(
-                0.0,
-                if dv.y > 0.0 {
-                    HSIZE / self.zoom
-                } else {
-                    -HSIZE / self.zoom
-                },
+            (
+                Vector2::new(
+                    dv.x / (dv.y.abs() + WSIZE / 2.0) * WSIZE / self.zoom,
+                    if dv.y > 0.0 {
+                        HSIZE / self.zoom
+                    } else {
+                        -HSIZE / self.zoom
+                    },
+                ) / 2.0,
+                Vector2::new(0.0, if dv.y > 0.0 { 1.0 } else { -1.0 }),
             )
-        } / 2.0;
-        let (from_offset, to_offset) = if from_place {
-            (poffset, toffset)
+        };
+        let (from_offset, from_direction, to_offset, to_direction) = if from_place {
+            (poffset, poffset.normalize(), toffset, tdirection)
         } else {
-            (toffset, poffset)
+            (toffset, tdirection, poffset, poffset.normalize())
         };
 
         let from = if from_point { from } else { from + from_offset };
         let to = if to_point { to } else { to - to_offset };
         let mag = (to - from).norm();
-        let from2 = from + from_offset.normalize() * mag / 3.0;
-        let to2 = to - to_offset.normalize() * mag / 3.0;
+        let from2 = from + from_direction * mag / 3.0;
+        let to2 = to - to_direction * mag / 3.0;
 
         let last_point = match (from_point, to_point) {
             (true, true) => from,
