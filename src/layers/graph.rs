@@ -14,7 +14,8 @@ use crate::systems::{input::InputEvent, render::RenderEvent};
 use engine::{Change, Layer};
 
 use tinyfiledialogs::{
-    message_box_yes_no, open_file_dialog, save_file_dialog_with_filter, MessageBoxIcon, YesNo,
+    message_box_ok, message_box_yes_no, open_file_dialog, save_file_dialog_with_filter,
+    MessageBoxIcon, YesNo,
 };
 
 use copypasta::{ClipboardContext, ClipboardProvider};
@@ -950,6 +951,24 @@ impl GraphEditor {
     }
 
     fn save(&mut self, force_path: bool) {
+        use std::collections::HashSet as Set;
+        let mut names = Set::new();
+        for node in &self.transition_nodes {
+            if names.contains(&node.name) {
+                message_box_ok(
+                    "Warning",
+                    &format!(
+                        "Cannot Save!\nTransition name '{}' found multiple times.\nRename transitions to ensure only one has this name.",
+                        node.name.iter().collect::<String>()
+                    )[..],
+                    MessageBoxIcon::Warning,
+                );
+                return;
+            } else {
+                names.insert(node.name.clone());
+            }
+        }
+
         if !self.save_path || force_path {
             if let Some(path) = save_file_dialog_with_filter(
                 "Choose a file to save",
