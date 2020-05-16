@@ -651,6 +651,14 @@ impl GraphEditor {
         (self.mouse_pos - self.window_size / 2.0) * self.zoom + self.view_offset
     }
 
+    fn snapped_relative_mouse_pos(&self) -> Vector2<f32> {
+        let mut new_pos = self.relative_mouse_pos();
+        if let Some(snap_size) = self.snapping {
+            snap(&mut new_pos, snap_size);
+        }
+        new_pos
+    }
+
     // edit
 
     fn start_nodes(&mut self) {
@@ -1757,13 +1765,17 @@ impl GraphEditor {
                     if self.selected.pids.len() > 0 {
                         let pids: Vec<_> = self.selected.pids.keys().cloned().collect();
                         let connect_id = self.net.safe_mut().add_connected_transition(&pids[..]);
-                        let transition =
-                            self.add_transition(connect_id, &[self.relative_mouse_pos()], None);
+                        let transition = self.add_transition(
+                            connect_id,
+                            &[self.snapped_relative_mouse_pos()],
+                            None,
+                        );
                         new_nodes.extend(transition);
                     }
                     if self.selected.tids.len() > 0 {
                         let connect_id = self.net.safe_mut().add_place();
-                        let place = self.add_place(connect_id, &[self.relative_mouse_pos()], None);
+                        let place =
+                            self.add_place(connect_id, &[self.snapped_relative_mouse_pos()], None);
                         new_nodes.extend(place);
                         for tid in self.selected.tids.keys() {
                             self.net.safe_mut().connect_out(*tid, connect_id);
@@ -1772,7 +1784,8 @@ impl GraphEditor {
                 }
                 ViewMode::State => {
                     let connect_id = self.net.safe_mut().add_place();
-                    let place = self.add_place(connect_id, &[self.relative_mouse_pos()], None);
+                    let place =
+                        self.add_place(connect_id, &[self.snapped_relative_mouse_pos()], None);
                     new_nodes.extend(place);
                     let selected_pids: Vec<_> = self.selected.pids.keys().cloned().collect();
                     for pid in selected_pids {
@@ -1824,7 +1837,7 @@ impl GraphEditor {
                     }
                     let connect_id = self.net.safe_mut().add_connected_transition(&new_ids[..]);
                     let transition =
-                        self.add_transition(connect_id, &[self.relative_mouse_pos()], None);
+                        self.add_transition(connect_id, &[self.snapped_relative_mouse_pos()], None);
                     new_nodes.extend(transition);
                 }
             }
