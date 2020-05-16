@@ -1698,9 +1698,7 @@ impl GraphEditor {
                 let node_pos = node_pos / subindices.len() as f32;
                 let other = &self.place_nodes[connect_node.index as usize];
                 let other_pos = other.positions[connect_node.subindex];
-                let new_pos = node_pos
-                    + (other_pos - node_pos) / 4.0
-                    + (self.relative_mouse_pos() - node_pos) / 4.0;
+                let new_pos = (node_pos + other_pos) / 2.0;
                 if let Some(net) = self.net.default_mut() {
                     let new_id = net.add_transition();
                     net.connect_in(new_id, pid);
@@ -1735,9 +1733,7 @@ impl GraphEditor {
                 let node_pos = node_pos / subindices.len() as f32;
                 let other = &self.transition_nodes[connect_node.index as usize];
                 let other_pos = other.positions[connect_node.subindex];
-                let new_pos = node_pos
-                    + (other_pos - node_pos) / 4.0
-                    + (self.relative_mouse_pos() - node_pos) / 4.0;
+                let new_pos = (node_pos + other_pos) / 2.0;
                 if let Some(net) = self.net.default_mut() {
                     let new_id = net.add_place();
                     net.connect_in(connect_node.index, new_id);
@@ -1784,8 +1780,8 @@ impl GraphEditor {
                 }
                 ViewMode::State => {
                     let connect_id = self.net.safe_mut().add_place();
-                    let place =
-                        self.add_place(connect_id, &[self.snapped_relative_mouse_pos()], None);
+                    let new_pos = self.snapped_relative_mouse_pos();
+                    let place = self.add_place(connect_id, &[new_pos], None);
                     new_nodes.extend(place);
                     let selected_pids: Vec<_> = self.selected.pids.keys().cloned().collect();
                     for pid in selected_pids {
@@ -1800,11 +1796,8 @@ impl GraphEditor {
                             Some((*pos, new_distance))
                         }) {
                             let new_id = self.net.safe_mut().add_connected_transition(&[pid]);
-                            let transition = self.add_transition(
-                                new_id,
-                                &[pos + (self.relative_mouse_pos() - pos) / 2.0],
-                                None,
-                            );
+                            let transition =
+                                self.add_transition(new_id, &[(pos + new_pos) / 2.0], None);
                             self.net.safe_mut().connect_out(new_id, connect_id);
                             new_nodes.extend(transition);
                         }
@@ -1813,6 +1806,7 @@ impl GraphEditor {
                 ViewMode::Actions => {
                     let mut new_ids = Vec::new();
                     let selected_tids: Vec<_> = self.selected.tids.keys().cloned().collect();
+                    let new_pos = self.snapped_relative_mouse_pos();
                     for tid in selected_tids {
                         let node = &self.transition_nodes[tid as usize];
                         if let Some((pos, _)) = node.positions.iter().fold(None, |result, pos| {
@@ -1826,18 +1820,13 @@ impl GraphEditor {
                         }) {
                             let new_id = self.net.safe_mut().add_place();
                             self.net.safe_mut().connect_out(tid, new_id);
-                            let place = self.add_place(
-                                new_id,
-                                &[pos + (self.relative_mouse_pos() - pos) / 2.0],
-                                None,
-                            );
+                            let place = self.add_place(new_id, &[(pos + new_pos) / 2.0], None);
                             new_nodes.extend(place);
                             new_ids.push(new_id);
                         }
                     }
                     let connect_id = self.net.safe_mut().add_connected_transition(&new_ids[..]);
-                    let transition =
-                        self.add_transition(connect_id, &[self.snapped_relative_mouse_pos()], None);
+                    let transition = self.add_transition(connect_id, &[new_pos], None);
                     new_nodes.extend(transition);
                 }
             }
