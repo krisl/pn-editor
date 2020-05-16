@@ -2806,7 +2806,10 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                 }
             }
             Update => {
-                if let Some(Grab { kind, .. }) = self.grab {
+                if let Some(Grab {
+                    kind, moved: true, ..
+                }) = self.grab
+                {
                     if let GrabKind::Move(MoveType::Nodes) | GrabKind::Connect | GrabKind::Select =
                         kind
                     {
