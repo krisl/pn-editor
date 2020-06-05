@@ -312,13 +312,13 @@ impl GraphRenderer {
         let (toffset, tdirection) = if dv.x.abs() + HSIZE / 2.0 / self.zoom
             > dv.y.abs() + WSIZE / 2.0 / self.zoom
         {
-            let y = dv.y / (dv.x.abs() + HSIZE / 2.0 / self.zoom);
+            let y = dv.y / (dv.x.abs() + (HSIZE - WSIZE) / 2.0 / self.zoom);
             (
                 Vector2::new(if dv.x > 0.0 { WSIZE } else { -WSIZE }, y * HSIZE) / self.zoom / 2.0,
                 Vector2::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, 0.0),
             )
         } else {
-            let x = dv.x / (dv.y.abs() + WSIZE / 2.0 / self.zoom);
+            let x = dv.x / (dv.y.abs() + (WSIZE - HSIZE) / 2.0 / self.zoom);
             (
                 Vector2::new(x * WSIZE, if dv.y > 0.0 { HSIZE } else { -HSIZE }) / self.zoom / 2.0,
                 Vector2::new(0.0, if dv.y > 0.0 { 1.0 } else { -1.0 }),
