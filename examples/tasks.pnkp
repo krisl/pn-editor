@@ -1,8 +1,8 @@
-open area
-in dungeon hall
-inside room 1
-inside room 2
-inside room 3
+outside
+dungeon hall
+room 1
+room 2
+room 3
 key 1 not found
 key 2 not found
 key 3 not found
@@ -10,5 +10,5 @@ key 3 found
 key 2 found
 key 1 found
 at boss door
-in boss room
+boss room
 
