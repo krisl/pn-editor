@@ -350,7 +350,7 @@ impl GraphEditor {
             && pos.y - size.y / 2.0 < self.window_size.y * self.zoom / 2.0
     }
 
-    fn reset<Net: SafeNet>(&mut self, mut net: Net, names: Vec<String>, place_names: Vec<String>) {
+    fn reset(&mut self, mut net: Net, names: Vec<String>, place_names: Vec<String>) {
         let mut names = names.into_iter();
         let mut place_names = place_names.into_iter();
 
