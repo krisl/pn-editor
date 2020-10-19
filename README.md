@@ -28,6 +28,11 @@ In order to install the latest release, you need `cargo`, which you can install 
 
 When you have `cargo` installed, you can just install this program without the need of manually cloning the repo using this command:
 ```
+$ cargo install --git https://gitlab.com/porky11/pn-editor --features pns/static-build
+```
+
+You can also install the (pns)[https://gitlab.com/porky11/pns] library on your system, which might be preferable to some users. In this case you don't have to specify any features:
+```
 $ cargo install --git https://gitlab.com/porky11/pn-editor
 ```
 
@@ -40,6 +45,8 @@ $ cd pn-editor
 $ cargo run --release  # to run the program
 $ cargo install --path .  # to install the program
 ```
+
+In both cargo commands, when you don't have (pns)[https://gitlab.com/porky11/pns] installed on your system, you need to specify the features by adding `--features pns/static-build` at the end.
 
 # Usage
 
