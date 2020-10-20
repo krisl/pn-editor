@@ -6,8 +6,6 @@ mod layers;
 mod state;
 mod systems;
 
-use crate::helpers::ending_less_path;
-
 use events::SystemEvent;
 use layers::graph::GraphEditor;
 use state::GlobalState;
