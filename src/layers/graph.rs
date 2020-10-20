@@ -23,7 +23,7 @@ use copypasta::{ClipboardContext, ClipboardProvider};
 use pns::{DynamicNet, Net, SafeNet, SimulatedNet, State};
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::File,
     io::{BufRead, BufReader, Write},
 };
@@ -1107,10 +1107,12 @@ impl GraphEditor {
             self.save_path = true;
             self.net_path = path;
             let mut names = Vec::new();
+            let mut name_set = HashSet::new();
             if let Ok(file) = File::open(pnk) {
                 for line in BufReader::new(file).lines() {
                     if let Ok(line) = line {
-                        names.push(line)
+                        name_set.insert(line.chars().collect::<Vec<_>>());
+                        names.push(line);
                     } else {
                         return;
                     }
@@ -1126,16 +1128,19 @@ impl GraphEditor {
                     }
                 }
             }
-            self.reset(net, names, place_names);
+            let mut contents = HashMap::new();
             if let Ok(file) = File::open(story) {
-                let mut current_key = None;
+                let mut current_key: Option<Vec<char>> = None;
                 let mut current_content = Vec::new();
-                let mut contents = HashMap::new();
                 for line in BufReader::new(file).lines() {
                     if let Ok(line) = line {
                         let line: Vec<_> = line.trim().chars().collect();
                         if line.is_empty() {
                             if let Some(key) = current_key {
+                                if !name_set.contains(&key) {
+                                    names.push(key.iter().collect());
+                                    name_set.insert(key.clone());
+                                }
                                 contents.insert(key, current_content);
                                 current_key = None;
                                 current_content = Vec::new();
@@ -1150,13 +1155,18 @@ impl GraphEditor {
                     }
                 }
                 if let Some(key) = current_key {
+                    if !name_set.contains(&key) {
+                        names.push(key.iter().collect());
+                        name_set.insert(key.clone());
+                    }
                     contents.insert(key, current_content);
                 }
-                for node in &mut self.transition_nodes {
-                    if let Some(content) = contents.remove(&node.name) {
-                        if !content.is_empty() {
-                            node.content = content;
-                        }
+            }
+            self.reset(net, names, place_names);
+            for node in &mut self.transition_nodes {
+                if let Some(content) = contents.remove(&node.name) {
+                    if !content.is_empty() {
+                        node.content = content;
                     }
                 }
             }
