@@ -1,12 +1,6 @@
 intro
 You live at home with your mother.
 
-leave home
-You leave your home: "Bye, Mom"
-
-stay home
-You stay at home with your mother.
-
 visit friend
 Outside you visit a friend.
 
