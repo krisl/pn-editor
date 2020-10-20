@@ -350,12 +350,7 @@ impl GraphEditor {
             && pos.y - size.y / 2.0 < self.window_size.y * self.zoom / 2.0
     }
 
-    fn reset<Net: SafeNet, T: IntoIterator<Item = String>, U: IntoIterator<Item = String>>(
-        &mut self,
-        net: Net,
-        names: T,
-        place_names: U,
-    ) {
+    fn reset<Net: SafeNet>(&mut self, net: Net, names: Vec<String>, place_names: Vec<String>) {
         let mut names = names.into_iter();
         let mut place_names = place_names.into_iter();
         let places = net.places();
@@ -2196,7 +2191,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                                 N => {
                                     if self.ensure_saved(false) {
                                         self.save_path = false;
-                                        self.reset(Net::new(), None, None)
+                                        self.reset(Net::new(), Vec::new(), Vec::new())
                                     }
                                 }
                                 P => self.switch_mode(),
