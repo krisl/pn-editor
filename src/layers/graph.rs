@@ -350,14 +350,19 @@ impl GraphEditor {
             && pos.y - size.y / 2.0 < self.window_size.y * self.zoom / 2.0
     }
 
-    fn reset<Net: SafeNet>(&mut self, net: Net, names: Vec<String>, place_names: Vec<String>) {
+    fn reset<Net: SafeNet>(&mut self, mut net: Net, names: Vec<String>, place_names: Vec<String>) {
         let mut names = names.into_iter();
         let mut place_names = place_names.into_iter();
-        let places = net.places();
-        let mut place_nodes = Vec::with_capacity(places.len());
 
-        let transitions = net.transitions();
-        let mut transition_nodes = Vec::with_capacity(transitions.len());
+        for _ in net.places().len()..place_names.len() {
+            net.add_place();
+        }
+        let mut place_nodes = Vec::with_capacity(net.places().len());
+
+        for _ in net.transitions().len()..names.len() {
+            net.add_transition();
+        }
+        let mut transition_nodes = Vec::with_capacity(net.transitions().len());
 
         let r = self.window_size.x as usize - B;
 
