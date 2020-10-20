@@ -1103,111 +1103,114 @@ impl GraphEditor {
         let pnkp = format!("{}.pnkp", path);
         let story = format!("{}.story", path);
 
-        if let Some(net) = Net::load(&pns) {
-            self.save_path = true;
-            self.net_path = path;
-            let mut names = Vec::new();
-            let mut name_set = HashSet::new();
-            if let Ok(file) = File::open(pnk) {
-                for line in BufReader::new(file).lines() {
-                    if let Ok(line) = line {
-                        name_set.insert(line.chars().collect::<Vec<_>>());
-                        names.push(line);
-                    } else {
-                        return;
-                    }
+        let net = if let Some(net) = Net::load(&pns) {
+            net
+        } else {
+            Net::new()
+        };
+        self.save_path = true;
+        self.net_path = path;
+        let mut names = Vec::new();
+        let mut name_set = HashSet::new();
+        if let Ok(file) = File::open(pnk) {
+            for line in BufReader::new(file).lines() {
+                if let Ok(line) = line {
+                    name_set.insert(line.chars().collect::<Vec<_>>());
+                    names.push(line);
+                } else {
+                    return;
                 }
             }
-            let mut place_names = Vec::new();
-            if let Ok(file) = File::open(pnkp) {
-                for line in BufReader::new(file).lines() {
-                    if let Ok(line) = line {
-                        place_names.push(line)
-                    } else {
-                        return;
-                    }
+        }
+        let mut place_names = Vec::new();
+        if let Ok(file) = File::open(pnkp) {
+            for line in BufReader::new(file).lines() {
+                if let Ok(line) = line {
+                    place_names.push(line)
+                } else {
+                    return;
                 }
             }
-            let mut contents = HashMap::new();
-            if let Ok(file) = File::open(story) {
-                let mut current_key: Option<Vec<char>> = None;
-                let mut current_content = Vec::new();
-                for line in BufReader::new(file).lines() {
-                    if let Ok(line) = line {
-                        let line: Vec<_> = line.trim().chars().collect();
-                        if line.is_empty() {
-                            if let Some(key) = current_key {
-                                if !name_set.contains(&key) {
-                                    names.push(key.iter().collect());
-                                    name_set.insert(key.clone());
-                                }
-                                contents.insert(key, current_content);
-                                current_key = None;
-                                current_content = Vec::new();
+        }
+        let mut contents = HashMap::new();
+        if let Ok(file) = File::open(story) {
+            let mut current_key: Option<Vec<char>> = None;
+            let mut current_content = Vec::new();
+            for line in BufReader::new(file).lines() {
+                if let Ok(line) = line {
+                    let line: Vec<_> = line.trim().chars().collect();
+                    if line.is_empty() {
+                        if let Some(key) = current_key {
+                            if !name_set.contains(&key) {
+                                names.push(key.iter().collect());
+                                name_set.insert(key.clone());
                             }
-                        } else if current_key.is_none() {
-                            current_key = Some(line);
-                        } else {
-                            current_content.push(line);
+                            contents.insert(key, current_content);
+                            current_key = None;
+                            current_content = Vec::new();
                         }
+                    } else if current_key.is_none() {
+                        current_key = Some(line);
                     } else {
-                        return;
+                        current_content.push(line);
                     }
-                }
-                if let Some(key) = current_key {
-                    if !name_set.contains(&key) {
-                        names.push(key.iter().collect());
-                        name_set.insert(key.clone());
-                    }
-                    contents.insert(key, current_content);
+                } else {
+                    return;
                 }
             }
-            self.reset(net, names, place_names);
-            for node in &mut self.transition_nodes {
-                if let Some(content) = contents.remove(&node.name) {
-                    if !content.is_empty() {
-                        node.content = content;
-                    }
+            if let Some(key) = current_key {
+                if !name_set.contains(&key) {
+                    names.push(key.iter().collect());
+                    name_set.insert(key.clone());
+                }
+                contents.insert(key, current_content);
+            }
+        }
+        self.reset(net, names, place_names);
+        for node in &mut self.transition_nodes {
+            if let Some(content) = contents.remove(&node.name) {
+                if !content.is_empty() {
+                    node.content = content;
                 }
             }
-            if let Ok(mut layout) = File::open(pnl) {
-                for node in self.transition_nodes.iter_mut() {
-                    use std::io::Read;
-                    node.positions.clear();
-                    let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
-                    let _failed = layout.read(&mut buffer);
-                    if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
-                        let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
-                        if first.is_nan() {
-                            for _i in 0..count {
-                                let _failed = layout.read(&mut buffer);
-                                node.positions.push(unsafe { std::mem::transmute(buffer) });
-                            }
-                        } else {
+        }
+        if let Ok(mut layout) = File::open(pnl) {
+            for node in self.transition_nodes.iter_mut() {
+                use std::io::Read;
+                node.positions.clear();
+                let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
+                let _failed = layout.read(&mut buffer);
+                if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
+                    let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
+                    if first.is_nan() {
+                        for _i in 0..count {
+                            let _failed = layout.read(&mut buffer);
                             node.positions.push(unsafe { std::mem::transmute(buffer) });
                         }
                     } else {
-                        node.positions.clear();
+                        node.positions.push(unsafe { std::mem::transmute(buffer) });
                     }
-                }
-                for node in self.place_nodes.iter_mut() {
-                    use std::io::Read;
+                } else {
                     node.positions.clear();
-                    let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
-                    let _failed = layout.read(&mut buffer);
-                    if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
-                        let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
-                        if first.is_nan() {
-                            for _i in 0..count {
-                                let _failed = layout.read(&mut buffer);
-                                node.positions.push(unsafe { std::mem::transmute(buffer) });
-                            }
-                        } else {
+                }
+            }
+            for node in self.place_nodes.iter_mut() {
+                use std::io::Read;
+                node.positions.clear();
+                let mut buffer: [u8; 8] = unsafe { std::mem::zeroed() };
+                let _failed = layout.read(&mut buffer);
+                if 0x7FFFFFFFu64 != unsafe { std::mem::transmute(buffer) } {
+                    let (first, count): (f32, u32) = unsafe { std::mem::transmute(buffer) };
+                    if first.is_nan() {
+                        for _i in 0..count {
+                            let _failed = layout.read(&mut buffer);
                             node.positions.push(unsafe { std::mem::transmute(buffer) });
                         }
                     } else {
-                        node.positions.clear();
+                        node.positions.push(unsafe { std::mem::transmute(buffer) });
                     }
+                } else {
+                    node.positions.clear();
                 }
             }
         }
