@@ -954,6 +954,9 @@ impl GraphEditor {
         use std::collections::HashSet as Set;
         let mut names = Set::new();
         for node in &self.transition_nodes {
+            if node.positions.is_empty() {
+                continue;
+            }
             if names.contains(&node.name) {
                 message_box_ok(
                     "Warning",
