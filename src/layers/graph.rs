@@ -765,6 +765,9 @@ impl GraphEditor {
                 node.content_cursor = 0;
                 node.content.insert(node.content_line, line);
             } else if let Some(string_searcher) = &mut self.string_searcher {
+                if !self.modifiers.shift {
+                    self.selected.clear();
+                }
                 if self.modifiers.ctrl {
                     for pid in &string_searcher.list.pids {
                         if !self.selected.pids.contains_key(pid) {
