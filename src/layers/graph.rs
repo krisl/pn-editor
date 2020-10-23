@@ -350,7 +350,7 @@ impl GraphEditor {
             && pos.y - size.y / 2.0 < self.window_size.y * self.zoom / 2.0
     }
 
-    fn reset<Net: SafeNet>(&mut self, mut net: Net, names: Vec<String>, place_names: Vec<String>) {
+    fn reset(&mut self, mut net: Net, names: Vec<String>, place_names: Vec<String>) {
         let mut names = names.into_iter();
         let mut place_names = place_names.into_iter();
 
@@ -765,6 +765,9 @@ impl GraphEditor {
                 node.content_cursor = 0;
                 node.content.insert(node.content_line, line);
             } else if let Some(string_searcher) = &mut self.string_searcher {
+                if !self.modifiers.shift {
+                    self.selected.clear();
+                }
                 if self.modifiers.ctrl {
                     for pid in &string_searcher.list.pids {
                         if !self.selected.pids.contains_key(pid) {
