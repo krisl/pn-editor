@@ -292,9 +292,8 @@ pub trait Renderer {
 
     fn draw_place(
         &mut self,
-        frame: &nanovg::Frame,
+        context: &RenderEvent,
         pos: Vector2<f32>,
-        font: &nanovg::Font<'_>,
         name: &Vec<char>,
         name_cursor: usize,
         show_cursor: bool,
@@ -304,9 +303,8 @@ pub trait Renderer {
 
     fn draw_transition(
         &mut self,
-        frame: &nanovg::Frame,
+        context: &RenderEvent,
         pos: Vector2<f32>,
-        font: &nanovg::Font<'_>,
         name: &Vec<char>,
         name_cursor: usize,
         show_cursor: bool,
@@ -315,11 +313,11 @@ pub trait Renderer {
         backwards: bool,
     );
 
-    fn draw_line(&mut self, frame: &nanovg::Frame, from: Vector2<f32>, to: Vector2<f32>);
+    fn draw_line(&mut self, context: &RenderEvent, from: Vector2<f32>, to: Vector2<f32>);
 
     fn draw_arrow(
         &mut self,
-        frame: &nanovg::Frame,
+        context: &RenderEvent,
         from: Vector2<f32>,
         to: Vector2<f32>,
         from_place: bool,
@@ -327,25 +325,18 @@ pub trait Renderer {
         to_point: bool,
     );
 
-    fn draw_field(
-        &mut self,
-        frame: &nanovg::Frame,
-        font: &nanovg::Font<'_>,
-        text: &String,
-        name_cursor: usize,
-    );
+    fn draw_field(&mut self, context: &RenderEvent, text: &String, name_cursor: usize);
 
     fn draw_select_box(
         &mut self,
-        frame: &nanovg::Frame,
+        context: &RenderEvent,
         corner1: Vector2<f32>,
         corner2: Vector2<f32>,
     );
 
     fn draw_text_box(
         &mut self,
-        frame: &nanovg::Frame,
-        font: &nanovg::Font<'_>,
+        context: &RenderEvent,
         text: &Vec<Vec<char>>,
         text_cursor: usize,
         text_line: usize,
@@ -1952,7 +1943,7 @@ impl<R: Renderer> GraphEditor<R> {
         }
     }
 
-    fn draw_arcs(&mut self, frame: &nanovg::Frame) {
+    fn draw_arcs(&mut self, context: &RenderEvent) {
         fn nearest_position_pair(
             positions: &Vec<Vector2<f32>>,
             other_positions: &Vec<Vector2<f32>>,
@@ -2015,7 +2006,7 @@ impl<R: Renderer> GraphEditor<R> {
                         for next_transform in &self.transition_nodes[*tid as usize].positions {
                             next_offset += next_transform;
                             self.graph_renderer.draw_arrow(
-                                frame,
+                                context,
                                 offset - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 next_transform - self.view_offset
                                     + self.window_size / 2.0 * self.zoom,
@@ -2030,7 +2021,7 @@ impl<R: Renderer> GraphEditor<R> {
                         for prev_transform in &self.transition_nodes[*tid as usize].positions {
                             prev_offset += prev_transform - offset;
                             self.graph_renderer.draw_arrow(
-                                frame,
+                                context,
                                 prev_transform - self.view_offset
                                     + self.window_size / 2.0 * self.zoom,
                                 offset - self.view_offset + self.window_size / 2.0 * self.zoom,
@@ -2081,7 +2072,7 @@ impl<R: Renderer> GraphEditor<R> {
                         for next_transform in &self.place_nodes[*pid as usize].positions {
                             next_offset += next_transform - offset;
                             self.graph_renderer.draw_arrow(
-                                frame,
+                                context,
                                 offset - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 next_transform - self.view_offset
                                     + self.window_size / 2.0 * self.zoom,
@@ -2096,7 +2087,7 @@ impl<R: Renderer> GraphEditor<R> {
                         for prev_transform in &self.place_nodes[*pid as usize].positions {
                             prev_offset += prev_transform - offset;
                             self.graph_renderer.draw_arrow(
-                                frame,
+                                context,
                                 prev_transform - self.view_offset
                                     + self.window_size / 2.0 * self.zoom,
                                 offset - self.view_offset + self.window_size / 2.0 * self.zoom,
@@ -2117,7 +2108,7 @@ impl<R: Renderer> GraphEditor<R> {
                             &self.transition_nodes[*tid as usize].positions,
                         ) {
                             self.graph_renderer.draw_arrow(
-                                frame,
+                                context,
                                 pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 next_pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 true,
@@ -2133,7 +2124,7 @@ impl<R: Renderer> GraphEditor<R> {
                             &self.transition_nodes[*tid as usize].positions,
                         ) {
                             self.graph_renderer.draw_arrow(
-                                frame,
+                                context,
                                 prev_pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 false,
@@ -2733,10 +2724,7 @@ impl<R: Renderer, E: IntoEditorEvent> Layer<GlobalState, E> for GraphEditor<R> {
     fn passive_update(&mut self, _state: &mut GlobalState, event: &E) {
         use EditorEvent::*;
         match event.into() {
-            Render(RenderEvent {
-                frame,
-                default_font,
-            }) => {
+            Render(context) => {
                 if self.view_mode != ViewMode::Actions {
                     for (&pid, subindices) in self.selected.pids.iter() {
                         let node = &self.place_nodes[pid as usize];
@@ -2751,7 +2739,7 @@ impl<R: Renderer, E: IntoEditorEvent> Layer<GlobalState, E> for GraphEditor<R> {
                                 let pos =
                                     pos - self.view_offset + self.window_size / 2.0 * self.zoom;
                                 self.graph_renderer.draw_line(
-                                    frame,
+                                    context,
                                     pos,
                                     center - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 );
@@ -2774,7 +2762,7 @@ impl<R: Renderer, E: IntoEditorEvent> Layer<GlobalState, E> for GraphEditor<R> {
                                 let pos =
                                     pos - self.view_offset + self.window_size / 2.0 * self.zoom;
                                 self.graph_renderer.draw_line(
-                                    frame,
+                                    context,
                                     pos,
                                     center - self.view_offset + self.window_size / 2.0 * self.zoom,
                                 );
@@ -2783,7 +2771,7 @@ impl<R: Renderer, E: IntoEditorEvent> Layer<GlobalState, E> for GraphEditor<R> {
                     }
                 }
 
-                self.draw_arcs(frame);
+                self.draw_arcs(context);
 
                 if self.view_mode != ViewMode::Actions {
                     for (index, node) in self.place_nodes.iter().enumerate() {
@@ -2794,9 +2782,8 @@ impl<R: Renderer, E: IntoEditorEvent> Layer<GlobalState, E> for GraphEditor<R> {
                             let count = self.token_count(index);
                             if self.is_inside(*pos, Vector2::new(R::RAD * 2.0, R::RAD * 2.0)) {
                                 self.graph_renderer.draw_place(
-                                    frame,
+                                    context,
                                     pos - self.view_offset + self.window_size / 2.0 * self.zoom,
-                                    default_font,
                                     &node.name,
                                     node.name_cursor,
                                     show_cursor,
@@ -2817,7 +2804,7 @@ impl<R: Renderer, E: IntoEditorEvent> Layer<GlobalState, E> for GraphEditor<R> {
                             for &subindex in subindices {
                                 let pos = &node.positions[subindex];
                                 self.graph_renderer.draw_arrow(
-                                    frame,
+                                    context,
                                     pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                     self.mouse_pos * self.zoom,
                                     true,
@@ -2842,9 +2829,8 @@ impl<R: Renderer, E: IntoEditorEvent> Layer<GlobalState, E> for GraphEditor<R> {
                         for (subindex, pos) in node.positions.iter().enumerate() {
                             if self.is_inside(*pos, Vector2::new(R::WSIZE, R::HSIZE)) {
                                 self.graph_renderer.draw_transition(
-                                    frame,
+                                    context,
                                     pos - self.view_offset + self.window_size / 2.0 * self.zoom,
-                                    default_font,
                                     &node.name,
                                     node.name_cursor,
                                     show_cursor,
@@ -2866,7 +2852,7 @@ impl<R: Renderer, E: IntoEditorEvent> Layer<GlobalState, E> for GraphEditor<R> {
                             for &subindex in subindices {
                                 let pos = &node.positions[subindex];
                                 self.graph_renderer.draw_arrow(
-                                    frame,
+                                    context,
                                     pos - self.view_offset + self.window_size / 2.0 * self.zoom,
                                     self.mouse_pos * self.zoom,
                                     false,
@@ -2888,27 +2874,25 @@ impl<R: Renderer, E: IntoEditorEvent> Layer<GlobalState, E> for GraphEditor<R> {
                         let local_grab_pos =
                             grab_pos - self.view_offset + self.window_size / 2.0 * self.zoom;
                         let real_mouse_pos = self.mouse_pos * self.zoom;
-                        self.graph_renderer
-                            .draw_select_box(frame, local_grab_pos, real_mouse_pos);
+                        self.graph_renderer.draw_select_box(
+                            context,
+                            local_grab_pos,
+                            real_mouse_pos,
+                        );
                     }
                 }
 
                 if let Some(string_searcher) = &self.string_searcher {
                     let name: String = string_searcher.name.iter().collect();
-                    self.graph_renderer.draw_field(
-                        frame,
-                        default_font,
-                        &name,
-                        string_searcher.name_cursor,
-                    );
+                    self.graph_renderer
+                        .draw_field(context, &name, string_searcher.name_cursor);
                 }
 
                 if self.text_content_shown && self.selected.tids.len() == 1 {
                     let node =
                         &self.transition_nodes[*self.selected.tids.keys().next().unwrap() as usize];
                     self.graph_renderer.draw_text_box(
-                        frame,
-                        default_font,
+                        context,
                         &node.content,
                         node.content_cursor,
                         node.content_line,

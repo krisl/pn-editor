@@ -1,6 +1,7 @@
 use nalgebra::Vector2;
 
 use crate::layers::graph::Renderer;
+use crate::systems::render::RenderEvent;
 use nanovg::{Color, Gradient, StrokeOptions, TextOptions};
 
 pub mod consts {
@@ -34,15 +35,18 @@ impl Renderer for GraphRenderer {
 
     fn draw_place(
         &mut self,
-        frame: &nanovg::Frame,
+        context: &RenderEvent,
         pos: Vector2<f32>,
-        font: &nanovg::Font<'_>,
         name: &Vec<char>,
         name_cursor: usize,
         show_cursor: bool,
         count: u32,
         marked: bool,
     ) {
+        let RenderEvent {
+            frame,
+            default_font: font,
+        } = context;
         let pos = pos / self.zoom;
         frame.path(
             |path| {
@@ -158,9 +162,8 @@ impl Renderer for GraphRenderer {
 
     fn draw_transition(
         &mut self,
-        frame: &nanovg::Frame,
+        context: &RenderEvent,
         pos: Vector2<f32>,
-        font: &nanovg::Font<'_>,
         name: &Vec<char>,
         name_cursor: usize,
         show_cursor: bool,
@@ -168,6 +171,10 @@ impl Renderer for GraphRenderer {
         forward: bool,
         backwards: bool,
     ) {
+        let RenderEvent {
+            frame,
+            default_font: font,
+        } = context;
         let pos = pos / self.zoom;
         frame.path(
             |path| {
@@ -278,7 +285,11 @@ impl Renderer for GraphRenderer {
         }
     }
 
-    fn draw_line(&mut self, frame: &nanovg::Frame, from: Vector2<f32>, to: Vector2<f32>) {
+    fn draw_line(&mut self, context: &RenderEvent, from: Vector2<f32>, to: Vector2<f32>) {
+        let RenderEvent {
+            frame,
+            default_font: _,
+        } = context;
         let from = from / self.zoom;
         let to = to / self.zoom;
         frame.path(
@@ -299,13 +310,17 @@ impl Renderer for GraphRenderer {
 
     fn draw_arrow(
         &mut self,
-        frame: &nanovg::Frame,
+        context: &RenderEvent,
         from: Vector2<f32>,
         to: Vector2<f32>,
         from_place: bool,
         from_point: bool,
         to_point: bool,
     ) {
+        let RenderEvent {
+            frame,
+            default_font: _,
+        } = context;
         let from = from / self.zoom;
         let to = to / self.zoom;
         let dv = to - from;
@@ -384,13 +399,11 @@ impl Renderer for GraphRenderer {
         );
     }
 
-    fn draw_field(
-        &mut self,
-        frame: &nanovg::Frame,
-        font: &nanovg::Font<'_>,
-        text: &String,
-        name_cursor: usize,
-    ) {
+    fn draw_field(&mut self, context: &RenderEvent, text: &String, name_cursor: usize) {
+        let RenderEvent {
+            frame,
+            default_font: font,
+        } = context;
         let xmin = 32.0;
         let xmax = self.width - 32.0;
         let ymin = 32.0;
@@ -449,10 +462,14 @@ impl Renderer for GraphRenderer {
 
     fn draw_select_box(
         &mut self,
-        frame: &nanovg::Frame,
+        context: &RenderEvent,
         corner1: Vector2<f32>,
         corner2: Vector2<f32>,
     ) {
+        let RenderEvent {
+            frame,
+            default_font: _,
+        } = context;
         let corner1 = corner1 / self.zoom;
         let corner2 = corner2 / self.zoom;
         let (x, y, w, h) = if corner1.y < corner2.y {
@@ -487,13 +504,16 @@ impl Renderer for GraphRenderer {
 
     fn draw_text_box(
         &mut self,
-        frame: &nanovg::Frame,
-        font: &nanovg::Font<'_>,
+        context: &RenderEvent,
         text: &Vec<Vec<char>>,
         text_cursor: usize,
         text_line: usize,
         text_offset: usize,
     ) {
+        let RenderEvent {
+            frame,
+            default_font: font,
+        } = context;
         frame.path(
             |path| {
                 path.rounded_rect(
