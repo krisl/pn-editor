@@ -7,6 +7,7 @@ mod state;
 mod systems;
 
 use events::SystemEvent;
+use helpers::graph_renderer::GraphRenderer;
 use layers::graph::GraphEditor;
 use state::GlobalState;
 
@@ -17,7 +18,7 @@ const H: u32 = 9 * 80;
 
 fn main() {
     let state = GlobalState::new(W, H);
-    let mut graph_editor = GraphEditor::new();
+    let mut graph_editor = GraphEditor::new(GraphRenderer::new());
     let mut args = std::env::args();
     args.next();
     if let Some(arg) = args.next() {

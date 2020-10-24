@@ -1,7 +1,4 @@
-use crate::helpers::{
-    ending_less_path,
-    graph_renderer::{consts::*, GraphRenderer},
-};
+use crate::helpers::ending_less_path;
 
 use crate::systems::input::{KeyCode, Modifiers, MouseButton};
 
@@ -279,7 +276,79 @@ impl StateInfo {
     }
 }
 
-pub struct GraphEditor {
+pub trait Renderer {
+    const RAD: f32;
+    const WSIZE: f32;
+    const HSIZE: f32;
+
+    fn set_zoom(&mut self, zoom: f32);
+
+    fn resize(&mut self, width: f32, height: f32, zoom: f32);
+
+    fn draw_place(
+        &mut self,
+        frame: &nanovg::Frame,
+        pos: Vector2<f32>,
+        font: &nanovg::Font<'_>,
+        name: &Vec<char>,
+        name_cursor: usize,
+        show_cursor: bool,
+        count: u32,
+        marked: bool,
+    );
+
+    fn draw_transition(
+        &mut self,
+        frame: &nanovg::Frame,
+        pos: Vector2<f32>,
+        font: &nanovg::Font<'_>,
+        name: &Vec<char>,
+        name_cursor: usize,
+        show_cursor: bool,
+        marked: bool,
+        forward: bool,
+        backwards: bool,
+    );
+
+    fn draw_line(&mut self, frame: &nanovg::Frame, from: Vector2<f32>, to: Vector2<f32>);
+
+    fn draw_arrow(
+        &mut self,
+        frame: &nanovg::Frame,
+        from: Vector2<f32>,
+        to: Vector2<f32>,
+        from_place: bool,
+        from_point: bool,
+        to_point: bool,
+    );
+
+    fn draw_field(
+        &mut self,
+        frame: &nanovg::Frame,
+        font: &nanovg::Font<'_>,
+        text: &String,
+        name_cursor: usize,
+    );
+
+    fn draw_select_box(
+        &mut self,
+        frame: &nanovg::Frame,
+        corner1: Vector2<f32>,
+        corner2: Vector2<f32>,
+    );
+
+    fn draw_text_box(
+        &mut self,
+        frame: &nanovg::Frame,
+        font: &nanovg::Font<'_>,
+        text: &Vec<Vec<char>>,
+        text_cursor: usize,
+        text_line: usize,
+        text_offset: usize,
+    );
+}
+
+pub struct GraphEditor<R: Renderer> {
     net: DynamicNet,
     place_nodes: Vec<Node>,
     transition_nodes: Vec<Node>,
@@ -300,13 +369,12 @@ pub struct GraphEditor {
     changes: bool,
     zoom: f32,
     snapping: Option<f32>,
-    graph_renderer: GraphRenderer,
+    graph_renderer: R,
 }
 
-impl GraphEditor {
-    pub fn new() -> GraphEditor {
+impl<R: Renderer> GraphEditor<R> {
+    pub fn new(graph_renderer: R) -> GraphEditor<R> {
         let net = Net::new();
-        let graph_renderer = GraphRenderer::new();
 
         let mut result = GraphEditor {
             net: net.dynamic(),
@@ -400,7 +468,7 @@ impl GraphEditor {
 
         self.state_infos = Vec::new();
         self.zoom = 1.0;
-        self.graph_renderer.zoom = 1.0;
+        self.graph_renderer.set_zoom(1.0);
 
         self.place_nodes = place_nodes;
         self.transition_nodes = transition_nodes;
@@ -509,10 +577,10 @@ impl GraphEditor {
         if self.view_mode != ViewMode::State {
             for (id, node) in self.transition_nodes.iter().enumerate().rev() {
                 for (subindex, pos) in node.positions.iter().enumerate() {
-                    if pos.x - WSIZE / 2.0 < click_pos.x
-                        && click_pos.x < pos.x + WSIZE / 2.0
-                        && pos.y - HSIZE / 2.0 < click_pos.y
-                        && click_pos.y < pos.y + HSIZE / 2.0
+                    if pos.x - R::WSIZE / 2.0 < click_pos.x
+                        && click_pos.x < pos.x + R::WSIZE / 2.0
+                        && pos.y - R::HSIZE / 2.0 < click_pos.y
+                        && click_pos.y < pos.y + R::HSIZE / 2.0
                     {
                         return Some(NodeId {
                             kind: NodeKind::Transition,
@@ -527,7 +595,7 @@ impl GraphEditor {
         if self.view_mode != ViewMode::Actions {
             for (id, node) in self.place_nodes.iter().enumerate().rev() {
                 for (subindex, pos) in node.positions.iter().enumerate() {
-                    if (pos - click_pos).norm() < RAD {
+                    if (pos - click_pos).norm() < R::RAD {
                         return Some(NodeId {
                             kind: NodeKind::Place,
                             index: id as u32,
@@ -553,10 +621,10 @@ impl GraphEditor {
             if self.view_mode != ViewMode::State {
                 for (id, node) in self.transition_nodes.iter().enumerate().rev() {
                     for (subindex, pos) in node.positions.iter().enumerate() {
-                        if pos.x - WSIZE / 2.0 < right
-                            && left < pos.x + WSIZE / 2.0
-                            && pos.y - HSIZE / 2.0 < top
-                            && bottom < pos.y + HSIZE / 2.0
+                        if pos.x - R::WSIZE / 2.0 < right
+                            && left < pos.x + R::WSIZE / 2.0
+                            && pos.y - R::HSIZE / 2.0 < top
+                            && bottom < pos.y + R::HSIZE / 2.0
                         {
                             result.push(NodeId {
                                 kind: NodeKind::Transition,
@@ -571,10 +639,10 @@ impl GraphEditor {
             if self.view_mode != ViewMode::Actions {
                 for (id, node) in self.place_nodes.iter().enumerate().rev() {
                     for (subindex, pos) in node.positions.iter().enumerate() {
-                        if pos.x - RAD < right
-                            && left < pos.x + RAD
-                            && pos.y - RAD < top
-                            && bottom < pos.y + RAD
+                        if pos.x - R::RAD < right
+                            && left < pos.x + R::RAD
+                            && pos.y - R::RAD < top
+                            && bottom < pos.y + R::RAD
                         {
                             result.push(NodeId {
                                 kind: NodeKind::Place,
@@ -758,7 +826,7 @@ impl GraphEditor {
                     &mut self.transition_nodes[*self.selected.tids.keys().next().unwrap() as usize];
                 let line = node.content[node.content_line].split_off(node.content_cursor);
                 node.content_line += 1;
-                let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
+                let line_count = (self.window_size.y / R::HSIZE * 2.0) as usize - 5;
                 if node.content_line >= node.content_offset + line_count {
                     node.content_offset = node.content_line - line_count;
                 }
@@ -1610,7 +1678,7 @@ impl GraphEditor {
                     if node.content_cursor > node.content[node.content_line].len() {
                         node.content_cursor = node.content[node.content_line].len();
                     }
-                    let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
+                    let line_count = (self.window_size.y / R::HSIZE * 2.0) as usize - 5;
                     if node.content_line >= node.content_offset + line_count {
                         node.content_offset = node.content_line - line_count;
                     }
@@ -1637,7 +1705,7 @@ impl GraphEditor {
         if self.text_content_shown && self.selected.tids.len() == 1 {
             let node =
                 &mut self.transition_nodes[*self.selected.tids.keys().next().unwrap() as usize];
-            let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
+            let line_count = (self.window_size.y / R::HSIZE * 2.0) as usize - 5;
             if down {
                 if node.content_offset + line_count * 2 < node.content.len() - 1 {
                     node.content_offset += line_count;
@@ -1677,7 +1745,7 @@ impl GraphEditor {
 
             if end {
                 if all_lines {
-                    let line_count = (self.window_size.y / HSIZE * 2.0) as usize - 5;
+                    let line_count = (self.window_size.y / R::HSIZE * 2.0) as usize - 5;
                     if node.content.len() > line_count {
                         node.content_offset = node.content.len() - 1 - line_count;
                     }
@@ -2075,7 +2143,7 @@ impl GraphEditor {
     }
 }
 
-impl Layer<GlobalState, SystemEvent> for GraphEditor {
+impl<R: Renderer> Layer<GlobalState, SystemEvent> for GraphEditor<R> {
     fn update(
         &mut self,
         _state: &mut GlobalState,
@@ -2719,7 +2787,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
 
                         for (subindex, pos) in node.positions.iter().enumerate() {
                             let count = self.token_count(index);
-                            if self.is_inside(*pos, Vector2::new(RAD * 2.0, RAD * 2.0)) {
+                            if self.is_inside(*pos, Vector2::new(R::RAD * 2.0, R::RAD * 2.0)) {
                                 self.graph_renderer.draw_place(
                                     frame,
                                     pos - self.view_offset + self.window_size / 2.0 * self.zoom,
@@ -2767,7 +2835,7 @@ impl Layer<GlobalState, SystemEvent> for GraphEditor {
                         let show_cursor = self.selected.tids.contains_key(&(index as u32))
                             && (!self.text_content_shown || self.selected.tids.len() != 1);
                         for (subindex, pos) in node.positions.iter().enumerate() {
-                            if self.is_inside(*pos, Vector2::new(WSIZE, HSIZE)) {
+                            if self.is_inside(*pos, Vector2::new(R::WSIZE, R::HSIZE)) {
                                 self.graph_renderer.draw_transition(
                                     frame,
                                     pos - self.view_offset + self.window_size / 2.0 * self.zoom,

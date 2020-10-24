@@ -1,5 +1,6 @@
 use nalgebra::Vector2;
 
+use crate::layers::graph::Renderer;
 use nanovg::{Color, Gradient, StrokeOptions, TextOptions};
 
 pub mod consts {
@@ -16,22 +17,22 @@ pub struct GraphRenderer {
     pub zoom: f32,
 }
 
-impl GraphRenderer {
-    pub fn new() -> GraphRenderer {
-        GraphRenderer {
-            width: WSIZE,
-            height: HSIZE,
-            zoom: 1.0,
-        }
+impl Renderer for GraphRenderer {
+    const RAD: f32 = 0x10 as f32;
+    const HSIZE: f32 = 0x20 as f32;
+    const WSIZE: f32 = 0x80 as f32;
+
+    fn set_zoom(&mut self, zoom: f32) {
+        self.zoom = zoom;
     }
 
-    pub fn resize(&mut self, width: f32, height: f32, zoom: f32) {
+    fn resize(&mut self, width: f32, height: f32, zoom: f32) {
         self.width = width;
         self.height = height;
         self.zoom = zoom;
     }
 
-    pub fn draw_place(
+    fn draw_place(
         &mut self,
         frame: &nanovg::Frame,
         pos: Vector2<f32>,
@@ -155,7 +156,7 @@ impl GraphRenderer {
         }
     }
 
-    pub fn draw_transition(
+    fn draw_transition(
         &mut self,
         frame: &nanovg::Frame,
         pos: Vector2<f32>,
@@ -277,7 +278,7 @@ impl GraphRenderer {
         }
     }
 
-    pub fn draw_line(&mut self, frame: &nanovg::Frame, from: Vector2<f32>, to: Vector2<f32>) {
+    fn draw_line(&mut self, frame: &nanovg::Frame, from: Vector2<f32>, to: Vector2<f32>) {
         let from = from / self.zoom;
         let to = to / self.zoom;
         frame.path(
@@ -296,7 +297,7 @@ impl GraphRenderer {
         );
     }
 
-    pub fn draw_arrow(
+    fn draw_arrow(
         &mut self,
         frame: &nanovg::Frame,
         from: Vector2<f32>,
@@ -383,7 +384,7 @@ impl GraphRenderer {
         );
     }
 
-    pub fn draw_field(
+    fn draw_field(
         &mut self,
         frame: &nanovg::Frame,
         font: &nanovg::Font<'_>,
@@ -446,7 +447,7 @@ impl GraphRenderer {
         }
     }
 
-    pub fn draw_select_box(
+    fn draw_select_box(
         &mut self,
         frame: &nanovg::Frame,
         corner1: Vector2<f32>,
@@ -484,7 +485,7 @@ impl GraphRenderer {
         );
     }
 
-    pub fn draw_text_box(
+    fn draw_text_box(
         &mut self,
         frame: &nanovg::Frame,
         font: &nanovg::Font<'_>,
@@ -593,6 +594,16 @@ impl GraphRenderer {
             if current_line >= line_count {
                 break;
             }
+        }
+    }
+}
+
+impl GraphRenderer {
+    pub fn new() -> GraphRenderer {
+        GraphRenderer {
+            width: WSIZE,
+            height: HSIZE,
+            zoom: 1.0,
         }
     }
 }
