@@ -11,6 +11,8 @@ pub struct GraphRenderer {
 }
 
 impl Renderer for GraphRenderer {
+    type Context = RenderEvent;
+
     const RAD: f32 = 0x10 as f32;
     const HSIZE: f32 = 0x20 as f32;
     const WSIZE: f32 = 0x80 as f32;

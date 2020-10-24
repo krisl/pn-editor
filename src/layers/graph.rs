@@ -5,7 +5,7 @@ use crate::systems::input::{KeyCode, Modifiers, MouseButton};
 use nalgebra::Vector2;
 
 use crate::state::GlobalState;
-use crate::systems::{input::InputEvent, render::RenderEvent};
+use crate::systems::input::InputEvent;
 
 use engine::{Change, Layer};
 
@@ -282,6 +282,8 @@ impl StateInfo {
 }
 
 pub trait Renderer {
+    type Context;
+
     const RAD: f32;
     const WSIZE: f32;
     const HSIZE: f32;
@@ -292,7 +294,7 @@ pub trait Renderer {
 
     fn draw_place(
         &mut self,
-        context: &RenderEvent,
+        context: &Self::Context,
         pos: Vector2<f32>,
         name: &Vec<char>,
         name_cursor: usize,
@@ -303,7 +305,7 @@ pub trait Renderer {
 
     fn draw_transition(
         &mut self,
-        context: &RenderEvent,
+        context: &Self::Context,
         pos: Vector2<f32>,
         name: &Vec<char>,
         name_cursor: usize,
@@ -313,11 +315,11 @@ pub trait Renderer {
         backwards: bool,
     );
 
-    fn draw_line(&mut self, context: &RenderEvent, from: Vector2<f32>, to: Vector2<f32>);
+    fn draw_line(&mut self, context: &Self::Context, from: Vector2<f32>, to: Vector2<f32>);
 
     fn draw_arrow(
         &mut self,
-        context: &RenderEvent,
+        context: &Self::Context,
         from: Vector2<f32>,
         to: Vector2<f32>,
         from_place: bool,
@@ -325,18 +327,18 @@ pub trait Renderer {
         to_point: bool,
     );
 
-    fn draw_field(&mut self, context: &RenderEvent, text: &String, name_cursor: usize);
+    fn draw_field(&mut self, context: &Self::Context, text: &String, name_cursor: usize);
 
     fn draw_select_box(
         &mut self,
-        context: &RenderEvent,
+        context: &Self::Context,
         corner1: Vector2<f32>,
         corner2: Vector2<f32>,
     );
 
     fn draw_text_box(
         &mut self,
-        context: &RenderEvent,
+        context: &Self::Context,
         text: &Vec<Vec<char>>,
         text_cursor: usize,
         text_line: usize,
@@ -1943,7 +1945,7 @@ impl<R: Renderer> GraphEditor<R> {
         }
     }
 
-    fn draw_arcs(&mut self, context: &RenderEvent) {
+    fn draw_arcs(&mut self, context: &R::Context) {
         fn nearest_position_pair(
             positions: &Vec<Vector2<f32>>,
             other_positions: &Vec<Vector2<f32>>,
@@ -2143,7 +2145,7 @@ pub trait IntoEditorEvent<R> {
     fn into<'e>(&'e self) -> EditorEvent<'e, R>;
 }
 
-impl<R: Renderer, E: IntoEditorEvent<RenderEvent>> Layer<GlobalState, E> for GraphEditor<R> {
+impl<R: Renderer, E: IntoEditorEvent<R::Context>> Layer<GlobalState, E> for GraphEditor<R> {
     fn update(&mut self, _state: &mut GlobalState, event: &E) -> Change<GlobalState, E> {
         use EditorEvent::*;
         match event.into() {
