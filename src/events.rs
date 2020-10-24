@@ -25,8 +25,8 @@ impl From<UpdateEvent> for SystemEvent {
     }
 }
 
-impl IntoEditorEvent for SystemEvent {
-    fn into<'e>(&'e self) -> EditorEvent<'e> {
+impl IntoEditorEvent<RenderEvent> for SystemEvent {
+    fn into<'e>(&'e self) -> EditorEvent<'e, RenderEvent> {
         match self {
             SystemEvent::Input(event) => EditorEvent::Input(event),
             SystemEvent::Render(event) => EditorEvent::Render(event),

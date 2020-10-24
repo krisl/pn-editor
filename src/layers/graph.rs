@@ -33,9 +33,9 @@ fn snap(pos: &mut Vector2<f32>, snap_size: f32) {
     pos.y = (pos.y / snap_size).round() * snap_size;
 }
 
-pub enum EditorEvent<'e> {
+pub enum EditorEvent<'e, R> {
     Input(&'e InputEvent),
-    Render(&'e RenderEvent),
+    Render(&'e R),
     Update,
 }
 
@@ -2139,11 +2139,11 @@ impl<R: Renderer> GraphEditor<R> {
     }
 }
 
-pub trait IntoEditorEvent {
-    fn into<'e>(&'e self) -> EditorEvent<'e>;
+pub trait IntoEditorEvent<R> {
+    fn into<'e>(&'e self) -> EditorEvent<'e, R>;
 }
 
-impl<R: Renderer, E: IntoEditorEvent> Layer<GlobalState, E> for GraphEditor<R> {
+impl<R: Renderer, E: IntoEditorEvent<RenderEvent>> Layer<GlobalState, E> for GraphEditor<R> {
     fn update(&mut self, _state: &mut GlobalState, event: &E) -> Change<GlobalState, E> {
         use EditorEvent::*;
         match event.into() {
