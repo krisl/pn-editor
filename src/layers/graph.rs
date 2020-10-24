@@ -4,7 +4,6 @@ use crate::systems::input::{KeyCode, Modifiers, MouseButton};
 
 use nalgebra::Vector2;
 
-use crate::events::SystemEvent;
 use crate::state::GlobalState;
 use crate::systems::{input::InputEvent, render::RenderEvent};
 
@@ -32,6 +31,12 @@ const H: usize = 9 * 60;
 fn snap(pos: &mut Vector2<f32>, snap_size: f32) {
     pos.x = (pos.x / snap_size).round() * snap_size;
     pos.y = (pos.y / snap_size).round() * snap_size;
+}
+
+pub enum EditorEvent<'e> {
+    Input(&'e InputEvent),
+    Render(&'e RenderEvent),
+    Update,
 }
 
 struct Node {
@@ -2143,14 +2148,14 @@ impl<R: Renderer> GraphEditor<R> {
     }
 }
 
-impl<R: Renderer> Layer<GlobalState, SystemEvent> for GraphEditor<R> {
-    fn update(
-        &mut self,
-        _state: &mut GlobalState,
-        event: &SystemEvent,
-    ) -> Change<GlobalState, SystemEvent> {
-        use SystemEvent::*;
-        match event {
+pub trait IntoEditorEvent {
+    fn into<'e>(&'e self) -> EditorEvent<'e>;
+}
+
+impl<R: Renderer, E: IntoEditorEvent> Layer<GlobalState, E> for GraphEditor<R> {
+    fn update(&mut self, _state: &mut GlobalState, event: &E) -> Change<GlobalState, E> {
+        use EditorEvent::*;
+        match event.into() {
             Input(ev) => {
                 use InputEvent::*;
                 match ev {
@@ -2725,9 +2730,9 @@ impl<R: Renderer> Layer<GlobalState, SystemEvent> for GraphEditor<R> {
         }
     }
 
-    fn passive_update(&mut self, _state: &mut GlobalState, event: &SystemEvent) {
-        use SystemEvent::*;
-        match event {
+    fn passive_update(&mut self, _state: &mut GlobalState, event: &E) {
+        use EditorEvent::*;
+        match event.into() {
             Render(RenderEvent {
                 frame,
                 default_font,

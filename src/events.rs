@@ -1,3 +1,4 @@
+use crate::layers::graph::{EditorEvent, IntoEditorEvent};
 use crate::systems::{input::InputEvent, render::RenderEvent, update::UpdateEvent};
 
 pub enum SystemEvent {
@@ -21,5 +22,15 @@ impl From<RenderEvent> for SystemEvent {
 impl From<UpdateEvent> for SystemEvent {
     fn from(_event: UpdateEvent) -> Self {
         Self::Update
+    }
+}
+
+impl IntoEditorEvent for SystemEvent {
+    fn into<'e>(&'e self) -> EditorEvent<'e> {
+        match self {
+            SystemEvent::Input(event) => EditorEvent::Input(event),
+            SystemEvent::Render(event) => EditorEvent::Render(event),
+            SystemEvent::Update => EditorEvent::Update,
+        }
     }
 }
