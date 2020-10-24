@@ -1,8 +1,6 @@
-use crate::systems::input::{KeyCode, Modifiers, MouseButton};
-
 use nalgebra::Vector2;
 
-use crate::systems::input::InputEvent;
+use crate::systems::input::{InputEvent, KeyCode, Modifiers, MouseButton};
 
 use engine::{Change, Layer};
 
