@@ -4,7 +4,6 @@ use crate::systems::input::{KeyCode, Modifiers, MouseButton};
 
 use nalgebra::Vector2;
 
-use crate::state::GlobalState;
 use crate::systems::input::InputEvent;
 
 use engine::{Change, Layer};
@@ -2145,8 +2144,8 @@ pub trait IntoEditorEvent<R> {
     fn into<'e>(&'e self) -> EditorEvent<'e, R>;
 }
 
-impl<R: Renderer, E: IntoEditorEvent<R::Context>> Layer<GlobalState, E> for GraphEditor<R> {
-    fn update(&mut self, _state: &mut GlobalState, event: &E) -> Change<GlobalState, E> {
+impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor<R> {
+    fn update(&mut self, _state: &mut S, event: &E) -> Change<S, E> {
         use EditorEvent::*;
         match event.into() {
             Input(ev) => {
@@ -2723,7 +2722,7 @@ impl<R: Renderer, E: IntoEditorEvent<R::Context>> Layer<GlobalState, E> for Grap
         }
     }
 
-    fn passive_update(&mut self, _state: &mut GlobalState, event: &E) {
+    fn passive_update(&mut self, _state: &mut S, event: &E) {
         use EditorEvent::*;
         match event.into() {
             Render(context) => {
