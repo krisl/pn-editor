@@ -1,5 +1,3 @@
-use crate::helpers::ending_less_path;
-
 use crate::systems::input::{KeyCode, Modifiers, MouseButton};
 
 use nalgebra::Vector2;
@@ -26,6 +24,23 @@ use std::{
 const W: usize = 16 * 60;
 const B: usize = 0x40;
 const H: usize = 9 * 60;
+
+fn ending_less_path(path: String) -> String {
+    if let Some(pos) = path.rfind('.') {
+        let split = if let Some(sep) = path.rfind("/\\") {
+            sep < pos
+        } else {
+            true
+        };
+        if split {
+            path[0..pos].to_string()
+        } else {
+            path
+        }
+    } else {
+        path
+    }
+}
 
 fn snap(pos: &mut Vector2<f32>, snap_size: f32) {
     pos.x = (pos.x / snap_size).round() * snap_size;
