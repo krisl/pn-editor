@@ -4,14 +4,6 @@ use crate::layers::graph::Renderer;
 use crate::systems::render::RenderEvent;
 use nanovg::{Color, Gradient, StrokeOptions, TextOptions};
 
-pub mod consts {
-    pub const RAD: f32 = 0x10 as f32;
-    pub const HSIZE: f32 = 0x20 as f32;
-    pub const WSIZE: f32 = 0x80 as f32;
-}
-
-use consts::*;
-
 pub struct GraphRenderer {
     width: f32,
     height: f32,
@@ -61,15 +53,15 @@ impl Renderer for GraphRenderer {
                         Color::from_rgb(0x20, 0xE0, 0xE0),
                     )
                 };
-                path.circle((pos.x, pos.y), RAD / self.zoom);
+                path.circle((pos.x, pos.y), Self::RAD / self.zoom);
                 path.fill(
                     Gradient::Radial {
                         center: (
-                            pos.x - RAD / self.zoom / 16.0,
-                            pos.y + RAD / self.zoom / 16.0,
+                            pos.x - Self::RAD / self.zoom / 16.0,
+                            pos.y + Self::RAD / self.zoom / 16.0,
                         ),
-                        inner_radius: RAD / self.zoom * 0.5,
-                        outer_radius: RAD / self.zoom,
+                        inner_radius: Self::RAD / self.zoom * 0.5,
+                        outer_radius: Self::RAD / self.zoom,
                         start_color,
                         end_color,
                     },
@@ -97,7 +89,7 @@ impl Renderer for GraphRenderer {
         );
         let options = TextOptions {
             color: Color::new(1.0, 1.0, 1.0, 1.0),
-            size: HSIZE / 2.0 / self.zoom,
+            size: Self::HSIZE / 2.0 / self.zoom,
             align: nanovg::Alignment::new().center().middle(),
             ..Default::default()
         };
@@ -106,12 +98,12 @@ impl Renderer for GraphRenderer {
         let mut index = 0;
         let name_string: String = name.iter().collect();
         for (i, line) in frame
-            .text_break_lines(*font, &name_string, WSIZE / self.zoom, options)
+            .text_break_lines(*font, &name_string, Self::WSIZE / self.zoom, options)
             .enumerate()
         {
             let (x, y) = (
                 pos.x - line.width / 2.0,
-                pos.y + HSIZE / 2.0 * (i as f32 + 1.0) / self.zoom,
+                pos.y + Self::HSIZE / 2.0 * (i as f32 + 1.0) / self.zoom,
             );
 
             frame.text(
@@ -120,7 +112,7 @@ impl Renderer for GraphRenderer {
                 &line.text,
                 TextOptions {
                     color: Color::new(1.0, 1.0, 1.0, 1.0),
-                    size: HSIZE / 2.0 / self.zoom,
+                    size: Self::HSIZE / 2.0 / self.zoom,
                     ..Default::default()
                 },
             );
@@ -132,7 +124,7 @@ impl Renderer for GraphRenderer {
                         index += 1;
                         frame.path(
                             |path| {
-                                path.rect((glyph.x, y), (1.0, HSIZE / 2.0 / self.zoom));
+                                path.rect((glyph.x, y), (1.0, Self::HSIZE / 2.0 / self.zoom));
                                 path.fill(Color::from_rgba(255, 255, 255, 255), Default::default());
                             },
                             Default::default(),
@@ -149,7 +141,10 @@ impl Renderer for GraphRenderer {
                     if index == name.len() || end_line_index != index {
                         frame.path(
                             |path| {
-                                path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
+                                path.rect(
+                                    (x + line.width, y),
+                                    (1.0, Self::HSIZE / 2.0 / self.zoom),
+                                );
                                 path.fill(Color::from_rgba(255, 255, 255, 255), Default::default());
                             },
                             Default::default(),
@@ -196,11 +191,15 @@ impl Renderer for GraphRenderer {
                         Color::from_rgb(0xE0, 0xA0, 0xA0),
                     ),
                 };
-                let xmin = pos.x - WSIZE / 2.0 / self.zoom;
-                let ymin = pos.y - HSIZE / 2.0 / self.zoom;
-                let xmax = pos.x + WSIZE / 2.0 / self.zoom;
-                let ymax = pos.y + HSIZE / 2.0 / self.zoom;
-                path.rounded_rect((xmin, ymin), (WSIZE / self.zoom, HSIZE / self.zoom), 4.0);
+                let xmin = pos.x - Self::WSIZE / 2.0 / self.zoom;
+                let ymin = pos.y - Self::HSIZE / 2.0 / self.zoom;
+                let xmax = pos.x + Self::WSIZE / 2.0 / self.zoom;
+                let ymax = pos.y + Self::HSIZE / 2.0 / self.zoom;
+                path.rounded_rect(
+                    (xmin, ymin),
+                    (Self::WSIZE / self.zoom, Self::HSIZE / self.zoom),
+                    4.0,
+                );
                 path.fill(
                     Gradient::Linear {
                         start: (xmin, ymin),
@@ -234,18 +233,19 @@ impl Renderer for GraphRenderer {
 
         let options = TextOptions {
             color: Color::new(0.0, 0.0, 0.0, 1.0),
-            size: HSIZE / 2.0 / self.zoom,
+            size: Self::HSIZE / 2.0 / self.zoom,
             ..Default::default()
         };
         let name_string: String = name.iter().collect();
         let count = frame
-            .text_break_lines(*font, &name_string, WSIZE / self.zoom, options)
+            .text_break_lines(*font, &name_string, Self::WSIZE / self.zoom, options)
             .count();
-        let text_lines = frame.text_break_lines(*font, &name_string, WSIZE / self.zoom, options);
+        let text_lines =
+            frame.text_break_lines(*font, &name_string, Self::WSIZE / self.zoom, options);
         for (i, line) in text_lines.enumerate() {
             let (x, y) = (
                 pos.x - line.width / 2.0,
-                pos.y + HSIZE / 2.0 * (i as f32 - count as f32 / 2.0) / self.zoom,
+                pos.y + Self::HSIZE / 2.0 * (i as f32 - count as f32 / 2.0) / self.zoom,
             );
 
             frame.text(*font, (x, y), &line.text, options);
@@ -257,7 +257,7 @@ impl Renderer for GraphRenderer {
                         index += 1;
                         frame.path(
                             |path| {
-                                path.rect((glyph.x, y), (1.0, HSIZE / 2.0 / self.zoom));
+                                path.rect((glyph.x, y), (1.0, Self::HSIZE / 2.0 / self.zoom));
                                 path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
                             },
                             Default::default(),
@@ -274,7 +274,10 @@ impl Renderer for GraphRenderer {
                     if index == name.len() || end_line_index != index {
                         frame.path(
                             |path| {
-                                path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
+                                path.rect(
+                                    (x + line.width, y),
+                                    (1.0, Self::HSIZE / 2.0 / self.zoom),
+                                );
                                 path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
                             },
                             Default::default(),
@@ -324,19 +327,35 @@ impl Renderer for GraphRenderer {
         let from = from / self.zoom;
         let to = to / self.zoom;
         let dv = to - from;
-        let poffset = dv.normalize() * RAD / self.zoom;
-        let (toffset, tdirection) = if dv.x.abs() + HSIZE / 2.0 / self.zoom
-            > dv.y.abs() + WSIZE / 2.0 / self.zoom
+        let poffset = dv.normalize() * Self::RAD / self.zoom;
+        let (toffset, tdirection) = if dv.x.abs() + Self::HSIZE / 2.0 / self.zoom
+            > dv.y.abs() + Self::WSIZE / 2.0 / self.zoom
         {
-            let y = dv.y / (dv.x.abs() + (HSIZE - WSIZE) / 2.0 / self.zoom);
+            let y = dv.y / (dv.x.abs() + (Self::HSIZE - Self::WSIZE) / 2.0 / self.zoom);
             (
-                Vector2::new(if dv.x > 0.0 { WSIZE } else { -WSIZE }, y * HSIZE) / self.zoom / 2.0,
+                Vector2::new(
+                    if dv.x > 0.0 {
+                        Self::WSIZE
+                    } else {
+                        -Self::WSIZE
+                    },
+                    y * Self::HSIZE,
+                ) / self.zoom
+                    / 2.0,
                 Vector2::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, y * y * y).normalize(),
             )
         } else {
-            let x = dv.x / (dv.y.abs() + (WSIZE - HSIZE) / 2.0 / self.zoom);
+            let x = dv.x / (dv.y.abs() + (Self::WSIZE - Self::HSIZE) / 2.0 / self.zoom);
             (
-                Vector2::new(x * WSIZE, if dv.y > 0.0 { HSIZE } else { -HSIZE }) / self.zoom / 2.0,
+                Vector2::new(
+                    x * Self::WSIZE,
+                    if dv.y > 0.0 {
+                        Self::HSIZE
+                    } else {
+                        -Self::HSIZE
+                    },
+                ) / self.zoom
+                    / 2.0,
                 Vector2::new(x * x * x, if dv.y > 0.0 { 1.0 } else { -1.0 }).normalize(),
             )
         };
@@ -535,7 +554,7 @@ impl Renderer for GraphRenderer {
 
         let options = TextOptions {
             color: Color::new(0.0, 0.0, 0.0, 1.0),
-            size: HSIZE / 2.0,
+            size: Self::HSIZE / 2.0,
             align: nanovg::Alignment::new().left().top(),
             ..Default::default()
         };
@@ -543,7 +562,7 @@ impl Renderer for GraphRenderer {
         let (x, y) = (32.0 + self.width / 2.0, 32.0);
         let (w, h) = (self.width / 2.0 - 64.0, self.height - 64.0);
 
-        let line_count = (self.height / HSIZE * 2.0) as usize - 5;
+        let line_count = (self.height / Self::HSIZE * 2.0) as usize - 5;
 
         let mut current_line = 0;
         for (i, next_line) in text[text_offset..].iter().enumerate() {
@@ -553,7 +572,7 @@ impl Renderer for GraphRenderer {
             let mut empty = true;
             for line in lines {
                 empty = false;
-                let (x, y) = (x, y + HSIZE / 2.0 * current_line as f32);
+                let (x, y) = (x, y + Self::HSIZE / 2.0 * current_line as f32);
 
                 frame.text(*font, (x, y), &line.text, options);
 
@@ -564,7 +583,7 @@ impl Renderer for GraphRenderer {
                             index += 1;
                             frame.path(
                                 |path| {
-                                    path.rect((glyph.x, y), (1.0, HSIZE / 2.0));
+                                    path.rect((glyph.x, y), (1.0, Self::HSIZE / 2.0));
                                     path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
                                 },
                                 Default::default(),
@@ -581,7 +600,10 @@ impl Renderer for GraphRenderer {
                         if index == next_line.len() || end_line_index != index {
                             frame.path(
                                 |path| {
-                                    path.rect((x + line.width, y), (1.0, HSIZE / 2.0 / self.zoom));
+                                    path.rect(
+                                        (x + line.width, y),
+                                        (1.0, Self::HSIZE / 2.0 / self.zoom),
+                                    );
                                     path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
                                 },
                                 Default::default(),
@@ -600,8 +622,8 @@ impl Renderer for GraphRenderer {
                     frame.path(
                         |path| {
                             path.rect(
-                                (x, y + HSIZE / 2.0 * current_line as f32),
-                                (1.0, HSIZE / 2.0),
+                                (x, y + Self::HSIZE / 2.0 * current_line as f32),
+                                (1.0, Self::HSIZE / 2.0),
                             );
                             path.fill(Color::from_rgba(0, 0, 0, 255), Default::default());
                         },
@@ -621,8 +643,8 @@ impl Renderer for GraphRenderer {
 impl GraphRenderer {
     pub fn new() -> GraphRenderer {
         GraphRenderer {
-            width: WSIZE,
-            height: HSIZE,
+            width: Self::WSIZE,
+            height: Self::HSIZE,
             zoom: 1.0,
         }
     }
