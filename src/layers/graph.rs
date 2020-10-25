@@ -2366,14 +2366,29 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                         Change::none()
                     }
                     Zoom(roll) => {
+                        let zoom = self.graph_renderer.zoom();
+                        let factor = 2.0f32.powf(roll / -0x10 as f32);
                         self.view_offset = self.relative_mouse_pos();
-                        self.graph_renderer.set_zoom(
-                            self.graph_renderer.zoom() * 2.0f32.powf(roll / -0x10 as f32),
-                        );
+                        if !self.modifiers.shift {
+                            self.graph_renderer.set_zoom(zoom * factor);
+                        }
+                        if self.modifiers.ctrl || self.modifiers.shift {
+                            for node in &mut self.transition_nodes {
+                                for position in &mut node.positions {
+                                    *position -= self.view_offset;
+                                    *position *= factor;
+                                    *position += self.view_offset;
+                                }
+                            }
+                            for node in &mut self.place_nodes {
+                                for position in &mut node.positions {
+                                    *position -= self.view_offset;
+                                    *position *= factor;
+                                    *position += self.view_offset;
+                                }
+                            }
+                        }
                         self.view_offset = self.view_offset * 2.0 - self.relative_mouse_pos();
-
-                        let size = self.window_size;
-                        self.graph_renderer.resize(size.x, size.y);
                         Change::none()
                     }
                     Modifiers(modifiers) => {
