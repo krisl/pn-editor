@@ -1,5 +1,11 @@
-use crate::layers::graph::{EditorEvent, IntoEditorEvent};
-use crate::systems::{input::InputEvent, render::RenderEvent, update::UpdateEvent};
+use crate::layers::graph::{
+    EditorEvent, InputAction, InputEvent as GraphInput, IntoEditorEvent, Modifiers,
+};
+use crate::systems::{
+    input::{InputEvent, KeyCode, Modifiers as InputModifiers, MouseButton},
+    render::RenderEvent,
+    update::UpdateEvent,
+};
 
 pub enum SystemEvent {
     Input(InputEvent),
@@ -28,7 +34,110 @@ impl From<UpdateEvent> for SystemEvent {
 impl IntoEditorEvent<RenderEvent> for SystemEvent {
     fn into<'e>(&'e self) -> EditorEvent<'e, RenderEvent> {
         match self {
-            SystemEvent::Input(event) => EditorEvent::Input(event),
+            SystemEvent::Input(event) => EditorEvent::Input({
+                use InputEvent::*;
+                match event {
+                    Resize { width, height } => GraphInput::Resize(*width as f32, *height as f32),
+                    Key {
+                        keycode,
+                        down,
+                        modifiers,
+                    } => {
+                        use KeyCode::*;
+                        if let Some(action) = if *down {
+                            if let Some(action) = match keycode {
+                                Escape => Some(InputAction::Escape),
+                                Left => Some(InputAction::Left),
+                                Right => Some(InputAction::Right),
+                                Up => Some(InputAction::Up),
+                                Down => Some(InputAction::Down),
+                                PageUp => Some(InputAction::PageUp),
+                                PageDown => Some(InputAction::PageDown),
+                                Home => Some(InputAction::Home),
+                                End => Some(InputAction::End),
+                                Tab => Some(InputAction::Toggle),
+                                Add => Some(InputAction::Add),
+                                Delete => Some(InputAction::Delete),
+                                _ => None,
+                            } {
+                                Some(action)
+                            } else if let Some(action) = if modifiers.ctrl {
+                                match keycode {
+                                    S => Some(InputAction::SaveNet),
+                                    O => Some(InputAction::OpenNet),
+                                    G => Some(InputAction::ToggleSnapping),
+                                    E => Some(InputAction::ToggleEditor),
+                                    F => Some(InputAction::Search),
+                                    N => Some(InputAction::New),
+                                    P => Some(InputAction::ToggleSimulation),
+                                    A => Some(InputAction::AddState),
+                                    C => Some(InputAction::Copy),
+                                    X => Some(InputAction::Cut),
+                                    V => Some(InputAction::Paste),
+                                    Key1 => Some(InputAction::DefaultMode),
+                                    Key2 => Some(InputAction::StateMode),
+                                    Key3 => Some(InputAction::ActionMode),
+                                    _ => None,
+                                }
+                            } else {
+                                None
+                            } {
+                                Some(action)
+                            } else if let Some(action) = if modifiers.alt {
+                                match keycode {
+                                    S => Some(InputAction::SaveState),
+                                    O => Some(InputAction::OpenState),
+                                    _ => None,
+                                }
+                            } else {
+                                None
+                            } {
+                                Some(action)
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        } {
+                            GraphInput::Action(action)
+                        } else {
+                            let InputModifiers {
+                                mut shift,
+                                mut ctrl,
+                                mut alt,
+                                ..
+                            } = modifiers;
+                            match keycode {
+                                LControl | RControl => ctrl = *down,
+                                LShift | RShift => shift = *down,
+                                LAlt | RAlt => alt = *down,
+                                _ => (),
+                            }
+
+                            GraphInput::Modifiers(Modifiers { shift, ctrl, alt })
+                        }
+                    }
+                    MouseClick {
+                        button,
+                        modifiers: _,
+                        down,
+                    } => {
+                        let down = *down;
+                        let primary = match button {
+                            MouseButton::Left => true,
+                            MouseButton::Right => false,
+                            _ => return EditorEvent::Input(GraphInput::Ignore),
+                        };
+
+                        GraphInput::Select { primary, down }
+                    }
+                    MouseMove { x, y } => GraphInput::Cursor(*x, *y),
+                    MouseWheel(val) => GraphInput::Zoom(*val),
+                    TextInput(c) => GraphInput::Text(*c),
+                    File { .. } => GraphInput::Ignore,
+                    Quit => GraphInput::Quit,
+                }
+            }),
             SystemEvent::Render(event) => EditorEvent::Render(event),
             SystemEvent::Update => EditorEvent::Update,
         }

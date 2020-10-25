@@ -1,7 +1,5 @@
 use nalgebra::Vector2;
 
-use crate::systems::input::{InputEvent, KeyCode, Modifiers, MouseButton};
-
 use engine::{Change, Layer};
 
 use tinyfiledialogs::{
@@ -45,8 +43,57 @@ fn snap(pos: &mut Vector2<f32>, snap_size: f32) {
     pos.y = (pos.y / snap_size).round() * snap_size;
 }
 
+pub struct Modifiers {
+    pub shift: bool,
+    pub ctrl: bool,
+    pub alt: bool,
+}
+
+pub enum InputAction {
+    Escape,
+    Left,
+    Right,
+    Up,
+    Down,
+    PageUp,
+    PageDown,
+    Home,
+    End,
+    Toggle,
+    Add,
+    Delete,
+    SaveNet,
+    OpenNet,
+    SaveState,
+    OpenState,
+    ToggleSnapping,
+    ToggleEditor,
+    Search,
+    New,
+    ToggleSimulation,
+    AddState,
+    Copy,
+    Cut,
+    Paste,
+    DefaultMode,
+    StateMode,
+    ActionMode,
+}
+
+pub enum InputEvent {
+    Modifiers(Modifiers),
+    Action(InputAction),
+    Select { primary: bool, down: bool },
+    Cursor(f32, f32),
+    Text(char),
+    Zoom(f32),
+    Resize(f32, f32),
+    Quit,
+    Ignore,
+}
+
 pub enum EditorEvent<'e, R> {
-    Input(&'e InputEvent),
+    Input(InputEvent),
     Render(&'e R),
     Update,
 }
@@ -398,7 +445,6 @@ impl<R: Renderer> GraphEditor<R> {
                 shift: false,
                 ctrl: false,
                 alt: false,
-                logo: false,
             },
             view_mode: ViewMode::Default,
             net_path: "examples/example".to_string(),
@@ -2164,26 +2210,14 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
             Input(ev) => {
                 use InputEvent::*;
                 match ev {
-                    Resize { width, height } => {
-                        self.window_size = Vector2::new(*width as f32, *height as f32);
-                        self.graph_renderer.resize(
-                            self.window_size.x,
-                            self.window_size.y,
-                            self.zoom,
-                        );
+                    Resize(width, height) => {
+                        self.window_size = Vector2::new(width, height);
+                        self.graph_renderer.resize(width, height, self.zoom);
                         Change::none()
                     }
-                    Key { down: false, .. } => Change::pass(),
-                    Key {
-                        keycode,
-                        down: true,
-                        modifiers,
-                        ..
-                    } => {
-                        self.modifiers = *modifiers;
-
-                        use KeyCode::*;
-                        match keycode {
+                    Action(action) => {
+                        use InputAction::*;
+                        match action {
                             Escape => {
                                 self.string_searcher = None;
                                 self.text_content_shown = false;
@@ -2196,7 +2230,7 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                             PageDown => self.move_page(true),
                             Home => self.move_cursor_border(false, self.modifiers.ctrl),
                             End => self.move_cursor_border(true, self.modifiers.ctrl),
-                            Tab => {
+                            Toggle => {
                                 if let Some(string_searcher) = &mut self.string_searcher {
                                     if let Some(index) = &mut string_searcher.index {
                                         use NodeKind::*;
@@ -2253,89 +2287,79 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                                     self.remove_nodes();
                                 }
                             }
-                            _ => (),
-                        }
-                        if self.modifiers.ctrl {
-                            match keycode {
-                                S => self.save(self.modifiers.shift),
-                                O => self.load(!self.modifiers.shift),
-                                G => {
-                                    if self.snapping.is_some() {
-                                        self.snapping = None;
-                                    } else {
-                                        self.snapping = Some(16.0)
-                                    }
+                            SaveNet => self.save(self.modifiers.shift),
+                            OpenNet => self.load(!self.modifiers.shift),
+                            SaveState => self.save_progress(self.modifiers.shift),
+                            OpenState => self.load_progress(),
+                            ToggleSnapping => {
+                                if self.snapping.is_some() {
+                                    self.snapping = None;
+                                } else {
+                                    self.snapping = Some(16.0)
                                 }
-                                E => self.text_content_shown = !self.text_content_shown,
-                                F => {
-                                    if self.string_searcher.is_none() {
-                                        self.string_searcher = Some(StringSearcher {
-                                            name: Vec::new(),
-                                            name_cursor: 0,
-                                            index: None,
-                                            list: EditList::new(),
-                                        });
-                                    }
-                                }
-                                N => {
-                                    if self.ensure_saved(false) {
-                                        self.save_path = false;
-                                        self.reset(Net::new(), Vec::new(), Vec::new())
-                                    }
-                                }
-                                P => self.switch_mode(),
-                                A => {
-                                    if let DynamicNet::Simulated(net) = &mut self.net {
-                                        net.add_state();
-                                        let new_index = net.states.len() - 1;
-                                        let mut info = StateInfo {
-                                            state_path: format!("examples/example{}", new_index),
-                                            save_path: false,
-                                            changes: false,
-                                            callables: (0..net.transition_count)
-                                                .map(|_index| (false, false))
-                                                .collect(),
-                                        };
-                                        self.simulation = new_index;
-                                        info.update_state(&mut net.state_mut(new_index).state);
-                                        self.state_infos.push(info);
-                                    }
-                                }
-                                C => {
-                                    if let Some(data) = self.copy_data() {
-                                        let _result = self.clipboard.set_contents(data);
-                                    }
-                                }
-                                X => {
-                                    if let Some(data) = self.copy_data() {
-                                        let _result = self.clipboard.set_contents(data);
-                                    }
-                                    self.remove_nodes()
-                                }
-                                V => {
-                                    if let Ok(content) = self.clipboard.get_contents() {
-                                        self.paste_data(&content);
-                                    }
-                                }
-                                Key1 => self.view_mode = ViewMode::Default,
-                                Key2 => self.view_mode = ViewMode::State,
-                                Key3 => self.view_mode = ViewMode::Actions,
-                                _ => (),
                             }
-                        } else if self.modifiers.alt {
-                            match keycode {
-                                S => self.save_progress(self.modifiers.shift),
-                                O => self.load_progress(),
-                                _ => (),
+                            ToggleEditor => self.text_content_shown = !self.text_content_shown,
+                            Search => {
+                                if self.string_searcher.is_none() {
+                                    self.string_searcher = Some(StringSearcher {
+                                        name: Vec::new(),
+                                        name_cursor: 0,
+                                        index: None,
+                                        list: EditList::new(),
+                                    });
+                                }
                             }
+                            New => {
+                                if self.ensure_saved(false) {
+                                    self.save_path = false;
+                                    self.reset(Net::new(), Vec::new(), Vec::new())
+                                }
+                            }
+                            ToggleSimulation => self.switch_mode(),
+                            AddState => {
+                                if let DynamicNet::Simulated(net) = &mut self.net {
+                                    net.add_state();
+                                    let new_index = net.states.len() - 1;
+                                    let mut info = StateInfo {
+                                        state_path: format!("examples/example{}", new_index),
+                                        save_path: false,
+                                        changes: false,
+                                        callables: (0..net.transition_count)
+                                            .map(|_index| (false, false))
+                                            .collect(),
+                                    };
+                                    self.simulation = new_index;
+                                    info.update_state(&mut net.state_mut(new_index).state);
+                                    self.state_infos.push(info);
+                                }
+                            }
+                            Copy => {
+                                if let Some(data) = self.copy_data() {
+                                    let _result = self.clipboard.set_contents(data);
+                                }
+                            }
+                            Cut => {
+                                if let Some(data) = self.copy_data() {
+                                    let _result = self.clipboard.set_contents(data);
+                                }
+                                self.remove_nodes()
+                            }
+                            Paste => {
+                                if let Ok(content) = self.clipboard.get_contents() {
+                                    self.paste_data(&content);
+                                }
+                            }
+                            DefaultMode => self.view_mode = ViewMode::Default,
+                            StateMode => self.view_mode = ViewMode::State,
+                            ActionMode => self.view_mode = ViewMode::Actions,
                         }
                         Change::none()
                     }
-                    TextInput(character) => {
-                        self.text_input(*character);
+                    Text(c) => {
+                        self.text_input(c);
                         Change::none()
                     }
-                    MouseWheel(roll) => {
+                    Zoom(roll) => {
                         self.view_offset = self.relative_mouse_pos();
                         self.zoom *= 2.0f32.powf(roll / -0x10 as f32);
                         self.view_offset = self.view_offset * 2.0 - self.relative_mouse_pos();
@@ -2344,14 +2368,16 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                         self.graph_renderer.resize(size.x, size.y, self.zoom);
                         Change::none()
                     }
-                    MouseClick {
-                        button,
-                        down: false,
-                        modifiers,
-                        ..
-                    } => {
-                        self.modifiers = *modifiers;
+                    Modifiers(modifiers) => {
+                        self.modifiers = modifiers;
 
+                        Change::none()
+                    }
+
+                    Select {
+                        primary,
+                        down: false,
+                    } => {
                         if let Some(Grab {
                             kind: GrabKind::Move(_),
                             moved: false,
@@ -2376,7 +2402,7 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                             }
                         }
 
-                        if *button == MouseButton::Right {
+                        if !primary {
                             if let Some(Grab { kind, .. }) = self.grab {
                                 match kind {
                                     GrabKind::Select => {
@@ -2426,19 +2452,11 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                         Change::none()
                     }
 
-                    MouseClick {
-                        button,
+                    Select {
+                        primary,
                         down: true,
-                        modifiers,
-                        ..
                     } => {
-                        self.modifiers = *modifiers;
-                        use MouseButton::*;
-                        let special = match button {
-                            Left => false,
-                            Right => true,
-                            _ => return Change::pass(),
-                        };
+                        let special = !primary;
 
                         if let Some(node_id) = self.click_info(self.relative_mouse_pos()) {
                             if let (true, Some(net)) =
@@ -2470,7 +2488,7 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                         Change::none()
                     }
 
-                    MouseMove { x, y } => {
+                    Cursor(x, y) => {
                         if let Some(Grab {
                             moved, duplicate, ..
                         }) = &mut self.grab
@@ -2718,7 +2736,7 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                             }
                         }
 
-                        self.mouse_pos = Vector2::new(*x, *y);
+                        self.mouse_pos = Vector2::new(x, y);
                         Change::none()
                     }
                     Quit => {
@@ -2728,7 +2746,8 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                             Change::none()
                         }
                     }
-                    File { .. } => Change::none(),
+
+                    Ignore => Change::pass(),
                 }
             }
             _ => Change::pass(),
@@ -3019,8 +3038,7 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                 }
             }
             Input(ev) => match ev {
-                InputEvent::Key { modifiers, .. } => self.modifiers = *modifiers,
-                InputEvent::MouseClick { modifiers, .. } => self.modifiers = *modifiers,
+                InputEvent::Modifiers(modifiers) => self.modifiers = modifiers,
                 _ => (),
             },
         }
