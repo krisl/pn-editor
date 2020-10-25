@@ -7,7 +7,7 @@ use nanovg::{Color, Gradient, StrokeOptions, TextOptions};
 pub struct GraphRenderer {
     width: f32,
     height: f32,
-    pub zoom: f32,
+    zoom: f32,
 }
 
 impl Renderer for GraphRenderer {
@@ -17,14 +17,16 @@ impl Renderer for GraphRenderer {
     const HSIZE: f32 = 0x20 as f32;
     const WSIZE: f32 = 0x80 as f32;
 
+    fn zoom(&self) -> f32 {
+        self.zoom
+    }
     fn set_zoom(&mut self, zoom: f32) {
         self.zoom = zoom;
     }
 
-    fn resize(&mut self, width: f32, height: f32, zoom: f32) {
+    fn resize(&mut self, width: f32, height: f32) {
         self.width = width;
         self.height = height;
-        self.zoom = zoom;
     }
 
     fn draw_place(
