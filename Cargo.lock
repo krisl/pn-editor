@@ -648,7 +648,7 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.1.0"
-source = "git+https://gitlab.com/porky11/pn-editor-core#ce7ff339faba343ddf2acac8d0f9e7f1e4edf320"
+source = "git+https://gitlab.com/porky11/pn-editor-core#0f2390204a0c4414ce2c6f67928425ab4d741293"
 dependencies = [
  "copypasta",
  "gl",

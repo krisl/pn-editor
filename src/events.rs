@@ -126,7 +126,7 @@ impl IntoEditorEvent<RenderEvent> for SystemEvent {
                         let primary = match button {
                             MouseButton::Left => true,
                             MouseButton::Right => false,
-                            _ => return EditorEvent::Input(GraphInput::Ignore),
+                            _ => return EditorEvent::Ignored,
                         };
 
                         GraphInput::Select { primary, down }
@@ -134,7 +134,7 @@ impl IntoEditorEvent<RenderEvent> for SystemEvent {
                     MouseMove { x, y } => GraphInput::Cursor(*x, *y),
                     MouseWheel(val) => GraphInput::Zoom(*val),
                     TextInput(c) => GraphInput::Text(*c),
-                    File { .. } => GraphInput::Ignore,
+                    File { .. } => return EditorEvent::Ignored,
                     Quit => GraphInput::Quit,
                 }
             }),

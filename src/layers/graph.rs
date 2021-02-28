@@ -1,10 +1,18 @@
 use engine::{Change, Layer};
 
-pub use pn_editor_core::{
-    Editor, EditorEvent, InputAction, InputEvent, IntoEditorEvent, Modifiers, Renderer, StateInfo,
-};
+pub use pn_editor_core::{Editor, InputAction, InputEvent, Modifiers, Renderer, StateInfo};
 pub struct GraphEditor<R: Renderer>(Editor<R>);
 
+pub enum EditorEvent<'e, R> {
+    Input(InputEvent),
+    Render(&'e R),
+    Update,
+    Ignored,
+}
+
+pub trait IntoEditorEvent<R> {
+    fn into<'e>(&'e self) -> EditorEvent<'e, R>;
+}
 impl<R: Renderer> GraphEditor<R> {
     pub fn new(renderer: R) -> Self {
         Self(Editor::new(renderer))
@@ -17,14 +25,23 @@ impl<R: Renderer> GraphEditor<R> {
 
 impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor<R> {
     fn update(&mut self, _state: &mut S, event: &E) -> Change<S, E> {
-        match self.0.input(event) {
-            Some(true) => Change::none(),
-            Some(false) => Change::pass(),
-            None => Change::close(),
+        match event.into() {
+            EditorEvent::Input(ev) => {
+                if self.0.input(ev) {
+                    Change::close()
+                } else {
+                    Change::none()
+                }
+            }
+            _ => Change::pass(),
         }
     }
 
     fn passive_update(&mut self, _state: &mut S, event: &E) {
-        self.0.render(event)
+        match event.into() {
+            EditorEvent::Render(context) => self.0.render(context),
+            EditorEvent::Update => self.0.update(),
+            _ => (),
+        }
     }
 }
