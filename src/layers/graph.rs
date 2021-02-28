@@ -2203,14 +2203,8 @@ impl<R: Renderer> GraphEditor<R> {
             }
         }
     }
-}
 
-pub trait IntoEditorEvent<R> {
-    fn into<'e>(&'e self) -> EditorEvent<'e, R>;
-}
-
-impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor<R> {
-    fn update(&mut self, _state: &mut S, event: &E) -> Change<S, E> {
+    fn input<E: IntoEditorEvent<R::Context>>(&mut self, event: &E) -> Option<bool> {
         use EditorEvent::*;
         match event.into() {
             Input(ev) => {
@@ -2219,7 +2213,7 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                     Resize(width, height) => {
                         self.window_size = Vector2::new(width, height);
                         self.graph_renderer.resize(width, height);
-                        Change::none()
+                        Some(true)
                     }
                     Action(action) => {
                         use InputAction::*;
@@ -2359,11 +2353,11 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                             StateMode => self.view_mode = ViewMode::State,
                             ActionMode => self.view_mode = ViewMode::Actions,
                         }
-                        Change::none()
+                        Some(true)
                     }
                     Text(c) => {
                         self.text_input(c);
-                        Change::none()
+                        Some(true)
                     }
                     Zoom(roll) => {
                         let zoom = self.graph_renderer.zoom();
@@ -2389,12 +2383,12 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                             }
                         }
                         self.view_offset = self.view_offset * 2.0 - self.relative_mouse_pos();
-                        Change::none()
+                        Some(true)
                     }
                     Modifiers(modifiers) => {
                         self.modifiers = modifiers;
 
-                        Change::none()
+                        Some(true)
                     }
 
                     Select {
@@ -2472,7 +2466,7 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                             }
                         }
                         self.grab = None;
-                        Change::none()
+                        Some(true)
                     }
 
                     Select {
@@ -2508,7 +2502,7 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                         } else {
                             self.grab_empty(special)
                         }
-                        Change::none()
+                        Some(true)
                     }
 
                     Cursor(x, y) => {
@@ -2760,24 +2754,24 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                         }
 
                         self.mouse_pos = Vector2::new(x, y);
-                        Change::none()
+                        Some(true)
                     }
                     Quit => {
                         if self.ensure_saved(false) {
-                            Change::close()
+                            None
                         } else {
-                            Change::none()
+                            Some(true)
                         }
                     }
 
-                    Ignore => Change::pass(),
+                    Ignore => Some(false),
                 }
             }
-            _ => Change::pass(),
+            _ => Some(false),
         }
     }
 
-    fn passive_update(&mut self, _state: &mut S, event: &E) {
+    fn render<E: IntoEditorEvent<R::Context>>(&mut self, event: &E) {
         use EditorEvent::*;
         match event.into() {
             Render(context) => {
@@ -3071,5 +3065,23 @@ impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor
                 _ => (),
             },
         }
+    }
+}
+
+pub trait IntoEditorEvent<R> {
+    fn into<'e>(&'e self) -> EditorEvent<'e, R>;
+}
+
+impl<R: Renderer, S, E: IntoEditorEvent<R::Context>> Layer<S, E> for GraphEditor<R> {
+    fn update(&mut self, _state: &mut S, event: &E) -> Change<S, E> {
+        match self.input(event) {
+            Some(true) => Change::none(),
+            Some(false) => Change::pass(),
+            None => Change::close(),
+        }
+    }
+
+    fn passive_update(&mut self, _state: &mut S, event: &E) {
+        self.render(event)
     }
 }
