@@ -18,7 +18,7 @@ const H: u32 = 9 * 80;
 
 fn main() {
     let state = GlobalState::new(W, H);
-    let mut graph_editor = GraphEditor::new(GraphRenderer::new());
+    let mut graph_editor = GraphEditor::new(GraphRenderer::new(), W as usize, H as usize);
     let mut args = std::env::args();
     args.next();
     if let Some(arg) = args.next() {

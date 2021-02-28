@@ -1,6 +1,6 @@
 use engine::{Change, Layer};
 
-pub use pn_editor_core::{Editor, InputAction, InputEvent, Modifiers, Renderer, StateInfo};
+pub use pn_editor_core::{Editor, InputAction, InputEvent, Modifiers, Renderer};
 pub struct GraphEditor<R: Renderer>(Editor<R>);
 
 pub enum EditorEvent<'e, R> {
@@ -14,8 +14,8 @@ pub trait IntoEditorEvent<R> {
     fn into<'e>(&'e self) -> EditorEvent<'e, R>;
 }
 impl<R: Renderer> GraphEditor<R> {
-    pub fn new(renderer: R) -> Self {
-        Self(Editor::new(renderer))
+    pub fn new(renderer: R, width: usize, height: usize) -> Self {
+        Self(Editor::new(renderer, width, height))
     }
 
     pub fn load_net(&mut self, path: String) {
