@@ -47,24 +47,36 @@ impl IntoEditorEvent<RenderEvent> for SystemEvent {
                         if let Some(action) = if *down {
                             if let Some(action) = match keycode {
                                 Escape => Some(InputAction::Escape),
-                                Left => Some(InputAction::Left),
-                                Right => Some(InputAction::Right),
+                                Left => Some(InputAction::Left(modifiers.ctrl)),
+                                Right => Some(InputAction::Right(modifiers.ctrl)),
                                 Up => Some(InputAction::Up),
                                 Down => Some(InputAction::Down),
                                 PageUp => Some(InputAction::PageUp),
                                 PageDown => Some(InputAction::PageDown),
-                                Home => Some(InputAction::Home),
-                                End => Some(InputAction::End),
-                                Tab => Some(InputAction::Toggle),
-                                Add => Some(InputAction::Add),
-                                Delete => Some(InputAction::Delete),
+                                Home => Some(InputAction::Home(modifiers.ctrl)),
+                                End => Some(InputAction::End(modifiers.ctrl)),
+                                Tab => Some(InputAction::Cycle(modifiers.ctrl)),
+                                Add => {
+                                    if modifiers.ctrl {
+                                        Some(InputAction::Add)
+                                    } else {
+                                        return EditorEvent::Ignored;
+                                    }
+                                }
+                                Delete => {
+                                    if modifiers.alt {
+                                        Some(InputAction::Delete)
+                                    } else {
+                                        return EditorEvent::Ignored;
+                                    }
+                                }
                                 _ => None,
                             } {
                                 Some(action)
                             } else if let Some(action) = if modifiers.ctrl {
                                 match keycode {
-                                    S => Some(InputAction::SaveNet),
-                                    O => Some(InputAction::OpenNet),
+                                    S => Some(InputAction::SaveNet(modifiers.shift)),
+                                    O => Some(InputAction::OpenNet(!modifiers.shift)),
                                     G => Some(InputAction::ToggleSnapping),
                                     E => Some(InputAction::ToggleEditor),
                                     F => Some(InputAction::Search),
@@ -85,7 +97,7 @@ impl IntoEditorEvent<RenderEvent> for SystemEvent {
                                 Some(action)
                             } else if let Some(action) = if modifiers.alt {
                                 match keycode {
-                                    S => Some(InputAction::SaveState),
+                                    S => Some(InputAction::SaveState(modifiers.shift)),
                                     O => Some(InputAction::OpenState),
                                     _ => None,
                                 }
