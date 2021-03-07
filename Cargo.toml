@@ -1,0 +1,19 @@
+[package]
+name = "pn-editor"
+description = "A powerful program to view, edit and simulate petri nets"
+license = "MIT OR Apache-2.0"
+version = "0.7.0"
+authors = ["Fabio U. Krapohl <Krapohl.f@gmx.de>"]
+edition = "2018"
+repository = "https://gitlab.com/porky11/pn-editor"
+readme = "README.md"
+
+[dependencies]
+pn-editor-core = { git = "https://gitlab.com/porky11/pn-editor-core" }
+femtovg = "0.1"
+winit = "0.24"
+glutin = "0.26"
+resource = "0.5"
+instant = "0.1"
+nalgebra = { version = "0.18", features = ["mint"]}
+
