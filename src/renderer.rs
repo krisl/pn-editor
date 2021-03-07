@@ -107,7 +107,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
     fn draw_place(
         &mut self,
         context: &RenderContext,
-        pos: Vector2<f32>,
+        x: f32,
+        y: f32,
         name: &Vec<char>,
         text_cursor: usize,
         show_cursor: bool,
@@ -115,7 +116,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         marked: bool,
     ) {
         let RenderContext { font } = context;
-        let pos = pos / self.zoom;
+        let x = x / self.zoom;
+        let y = y / self.zoom;
 
         let mut path = Path::new();
         let (start_color, end_color) = if count == 0 {
@@ -123,10 +125,10 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         } else {
             (Color::rgb(0x20, 0x20, 0xE0), Color::rgb(0x20, 0xE0, 0xE0))
         };
-        path.circle(pos.x, pos.y, Self::RAD / self.zoom);
+        path.circle(x, y, Self::RAD / self.zoom);
         let fill_paint = Paint::radial_gradient(
-            pos.x - Self::RAD / self.zoom / 16.0,
-            pos.y + Self::RAD / self.zoom / 16.0,
+            x - Self::RAD / self.zoom / 16.0,
+            y + Self::RAD / self.zoom / 16.0,
             Self::RAD / self.zoom * 0.5,
             Self::RAD / self.zoom,
             start_color,
@@ -150,7 +152,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let _ = self
             .canvas
-            .fill_text(pos.x, pos.y, format!("{}", count), text_paint);
+            .fill_text(x, y, format!("{}", count), text_paint);
 
         let text: String = name.iter().collect();
 
@@ -159,10 +161,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 .break_text_vec(Self::WIDTH / self.zoom, &text[..], text_paint)
         {
             for (i, range) in split_text.into_iter().enumerate() {
-                let (x, y) = (
-                    pos.x,
-                    pos.y + Self::HEIGHT / 2.0 * (i as f32 + 1.5) / self.zoom,
-                );
+                let (x, y) = (x, y + Self::HEIGHT / 2.0 * (i as f32 + 1.5) / self.zoom);
 
                 let _ = self
                     .canvas
@@ -178,7 +177,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
     fn draw_transition(
         &mut self,
         context: &RenderContext,
-        pos: Vector2<f32>,
+        x: f32,
+        y: f32,
         name: &Vec<char>,
         text_cursor: usize,
         show_cursor: bool,
@@ -187,7 +187,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         backwards: bool,
     ) {
         let RenderContext { font } = context;
-        let pos = pos / self.zoom;
+        let x = x / self.zoom;
+        let y = y / self.zoom;
 
         let mut path = Path::new();
         let (start_color, end_color) = match (forward, backwards) {
@@ -196,10 +197,10 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             (false, true) => (Color::rgb(0x40, 0x80, 0xE0), Color::rgb(0x40, 0x60, 0xA0)),
             (false, false) => (Color::rgb(0x80, 0xE0, 0xE0), Color::rgb(0xE0, 0xA0, 0xA0)),
         };
-        let xmin = pos.x - Self::WIDTH / 2.0 / self.zoom;
-        let ymin = pos.y - Self::HEIGHT / 2.0 / self.zoom;
-        let xmax = pos.x + Self::WIDTH / 2.0 / self.zoom;
-        let ymax = pos.y + Self::HEIGHT / 2.0 / self.zoom;
+        let xmin = x - Self::WIDTH / 2.0 / self.zoom;
+        let ymin = y - Self::HEIGHT / 2.0 / self.zoom;
+        let xmax = x + Self::WIDTH / 2.0 / self.zoom;
+        let ymax = y + Self::HEIGHT / 2.0 / self.zoom;
 
         path.rounded_rect(
             xmin,
@@ -234,8 +235,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             let count = split_text.len();
             for (i, range) in split_text.into_iter().enumerate() {
                 let (x, y) = (
-                    pos.x,
-                    pos.y + Self::HEIGHT / 2.0 * (i as f32 - (count - 1) as f32 / 2.0) / self.zoom,
+                    x,
+                    y + Self::HEIGHT / 2.0 * (i as f32 - (count - 1) as f32 / 2.0) / self.zoom,
                 );
 
                 let _ = self
@@ -249,12 +250,21 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         }
     }
 
-    fn draw_line(&mut self, _context: &RenderContext, from: Vector2<f32>, to: Vector2<f32>) {
-        let from = from / self.zoom;
-        let to = to / self.zoom;
+    fn draw_line(
+        &mut self,
+        _context: &RenderContext,
+        from_x: f32,
+        from_y: f32,
+        to_x: f32,
+        to_y: f32,
+    ) {
+        let from_x = from_x / self.zoom;
+        let from_y = from_y / self.zoom;
+        let to_x = to_x / self.zoom;
+        let to_y = to_y / self.zoom;
         let mut path = Path::new();
-        path.move_to(from.x, from.y);
-        path.line_to(to.x, to.y);
+        path.move_to(from_x, from_y);
+        path.line_to(to_x, to_y);
         let mut paint = Paint::color(Color::rgbaf(1.0, 0.5, 0.5, 0.5));
         paint.set_line_width(2.0);
         self.canvas.stroke_path(&mut path, paint);
@@ -263,8 +273,10 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
     fn draw_arrow(
         &mut self,
         _context: &RenderContext,
-        from: Vector2<f32>,
-        to: Vector2<f32>,
+        from_x: f32,
+        from_y: f32,
+        to_x: f32,
+        to_y: f32,
         arrow_kind: ArrowKind,
     ) {
         use ArrowKind::*;
@@ -274,8 +286,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             PlaceToTransition | TransitionToPlace => (false, false),
         };
 
-        let from = from / self.zoom;
-        let to = to / self.zoom;
+        let from = Vector2::new(from_x, from_y) / self.zoom;
+        let to = Vector2::new(to_x, to_y) / self.zoom;
         let dv = to - from;
         let poffset = dv.normalize() * Self::RAD / self.zoom;
         let (toffset, tdirection) = if dv.x.abs() + Self::HEIGHT / 2.0 / self.zoom
@@ -394,21 +406,13 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         self.draw_cursor(x, y, text, text_cursor, text_paint);
     }
 
-    fn draw_select_box(
-        &mut self,
-        _context: &RenderContext,
-        corner1: Vector2<f32>,
-        corner2: Vector2<f32>,
-    ) {
-        let corner1 = corner1 / self.zoom;
-        let corner2 = corner2 / self.zoom;
-
+    fn draw_select_box(&mut self, _context: &RenderContext, x1: f32, y1: f32, x2: f32, y2: f32) {
         let mut path = Path::new();
         path.rect(
-            corner1.x,
-            corner1.y,
-            corner2.x - corner1.x,
-            corner2.y - corner1.y,
+            x1 / self.zoom,
+            y1 / self.zoom,
+            (x2 - x1) / self.zoom,
+            (y2 - y1) / self.zoom,
         );
 
         let mut paint = Paint::color(Color::rgbaf(0.0, 0.0, 0.0, 0.5));
