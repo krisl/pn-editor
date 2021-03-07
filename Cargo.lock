@@ -1152,7 +1152,6 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.1.0"
-source = "git+https://gitlab.com/porky11/pn-editor-core#023fba65ea619d9c93eed6bed34991649b72147b"
 dependencies = [
  "copypasta",
  "itertools",

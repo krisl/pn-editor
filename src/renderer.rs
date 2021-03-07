@@ -1,7 +1,7 @@
 use nalgebra::Vector2;
 
 use femtovg::{Align, Baseline, Canvas, Color, FontId, Paint, Path, Renderer};
-use pn_editor_core::{ArrowKind, Renderer as GraphRenderer};
+use pn_editor_core::{ArrowKind, Renderer as GraphRenderer, TextLine};
 use std::ops::Range;
 
 pub struct NetRenderer<R: Renderer> {
@@ -109,7 +109,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         context: &RenderContext,
         x: f32,
         y: f32,
-        name: &Vec<char>,
+        name: &TextLine,
         text_cursor: usize,
         show_cursor: bool,
         count: u32,
@@ -154,7 +154,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             .canvas
             .fill_text(x, y, format!("{}", count), text_paint);
 
-        let text: String = name.iter().collect();
+        let text = name.to_string();
 
         if let Ok(split_text) =
             self.canvas
@@ -179,7 +179,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         context: &RenderContext,
         x: f32,
         y: f32,
-        name: &Vec<char>,
+        name: &TextLine,
         text_cursor: usize,
         show_cursor: bool,
         marked: bool,
@@ -226,7 +226,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         text_paint.set_text_align(Align::Center);
         text_paint.set_text_baseline(Baseline::Middle);
 
-        let text: String = name.iter().collect();
+        let text = name.to_string();
 
         if let Ok(split_text) =
             self.canvas
@@ -424,7 +424,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
     fn draw_text_box(
         &mut self,
         context: &RenderContext,
-        text: &Vec<Vec<char>>,
+        text: &Vec<TextLine>,
         text_cursor: usize,
         text_line: usize,
         text_offset: usize,
@@ -458,7 +458,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let mut current_line = 0;
         for (i, line) in text[text_offset..].iter().enumerate() {
-            let line_text: String = line.iter().collect();
+            let line_text = line.to_string();
             if let Ok(split_text) = self.canvas.break_text_vec(w, &line_text[..], text_paint) {
                 if split_text.is_empty() {
                     if i == text_line - text_offset {
