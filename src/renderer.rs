@@ -154,7 +154,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             .canvas
             .fill_text(x, y, format!("{}", count), text_paint);
 
-        let text = name.to_string();
+        let text = name.as_str();
 
         if let Ok(split_text) =
             self.canvas
@@ -226,7 +226,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         text_paint.set_text_align(Align::Center);
         text_paint.set_text_baseline(Baseline::Middle);
 
-        let text = name.to_string();
+        let text = name.as_str();
 
         if let Ok(split_text) =
             self.canvas
@@ -370,7 +370,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         self.canvas.fill_path(&mut path, paint);
     }
 
-    fn draw_field(&mut self, context: &RenderContext, text: &String, text_cursor: usize) {
+    fn draw_field(&mut self, context: &RenderContext, text: &TextLine, text_cursor: usize) {
         let RenderContext { font } = context;
         let xmin = 32.0;
         let xmax = self.canvas.width() - 32.0;
@@ -402,8 +402,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         text_paint.set_text_baseline(Baseline::Middle);
 
         let (x, y) = (xmin + 16.0, (ymax + ymin) / 2.0);
-        let _ = self.canvas.fill_text(x, y, &text, text_paint);
-        self.draw_cursor(x, y, text, text_cursor, text_paint);
+        let _ = self.canvas.fill_text(x, y, &text.as_str(), text_paint);
+        self.draw_cursor(x, y, text.as_str(), text_cursor, text_paint);
     }
 
     fn draw_select_box(&mut self, _context: &RenderContext, x1: f32, y1: f32, x2: f32, y2: f32) {
@@ -458,7 +458,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let mut current_line = 0;
         for (i, line) in text[text_offset..].iter().enumerate() {
-            let line_text = line.to_string();
+            let line_text = line.as_str();
             if let Ok(split_text) = self.canvas.break_text_vec(w, &line_text[..], text_paint) {
                 if split_text.is_empty() {
                     if i == text_line - text_offset {
