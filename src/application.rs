@@ -16,7 +16,7 @@ use winit::{
     window::WindowBuilder,
 };
 
-pub fn run(fps: u64) {
+pub fn run(fps: u64, title: &str) {
     let event_loop = EventLoop::new();
 
     let (renderer, windowed_context) = {
@@ -24,7 +24,7 @@ pub fn run(fps: u64) {
 
         let window_builder = WindowBuilder::new()
             .with_inner_size(winit::dpi::PhysicalSize::new(W, H))
-            .with_title("Petri Netidor");
+            .with_title(title);
 
         let windowed_context = ContextBuilder::new()
             .with_vsync(false)
