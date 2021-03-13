@@ -96,8 +96,19 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
                     };
                     use ElementState::*;
                     match state {
-                        Pressed => editor.grab(primary),
-                        Released => editor.release(primary),
+                        Pressed => {
+                            if modifiers.alt() {
+                                editor.fire_node(primary)
+                            } else {
+                                editor.grab(primary, !modifiers.shift(), modifiers.ctrl())
+                            }
+                        }
+                        Released => editor.release(
+                            primary,
+                            modifiers.ctrl(),
+                            !modifiers.shift(),
+                            !modifiers.alt(),
+                        ),
                     }
                 }
                 WindowEvent::ReceivedCharacter(c) => editor.text_input(*c),
