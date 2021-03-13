@@ -3,9 +3,10 @@ use pn_editor_core::{Editor, Modifiers, ViewMode};
 const W: u32 = 16 * 80;
 const H: u32 = 9 * 80;
 
-use resource::resource;
-
+use femtovg::{renderer::OpenGl, Canvas};
 use instant::Instant;
+use resource::resource;
+use std::{thread, time};
 use winit::{
     event::{
         ElementState, Event, KeyboardInput, ModifiersState, MouseButton, VirtualKeyCode,
@@ -14,9 +15,6 @@ use winit::{
     event_loop::{ControlFlow, EventLoop},
     window::WindowBuilder,
 };
-
-use femtovg::{renderer::OpenGl, Canvas};
-use std::{thread, time};
 
 mod renderer;
 use renderer::{NetRenderer, RenderContext};
@@ -51,7 +49,12 @@ fn main() {
 
     let context = RenderContext { font };
 
-    let mut editor = Editor::new(NetRenderer::new(canvas), W as usize, H as usize);
+    let mut editor = Editor::new(
+        NetRenderer::new(canvas),
+        W as usize,
+        H as usize,
+        Default::default(),
+    );
     let mut args = std::env::args();
     args.next();
     if let Some(arg) = args.next() {

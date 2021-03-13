@@ -5,13 +5,20 @@ use std::ops::Range;
 use text_editing::TextLine;
 
 pub struct NetRenderer<R: Renderer> {
+    text_size: f32,
+    text_width: f32,
     zoom: f32,
     pub canvas: Canvas<R>,
 }
 
 impl<R: Renderer> NetRenderer<R> {
     pub fn new(canvas: Canvas<R>) -> Self {
-        Self { zoom: 1.0, canvas }
+        Self {
+            zoom: 1.0,
+            canvas,
+            text_size: 16.0,
+            text_width: 128.0,
+        }
     }
 }
 
@@ -54,7 +61,7 @@ impl<R: Renderer> NetRenderer<R> {
                 Align::Center => x -= full_metrics.width() / 2.0,
                 Align::Right => x -= full_metrics.width(),
             }
-            let h = Self::HEIGHT / 4.0 / self.zoom;
+            let h = self.text_size / 2.0 / self.zoom;
             match text_paint.text_baseline() {
                 Baseline::Top => y += h,
                 Baseline::Middle => (),
@@ -71,10 +78,6 @@ impl<R: Renderer> NetRenderer<R> {
 
 impl<R: Renderer> GraphRenderer for NetRenderer<R> {
     type Context = RenderContext;
-
-    const RAD: f32 = 0x10 as f32;
-    const HEIGHT: f32 = 0x20 as f32;
-    const WIDTH: f32 = 0x80 as f32;
 
     fn zoom(&self) -> f32 {
         self.zoom
@@ -109,6 +112,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         context: &RenderContext,
         x: f32,
         y: f32,
+        radius: f32,
         name: &TextLine,
         text_cursor: usize,
         show_cursor: bool,
@@ -125,12 +129,12 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         } else {
             (Color::rgb(0x20, 0x20, 0xE0), Color::rgb(0x20, 0xE0, 0xE0))
         };
-        path.circle(x, y, Self::RAD / self.zoom);
+        path.circle(x, y, radius / self.zoom);
         let fill_paint = Paint::radial_gradient(
-            x - Self::RAD / self.zoom / 16.0,
-            y + Self::RAD / self.zoom / 16.0,
-            Self::RAD / self.zoom * 0.5,
-            Self::RAD / self.zoom,
+            x - radius / self.zoom / 16.0,
+            y + radius / self.zoom / 16.0,
+            radius / self.zoom * 0.5,
+            radius / self.zoom,
             start_color,
             end_color,
         );
@@ -146,7 +150,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let mut text_paint = Paint::color(Color::white());
         text_paint.set_font(&[*font]);
-        text_paint.set_font_size(Self::HEIGHT / 2.0 / self.zoom);
+        text_paint.set_font_size(self.text_size / self.zoom);
         text_paint.set_text_align(Align::Center);
         text_paint.set_text_baseline(Baseline::Middle);
 
@@ -158,10 +162,10 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         if let Ok(split_text) =
             self.canvas
-                .break_text_vec(Self::WIDTH / self.zoom, text, text_paint)
+                .break_text_vec(self.text_width / self.zoom, text, text_paint)
         {
             for (i, range) in split_text.into_iter().enumerate() {
-                let (x, y) = (x, y + Self::HEIGHT / 2.0 * (i as f32 + 1.5) / self.zoom);
+                let (x, y) = (x, y + self.text_size * (i as f32 + 1.5) / self.zoom);
 
                 let _ = self
                     .canvas
@@ -186,6 +190,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         context: &RenderContext,
         x: f32,
         y: f32,
+        width: f32,
+        height: f32,
         name: &TextLine,
         text_cursor: usize,
         show_cursor: bool,
@@ -204,18 +210,12 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             (false, true) => (Color::rgb(0x40, 0x80, 0xE0), Color::rgb(0x40, 0x60, 0xA0)),
             (false, false) => (Color::rgb(0x80, 0xE0, 0xE0), Color::rgb(0xE0, 0xA0, 0xA0)),
         };
-        let xmin = x - Self::WIDTH / 2.0 / self.zoom;
-        let ymin = y - Self::HEIGHT / 2.0 / self.zoom;
-        let xmax = x + Self::WIDTH / 2.0 / self.zoom;
-        let ymax = y + Self::HEIGHT / 2.0 / self.zoom;
+        let xmin = x - width / 2.0 / self.zoom;
+        let ymin = y - height / 2.0 / self.zoom;
+        let xmax = x + width / 2.0 / self.zoom;
+        let ymax = y + height / 2.0 / self.zoom;
 
-        path.rounded_rect(
-            xmin,
-            ymin,
-            Self::WIDTH / self.zoom,
-            Self::HEIGHT / self.zoom,
-            4.0,
-        );
+        path.rounded_rect(xmin, ymin, width / self.zoom, height / self.zoom, 4.0);
         let fill_paint = Paint::linear_gradient(xmin, ymin, xmax, ymax, start_color, end_color);
         self.canvas.fill_path(&mut path, fill_paint);
         let (stroke_color, stroke_width) = if marked {
@@ -229,21 +229,21 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let mut text_paint = Paint::color(Color::black());
         text_paint.set_font(&[*font]);
-        text_paint.set_font_size(Self::HEIGHT / 2.0 / self.zoom);
+        text_paint.set_font_size(self.text_size / self.zoom);
         text_paint.set_text_align(Align::Center);
         text_paint.set_text_baseline(Baseline::Middle);
 
         let text = name.as_str();
 
-        if let Ok(split_text) =
-            self.canvas
-                .break_text_vec(Self::WIDTH / self.zoom, text, text_paint)
+        if let Ok(split_text) = self
+            .canvas
+            .break_text_vec(width / self.zoom, text, text_paint)
         {
             let count = split_text.len();
             for (i, range) in split_text.into_iter().enumerate() {
                 let (x, y) = (
                     x,
-                    y + Self::HEIGHT / 2.0 * (i as f32 - (count - 1) as f32 / 2.0) / self.zoom,
+                    y + self.text_size * (i as f32 - (count - 1) as f32 / 2.0) / self.zoom,
                 );
 
                 let _ = self
@@ -291,6 +291,9 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         from_y: f32,
         to_x: f32,
         to_y: f32,
+        radius: f32,
+        width: f32,
+        height: f32,
         arrow_kind: ArrowKind,
     ) {
         use ArrowKind::*;
@@ -303,34 +306,20 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let from = Vector2::new(from_x, from_y) / self.zoom;
         let to = Vector2::new(to_x, to_y) / self.zoom;
         let dv = to - from;
-        let poffset = dv.normalize() * Self::RAD / self.zoom;
-        let (toffset, tdirection) = if dv.x.abs() + Self::HEIGHT / 2.0 / self.zoom
-            > dv.y.abs() + Self::WIDTH / 2.0 / self.zoom
+        let poffset = dv.normalize() * radius / self.zoom;
+        let (toffset, tdirection) = if dv.x.abs() + height / 2.0 / self.zoom
+            > dv.y.abs() + width / 2.0 / self.zoom
         {
-            let y = dv.y / (dv.x.abs() + (Self::HEIGHT - Self::WIDTH) / 2.0 / self.zoom);
+            let y = dv.y / (dv.x.abs() + (height - width) / 2.0 / self.zoom);
             (
-                Vector2::new(
-                    if dv.x > 0.0 {
-                        Self::WIDTH
-                    } else {
-                        -Self::WIDTH
-                    },
-                    y * Self::HEIGHT,
-                ) / self.zoom
-                    / 2.0,
+                Vector2::new(if dv.x > 0.0 { width } else { -width }, y * height) / self.zoom / 2.0,
                 Vector2::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, y * y * y).normalize(),
             )
         } else {
-            let x = dv.x / (dv.y.abs() + (Self::WIDTH - Self::HEIGHT) / 2.0 / self.zoom);
+            let x = dv.x / (dv.y.abs() + (width - height) / 2.0 / self.zoom);
             (
-                Vector2::new(
-                    x * Self::WIDTH,
-                    if dv.y > 0.0 {
-                        Self::HEIGHT
-                    } else {
-                        -Self::HEIGHT
-                    },
-                ) / self.zoom
+                Vector2::new(x * width, if dv.y > 0.0 { height } else { -height })
+                    / self.zoom
                     / 2.0,
                 Vector2::new(x * x * x, if dv.y > 0.0 { 1.0 } else { -1.0 }).normalize(),
             )
@@ -474,20 +463,20 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let (x, y) = (32.0 + self.canvas.width() / 2.0, 32.0);
         let w = self.canvas.width() / 2.0 - 64.0;
 
-        let line_count = (self.canvas.height() / Self::HEIGHT * 2.0) as usize - 5;
+        let line_count = (self.canvas.height() / self.text_size * 4.0) as usize - 5;
 
         let mut current_line = 0;
         for (i, line) in text[text_offset..].iter().enumerate() {
             if let Ok(split_text) = self.canvas.break_text_vec(w, line.as_str(), text_paint) {
                 if split_text.is_empty() {
                     if i == text_line - text_offset {
-                        let y = y + Self::HEIGHT / 2.0 * current_line as f32;
+                        let y = y + self.text_size * current_line as f32;
                         self.draw_cursor(x, y, "", text_cursor, text_paint);
                     }
                     current_line += 1;
                 } else {
                     for range in split_text {
-                        let y = y + Self::HEIGHT / 2.0 * current_line as f32;
+                        let y = y + self.text_size * current_line as f32;
 
                         let _ =
                             self.canvas
