@@ -158,7 +158,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         if let Ok(split_text) =
             self.canvas
-                .break_text_vec(Self::WIDTH / self.zoom, &text[..], text_paint)
+                .break_text_vec(Self::WIDTH / self.zoom, text, text_paint)
         {
             for (i, range) in split_text.into_iter().enumerate() {
                 let (x, y) = (x, y + Self::HEIGHT / 2.0 * (i as f32 + 1.5) / self.zoom);
@@ -168,7 +168,14 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                     .fill_text(x, y, &text[range.clone()], text_paint);
 
                 if show_cursor {
-                    self.draw_cursor_range(x, y, &text[..], text_cursor, range, text_paint);
+                    self.draw_cursor_range(
+                        x,
+                        y,
+                        text,
+                        name.string_index(text_cursor),
+                        range,
+                        text_paint,
+                    );
                 }
             }
         }
@@ -230,7 +237,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         if let Ok(split_text) =
             self.canvas
-                .break_text_vec(Self::WIDTH / self.zoom, &text[..], text_paint)
+                .break_text_vec(Self::WIDTH / self.zoom, text, text_paint)
         {
             let count = split_text.len();
             for (i, range) in split_text.into_iter().enumerate() {
@@ -244,7 +251,14 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                     .fill_text(x, y, &text[range.clone()], text_paint);
 
                 if show_cursor {
-                    self.draw_cursor_range(x, y, &text[..], text_cursor, range, text_paint);
+                    self.draw_cursor_range(
+                        x,
+                        y,
+                        text,
+                        name.string_index(text_cursor),
+                        range,
+                        text_paint,
+                    );
                 }
             }
         }
@@ -403,7 +417,13 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let (x, y) = (xmin + 16.0, (ymax + ymin) / 2.0);
         let _ = self.canvas.fill_text(x, y, &text.as_str(), text_paint);
-        self.draw_cursor(x, y, text.as_str(), text_cursor, text_paint);
+        self.draw_cursor(
+            x,
+            y,
+            text.as_str(),
+            text.string_index(text_cursor),
+            text_paint,
+        );
     }
 
     fn draw_select_box(&mut self, _context: &RenderContext, x1: f32, y1: f32, x2: f32, y2: f32) {
@@ -458,8 +478,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let mut current_line = 0;
         for (i, line) in text[text_offset..].iter().enumerate() {
-            let line_text = line.as_str();
-            if let Ok(split_text) = self.canvas.break_text_vec(w, &line_text[..], text_paint) {
+            if let Ok(split_text) = self.canvas.break_text_vec(w, line.as_str(), text_paint) {
                 if split_text.is_empty() {
                     if i == text_line - text_offset {
                         let y = y + Self::HEIGHT / 2.0 * current_line as f32;
@@ -470,16 +489,16 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                     for range in split_text {
                         let y = y + Self::HEIGHT / 2.0 * current_line as f32;
 
-                        let _ = self
-                            .canvas
-                            .fill_text(x, y, &line_text[range.clone()], text_paint);
+                        let _ =
+                            self.canvas
+                                .fill_text(x, y, &line.as_str()[range.clone()], text_paint);
 
                         if text_line - text_offset == i {
                             self.draw_cursor_range(
                                 x,
                                 y,
-                                &line_text[..],
-                                text_cursor,
+                                line.as_str(),
+                                line.string_index(text_cursor),
                                 range,
                                 text_paint,
                             );
