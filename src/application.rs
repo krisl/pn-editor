@@ -107,9 +107,7 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
                         ),
                     }
                 }
-                WindowEvent::ReceivedCharacter(c) => {
-                    editor.text_input(*c, modifiers.shift(), modifiers.ctrl())
-                }
+                WindowEvent::ReceivedCharacter(c) => editor.text_input(*c, modifiers.ctrl()),
                 WindowEvent::KeyboardInput {
                     input:
                         KeyboardInput {
@@ -123,6 +121,7 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
                     if *state == ElementState::Pressed {
                         match keycode {
                             Escape => editor.escape(),
+                            Return => editor.finish(modifiers.shift(), modifiers.ctrl()),
                             Left => editor.move_text_cursor(false, modifiers.ctrl()),
                             Right => editor.move_text_cursor(true, modifiers.ctrl()),
                             Up => editor.move_line(false),
