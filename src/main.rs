@@ -17,7 +17,7 @@ use winit::{
 };
 
 mod renderer;
-use renderer::{NetRenderer, RenderContext};
+use renderer::NetRenderer;
 
 fn main() {
     let event_loop = EventLoop::new();
@@ -47,14 +47,8 @@ fn main() {
         .add_font_mem(&resource!("resources/FreeMono.ttf"))
         .expect("Cannot add font");
 
-    let context = RenderContext { font };
-
-    let mut editor = Editor::new(
-        NetRenderer::new(canvas),
-        W as usize,
-        H as usize,
-        Default::default(),
-    );
+    let mut renderer = NetRenderer::new(canvas, font);
+    let mut editor = Editor::new(W as usize, H as usize, Default::default());
     let mut args = std::env::args();
     args.next();
     if let Some(arg) = args.next() {
@@ -80,6 +74,9 @@ fn main() {
                 WindowEvent::Resized(physical_size) => {
                     windowed_context.resize(*physical_size);
                     editor.resize(physical_size.width, physical_size.height);
+                    renderer
+                        .canvas
+                        .set_size(physical_size.width, physical_size.height, 1.0);
                 }
                 WindowEvent::CursorMoved { position, .. } => {
                     editor.set_cursor(position.x as f32, position.y as f32)
@@ -167,22 +164,20 @@ fn main() {
                 _ => (),
             },
             Event::RedrawRequested(_) => {
-                editor.render(&context);
+                editor.render(&mut renderer);
 
                 let dpi_factor = window.scale_factor();
                 let size = window.inner_size();
 
-                editor.renderer.canvas.set_size(
-                    size.width as u32,
-                    size.height as u32,
-                    dpi_factor as f32,
-                );
+                renderer
+                    .canvas
+                    .set_size(size.width as u32, size.height as u32, dpi_factor as f32);
 
-                editor.renderer.canvas.save_with(|canvas| {
+                renderer.canvas.save_with(|canvas| {
                     canvas.reset();
                 });
 
-                editor.renderer.canvas.flush();
+                renderer.canvas.flush();
 
                 windowed_context.swap_buffers().unwrap();
             }
