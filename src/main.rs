@@ -2,5 +2,5 @@ mod application;
 mod renderer;
 
 fn main() {
-    application::run();
+    application::run(60);
 }

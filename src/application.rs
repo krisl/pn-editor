@@ -16,7 +16,7 @@ use winit::{
     window::WindowBuilder,
 };
 
-pub fn run() {
+pub fn run(fps: u64) {
     let event_loop = EventLoop::new();
 
     let (renderer, windowed_context) = {
@@ -52,7 +52,6 @@ pub fn run() {
         editor.load_net(arg);
     }
 
-    let fps = 60;
     let fixed_time = time::Duration::from_nanos(1000000000 / fps);
 
     let start = Instant::now();
