@@ -1,7 +1,7 @@
 use crate::renderer::NetRenderer;
 use femtovg::{renderer::OpenGl, Canvas};
 use instant::Instant;
-use pn_editor_core::{Editor, Modifiers, ViewMode};
+use pn_editor_core::{Editor, ViewMode};
 use resource::resource;
 use std::{thread, time};
 use winit::{
@@ -73,18 +73,14 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
                 WindowEvent::CursorMoved { position, .. } => {
                     editor.set_cursor(position.x as f32, position.y as f32)
                 }
-                &WindowEvent::ModifiersChanged(new_modifiers) => {
-                    modifiers = new_modifiers;
-                    editor.refresh_modifiers(Modifiers {
-                        ctrl: modifiers.ctrl(),
-                        shift: modifiers.shift(),
-                        alt: modifiers.alt(),
-                    })
-                }
+                &WindowEvent::ModifiersChanged(new_modifiers) => modifiers = new_modifiers,
+
                 WindowEvent::MouseWheel { delta, .. } => match delta {
-                    &winit::event::MouseScrollDelta::LineDelta(_, roll) => {
-                        editor.zoom(2.0f32.powf(roll / -0x10 as f32))
-                    }
+                    &winit::event::MouseScrollDelta::LineDelta(_, roll) => editor.zoom(
+                        2.0f32.powf(roll / -0x10 as f32),
+                        !modifiers.shift(),
+                        modifiers.ctrl(),
+                    ),
                     _ => (),
                 },
                 WindowEvent::MouseInput { button, state, .. } => {
@@ -111,7 +107,9 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
                         ),
                     }
                 }
-                WindowEvent::ReceivedCharacter(c) => editor.text_input(*c),
+                WindowEvent::ReceivedCharacter(c) => {
+                    editor.text_input(*c, modifiers.shift(), modifiers.ctrl())
+                }
                 WindowEvent::KeyboardInput {
                     input:
                         KeyboardInput {
@@ -149,7 +147,7 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
                                 A => editor.add_state(),
                                 C => editor.copy_selected(),
                                 X => editor.cut_selected(),
-                                V => editor.paste(),
+                                V => editor.paste(modifiers.shift()),
                                 Key1 => editor.set_view_mode(ViewMode::Default),
                                 Key2 => editor.set_view_mode(ViewMode::State),
                                 Key3 => editor.set_view_mode(ViewMode::Actions),
