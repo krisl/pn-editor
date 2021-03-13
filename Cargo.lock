@@ -1146,19 +1146,21 @@ dependencies = [
  "nalgebra",
  "pn-editor-core",
  "resource",
+ "text-editing",
  "winit",
 ]
 
 [[package]]
 name = "pn-editor-core"
 version = "0.1.0"
-source = "git+https://gitlab.com/porky11/pn-editor-core#09b88b23232b8da519af788e1a82f25046fa0ecb"
+source = "git+https://gitlab.com/porky11/pn-editor-core#5c9f770af7de86d08ca848c28e1e90afdf42dd7d"
 dependencies = [
  "copypasta",
  "itertools",
  "nalgebra",
  "pns",
  "replace_with",
+ "text-editing",
  "tinyfiledialogs",
 ]
 
@@ -1544,6 +1546,11 @@ dependencies = [
  "quote 1.0.9",
  "unicode-xid 0.2.1",
 ]
+
+[[package]]
+name = "text-editing"
+version = "0.1.0"
+source = "git+https://gitlab.com/porky11/text-editing#30f58a09477932de900178c7a7e3dc704d2f2223"
 
 [[package]]
 name = "thiserror"

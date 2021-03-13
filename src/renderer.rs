@@ -1,8 +1,8 @@
-use nalgebra::Vector2;
-
 use femtovg::{Align, Baseline, Canvas, Color, FontId, Paint, Path, Renderer};
-use pn_editor_core::{ArrowKind, Renderer as GraphRenderer, TextLine};
+use nalgebra::Vector2;
+use pn_editor_core::{ArrowKind, Renderer as GraphRenderer};
 use std::ops::Range;
+use text_editing::TextLine;
 
 pub struct NetRenderer<R: Renderer> {
     zoom: f32,
