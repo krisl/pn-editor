@@ -1,6 +1,16 @@
 mod application;
 mod renderer;
 
+use pn_editor_core::Editor;
+
 fn main() {
-    application::run(60, "Petri Netidor");
+    let w = 16 * 80;
+    let h = 9 * 80;
+    application::run(
+        Editor::new(w, h, Default::default()),
+        w,
+        h,
+        60,
+        "Petri Netidor",
+    );
 }

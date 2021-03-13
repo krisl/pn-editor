@@ -1,6 +1,3 @@
-const W: u32 = 16 * 80;
-const H: u32 = 9 * 80;
-
 use crate::renderer::NetRenderer;
 use femtovg::{renderer::OpenGl, Canvas};
 use instant::Instant;
@@ -16,14 +13,14 @@ use winit::{
     window::WindowBuilder,
 };
 
-pub fn run(fps: u64, title: &str) {
+pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
     let event_loop = EventLoop::new();
 
     let (renderer, windowed_context) = {
         use glutin::ContextBuilder;
 
         let window_builder = WindowBuilder::new()
-            .with_inner_size(winit::dpi::PhysicalSize::new(W, H))
+            .with_inner_size(winit::dpi::PhysicalSize::new(width, height))
             .with_title(title);
 
         let windowed_context = ContextBuilder::new()
@@ -45,7 +42,6 @@ pub fn run(fps: u64, title: &str) {
         .expect("Cannot add font");
 
     let mut renderer = NetRenderer::new(canvas, font);
-    let mut editor = Editor::new(W as usize, H as usize, Default::default());
     let mut args = std::env::args();
     args.next();
     if let Some(arg) = args.next() {
