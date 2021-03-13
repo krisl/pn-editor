@@ -35,8 +35,6 @@ fn main() {
             .with_inner_size(winit::dpi::PhysicalSize::new(W, H))
             .with_title("Petri Netidor");
 
-        //let windowed_context = ContextBuilder::new().with_gl(GlRequest::Specific(Api::OpenGlEs, (2, 0))).with_vsync(false).build_windowed(window_builder, &event_loop).unwrap();
-        //let windowed_context = ContextBuilder::new().with_vsync(false).with_multisampling(8).build_windowed(window_builder, &event_loop).unwrap();
         let windowed_context = ContextBuilder::new()
             .with_vsync(false)
             .build_windowed(window_builder, &event_loop)
