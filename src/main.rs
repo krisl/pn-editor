@@ -18,10 +18,6 @@ use winit::{
 use femtovg::{renderer::OpenGl, Canvas};
 use std::{thread, time};
 
-pub fn quantize(a: f32, d: f32) -> f32 {
-    (a / d + 0.5).trunc() * d
-}
-
 mod renderer;
 use renderer::{NetRenderer, RenderContext};
 
