@@ -156,11 +156,6 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
         .expect("Cannot add font");
 
     let mut renderer = NetRenderer::new(canvas, font);
-    let mut args = std::env::args();
-    args.next();
-    if let Some(arg) = args.next() {
-        editor.load_net(arg);
-    }
 
     let timestep = time::Duration::from_nanos(1000000000 / fps);
 
