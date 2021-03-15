@@ -454,6 +454,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3dcaa9ae7725d12cdb85b3ad99a434db70b468c09ded17e012d86b5c1010f7a7"
 
 [[package]]
+name = "gapp"
+version = "0.1.0"
+source = "git+https://gitlab.com/porky11/gapp#d3686d6e62076a7713f292dc7e1cd5c31f128e29"
+
+[[package]]
 name = "generational-arena"
 version = "0.2.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -588,9 +593,9 @@ dependencies = [
 
 [[package]]
 name = "imgref"
-version = "1.7.1"
+version = "1.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "07c89d38187142134cb61fc7a9040ba7f7cbe29fe22bb4b702a4d9a1752fada5"
+checksum = "13d8ff3fccb226c37a60bcc4937d0254a21cab3451b84d432117ceb01c41054a"
 
 [[package]]
 name = "instant"
@@ -1141,6 +1146,7 @@ name = "pn-editor"
 version = "0.7.0"
 dependencies = [
  "femtovg",
+ "gapp",
  "glutin",
  "instant",
  "nalgebra",
@@ -1153,9 +1159,10 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.1.0"
-source = "git+https://gitlab.com/porky11/pn-editor-core#7a52794176db3f884a2edb37cc45dd9e36f4b7cd"
+source = "git+https://gitlab.com/porky11/pn-editor-core#10256070292b9242446feb7d742cab8844e81c91"
 dependencies = [
  "copypasta",
+ "gapp",
  "itertools",
  "nalgebra",
  "pns",
@@ -1538,9 +1545,9 @@ checksum = "6446ced80d6c486436db5c078dde11a9f73d42b57fb273121e160b84f63d894c"
 
 [[package]]
 name = "syn"
-version = "1.0.63"
+version = "1.0.64"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8fd9bc7ccc2688b3344c2f48b9b546648b25ce0b20fc717ee7fa7981a8ca9717"
+checksum = "3fd9d1e9976102a03c542daa2eff1b43f9d72306342f3f8b3ed5fb8908195d6f"
 dependencies = [
  "proc-macro2 1.0.24",
  "quote 1.0.9",

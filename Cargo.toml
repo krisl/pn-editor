@@ -17,4 +17,5 @@ resource = "0.5"
 instant = "0.1"
 nalgebra = { version = "0.18", features = ["mint"]}
 text-editing = { git = "https://gitlab.com/porky11/text-editing" }
+gapp = { git = "https://gitlab.com/porky11/gapp" }
 

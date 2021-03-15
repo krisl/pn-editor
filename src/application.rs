@@ -1,5 +1,6 @@
 use crate::renderer::NetRenderer;
 use femtovg::{renderer::OpenGl, Canvas};
+use gapp::{Input, Render, Update};
 use instant::Instant;
 use pn_editor_core::{Editor, ViewMode};
 use resource::resource;
@@ -12,6 +13,119 @@ use winit::{
     event_loop::{ControlFlow, EventLoop},
     window::WindowBuilder,
 };
+
+struct InputContext<'a> {
+    modifiers: &'a ModifiersState,
+    control_flow: &'a mut ControlFlow,
+}
+
+impl<'a> Input<WindowEvent<'a>, InputContext<'a>> for Editor {
+    fn input(&mut self, event: &WindowEvent, context: &mut InputContext<'a>) {
+        match event {
+            WindowEvent::Resized(physical_size) => {
+                self.resize(physical_size.width, physical_size.height)
+            }
+
+            WindowEvent::CursorMoved { position, .. } => {
+                self.set_cursor(position.x as f32, position.y as f32)
+            }
+
+            WindowEvent::MouseWheel { delta, .. } => match delta {
+                winit::event::MouseScrollDelta::LineDelta(_, roll) => self.zoom(
+                    2.0f32.powf(roll / -0x10 as f32),
+                    !context.modifiers.shift(),
+                    context.modifiers.ctrl(),
+                ),
+                _ => (),
+            },
+            WindowEvent::MouseInput { button, state, .. } => {
+                use MouseButton::*;
+                let primary = match button {
+                    Left => true,
+                    Right => false,
+                    _ => return,
+                };
+                use ElementState::*;
+                match state {
+                    Pressed => {
+                        if context.modifiers.alt() {
+                            self.fire_node(primary)
+                        } else {
+                            self.grab(
+                                primary,
+                                !context.modifiers.shift(),
+                                context.modifiers.ctrl(),
+                            )
+                        }
+                    }
+                    Released => self.release(
+                        primary,
+                        context.modifiers.ctrl(),
+                        !context.modifiers.shift(),
+                        !context.modifiers.alt(),
+                    ),
+                }
+            }
+            WindowEvent::ReceivedCharacter(c) => self.text_input(*c, context.modifiers.ctrl()),
+            WindowEvent::KeyboardInput {
+                input:
+                    KeyboardInput {
+                        virtual_keycode: Some(keycode),
+                        state,
+                        ..
+                    },
+                ..
+            } => {
+                use VirtualKeyCode::*;
+                if *state == ElementState::Pressed {
+                    match keycode {
+                        Escape => self.escape(),
+                        Return => self.finish(context.modifiers.shift(), context.modifiers.ctrl()),
+                        Left => self.move_text_cursor(false, context.modifiers.ctrl()),
+                        Right => self.move_text_cursor(true, context.modifiers.ctrl()),
+                        Up => self.move_line(false),
+                        Down => self.move_line(true),
+                        PageUp => self.move_page(false),
+                        PageDown => self.move_page(true),
+                        Home => self.move_text_cursor_border(false, context.modifiers.ctrl()),
+                        End => self.move_text_cursor_border(true, context.modifiers.ctrl()),
+                        Tab => self.cycle(!context.modifiers.ctrl()),
+                        Delete if context.modifiers.alt() => self.remove_nodes(),
+                        S if context.modifiers.ctrl() => self.save(context.modifiers.shift()),
+                        S if context.modifiers.alt() => {
+                            self.save_progress(context.modifiers.ctrl())
+                        }
+                        O if context.modifiers.ctrl() => self.load(!context.modifiers.shift()),
+                        O if context.modifiers.alt() => self.load_progress(),
+                        code if context.modifiers.ctrl() => match code {
+                            NumpadAdd | Plus => self.start_nodes(),
+                            G => self.toggle_snapping(),
+                            E => self.toggle_editor(),
+                            F => self.start_search_mode(),
+                            N => self.load_new(),
+                            P => self.switch_mode(),
+                            A => self.add_state(),
+                            C => self.copy_selected(),
+                            X => self.cut_selected(),
+                            V => self.paste(context.modifiers.shift()),
+                            Key1 => self.set_view_mode(ViewMode::Default),
+                            Key2 => self.set_view_mode(ViewMode::State),
+                            Key3 => self.set_view_mode(ViewMode::Actions),
+                            _ => (),
+                        },
+                        _ => (),
+                    }
+                }
+            }
+            WindowEvent::CloseRequested => {
+                if self.ensure_saved(false) {
+                    *context.control_flow = ControlFlow::Exit;
+                }
+            }
+            _ => (),
+        }
+    }
+}
 
 pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
     let event_loop = EventLoop::new();
@@ -48,7 +162,7 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
         editor.load_net(arg);
     }
 
-    let fixed_time = time::Duration::from_nanos(1000000000 / fps);
+    let timestep = time::Duration::from_nanos(1000000000 / fps);
 
     let start = Instant::now();
     let mut prev_time = start;
@@ -62,107 +176,25 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
 
         match event {
             Event::LoopDestroyed => return,
-            Event::WindowEvent { ref event, .. } => match event {
-                WindowEvent::Resized(physical_size) => {
-                    windowed_context.resize(*physical_size);
-                    editor.resize(physical_size.width, physical_size.height);
-                    renderer
-                        .canvas
-                        .set_size(physical_size.width, physical_size.height, 1.0);
-                }
-                WindowEvent::CursorMoved { position, .. } => {
-                    editor.set_cursor(position.x as f32, position.y as f32)
-                }
-                &WindowEvent::ModifiersChanged(new_modifiers) => modifiers = new_modifiers,
-
-                WindowEvent::MouseWheel { delta, .. } => match delta {
-                    &winit::event::MouseScrollDelta::LineDelta(_, roll) => editor.zoom(
-                        2.0f32.powf(roll / -0x10 as f32),
-                        !modifiers.shift(),
-                        modifiers.ctrl(),
-                    ),
+            Event::WindowEvent { ref event, .. } => {
+                match event {
+                    WindowEvent::Resized(physical_size) => {
+                        windowed_context.resize(*physical_size);
+                        renderer
+                            .canvas
+                            .set_size(physical_size.width, physical_size.height, 1.0);
+                    }
+                    &WindowEvent::ModifiersChanged(new_modifiers) => modifiers = new_modifiers,
                     _ => (),
-                },
-                WindowEvent::MouseInput { button, state, .. } => {
-                    use MouseButton::*;
-                    let primary = match button {
-                        Left => true,
-                        Right => false,
-                        _ => return,
-                    };
-                    use ElementState::*;
-                    match state {
-                        Pressed => {
-                            if modifiers.alt() {
-                                editor.fire_node(primary)
-                            } else {
-                                editor.grab(primary, !modifiers.shift(), modifiers.ctrl())
-                            }
-                        }
-                        Released => editor.release(
-                            primary,
-                            modifiers.ctrl(),
-                            !modifiers.shift(),
-                            !modifiers.alt(),
-                        ),
-                    }
                 }
-                WindowEvent::ReceivedCharacter(c) => editor.text_input(*c, modifiers.ctrl()),
-                WindowEvent::KeyboardInput {
-                    input:
-                        KeyboardInput {
-                            virtual_keycode: Some(keycode),
-                            state,
-                            ..
-                        },
-                    ..
-                } => {
-                    use VirtualKeyCode::*;
-                    if *state == ElementState::Pressed {
-                        match keycode {
-                            Escape => editor.escape(),
-                            Return => editor.finish(modifiers.shift(), modifiers.ctrl()),
-                            Left => editor.move_text_cursor(false, modifiers.ctrl()),
-                            Right => editor.move_text_cursor(true, modifiers.ctrl()),
-                            Up => editor.move_line(false),
-                            Down => editor.move_line(true),
-                            PageUp => editor.move_page(false),
-                            PageDown => editor.move_page(true),
-                            Home => editor.move_text_cursor_border(false, modifiers.ctrl()),
-                            End => editor.move_text_cursor_border(true, modifiers.ctrl()),
-                            Tab => editor.cycle(!modifiers.ctrl()),
-                            Delete if modifiers.alt() => editor.remove_nodes(),
-                            S if modifiers.ctrl() => editor.save(modifiers.shift()),
-                            S if modifiers.alt() => editor.save_progress(modifiers.ctrl()),
-                            O if modifiers.ctrl() => editor.load(!modifiers.shift()),
-                            O if modifiers.alt() => editor.load_progress(),
-                            code if modifiers.ctrl() => match code {
-                                NumpadAdd | Plus => editor.start_nodes(),
-                                G => editor.toggle_snapping(),
-                                E => editor.toggle_editor(),
-                                F => editor.start_search_mode(),
-                                N => editor.load_new(),
-                                P => editor.switch_mode(),
-                                A => editor.add_state(),
-                                C => editor.copy_selected(),
-                                X => editor.cut_selected(),
-                                V => editor.paste(modifiers.shift()),
-                                Key1 => editor.set_view_mode(ViewMode::Default),
-                                Key2 => editor.set_view_mode(ViewMode::State),
-                                Key3 => editor.set_view_mode(ViewMode::Actions),
-                                _ => (),
-                            },
-                            _ => (),
-                        }
-                    }
-                }
-                WindowEvent::CloseRequested => {
-                    if editor.ensure_saved(false) {
-                        *control_flow = ControlFlow::Exit;
-                    }
-                }
-                _ => (),
-            },
+                editor.input(
+                    event,
+                    &mut InputContext {
+                        modifiers: &modifiers,
+                        control_flow,
+                    },
+                );
+            }
             Event::RedrawRequested(_) => {
                 editor.render(&mut renderer);
 
@@ -184,9 +216,9 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
             Event::MainEventsCleared => {
                 let frame_duration = prev_time.elapsed();
 
-                editor.update();
-                if frame_duration < fixed_time {
-                    thread::sleep(fixed_time - frame_duration);
+                editor.update(timestep.as_secs_f32());
+                if frame_duration < timestep {
+                    thread::sleep(timestep - frame_duration);
                 }
 
                 window.request_redraw();
