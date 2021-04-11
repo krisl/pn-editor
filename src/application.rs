@@ -26,7 +26,7 @@ impl InputContext {
     }
 }
 
-trait WindowInput<C> {
+pub trait WindowInput<C> {
     fn input<'a>(&mut self, event: &WindowEvent<'a>, context: &mut C) -> bool;
 }
 
@@ -141,8 +141,8 @@ impl WindowInput<InputContext> for Editor {
     }
 }
 
-pub fn run(
-    mut editor: Editor,
+pub fn run<E: WindowInput<InputContext> + Render<NetRenderer<OpenGl>> + Update + 'static>(
+    mut editor: E,
     width: u32,
     height: u32,
     fps: u64,
