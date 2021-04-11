@@ -459,6 +459,17 @@ version = "0.1.0"
 source = "git+https://gitlab.com/porky11/gapp#bae4e43dc28fd839c4e6254e702cde271cd04d05"
 
 [[package]]
+name = "gapp-winit"
+version = "0.1.0"
+source = "git+https://gitlab.com/porky11/gapp-winit#47dbe7c895324ebdbbef47142af37a388b47dc3c"
+dependencies = [
+ "gapp",
+ "glutin",
+ "instant",
+ "winit",
+]
+
+[[package]]
 name = "generational-arena"
 version = "0.2.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1147,6 +1158,7 @@ version = "0.7.0"
 dependencies = [
  "femtovg",
  "gapp",
+ "gapp-winit",
  "glutin",
  "instant",
  "nalgebra",

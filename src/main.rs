@@ -1,4 +1,3 @@
-mod application;
 mod input;
 mod renderer;
 
@@ -47,7 +46,7 @@ fn main() {
         .add_font_mem(&resource!("resources/FreeMono.ttf"))
         .expect("Cannot add font");
 
-    application::run(
+    gapp_winit::run(
         editor,
         event_loop,
         60,

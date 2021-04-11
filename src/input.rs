@@ -1,5 +1,4 @@
-use crate::application::WindowInput;
-
+use gapp_winit::WindowInput;
 use pn_editor_core::{Editor, ViewMode};
 use winit::event::{
     ElementState, KeyboardInput, ModifiersState, MouseButton, VirtualKeyCode, WindowEvent,

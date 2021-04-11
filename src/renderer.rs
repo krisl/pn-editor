@@ -1,6 +1,5 @@
-use crate::application::Resize;
-
 use femtovg::{Align, Baseline, Canvas, Color, FontId, Paint, Path, Renderer};
+use gapp_winit::Resize;
 use nalgebra::Vector2;
 use pn_editor_core::{ArrowKind, Renderer as GraphRenderer};
 use std::ops::Range;
