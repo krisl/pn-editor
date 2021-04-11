@@ -1,3 +1,5 @@
+use crate::application::Resize;
+
 use femtovg::{Align, Baseline, Canvas, Color, FontId, Paint, Path, Renderer};
 use nalgebra::Vector2;
 use pn_editor_core::{ArrowKind, Renderer as GraphRenderer};
@@ -471,5 +473,11 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
     fn finish(&mut self) {
         self.canvas.flush();
+    }
+}
+
+impl<B: Renderer> Resize for NetRenderer<B> {
+    fn resize(&mut self, w: u32, h: u32) {
+        self.canvas.set_size(w, h, 1.0);
     }
 }

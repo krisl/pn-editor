@@ -30,6 +30,10 @@ pub trait WindowInput<C> {
     fn input<'a>(&mut self, event: &WindowEvent<'a>, context: &mut C) -> bool;
 }
 
+pub trait Resize {
+    fn resize(&mut self, w: u32, h: u32);
+}
+
 impl WindowInput<InputContext> for Editor {
     fn input<'a>(&mut self, event: &WindowEvent<'a>, context: &mut InputContext) -> bool {
         match event {
@@ -169,9 +173,7 @@ pub fn run<
                 match event {
                     WindowEvent::Resized(physical_size) => {
                         windowed_context.resize(*physical_size);
-                        renderer
-                            .canvas
-                            .set_size(physical_size.width, physical_size.height, 1.0);
+                        renderer.resize(physical_size.width, physical_size.height);
                     }
                     _ => (),
                 }
