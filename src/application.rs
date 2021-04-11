@@ -16,11 +16,10 @@ use winit::{
 
 struct InputContext<'a> {
     modifiers: &'a ModifiersState,
-    control_flow: &'a mut ControlFlow,
 }
 
 impl<'a> Input<WindowEvent<'a>, InputContext<'a>> for Editor {
-    fn input(&mut self, event: &WindowEvent, context: &mut InputContext<'a>) {
+    fn input(&mut self, event: &WindowEvent, context: &mut InputContext<'a>) -> bool {
         match event {
             WindowEvent::Resized(physical_size) => {
                 self.resize(physical_size.width, physical_size.height)
@@ -43,7 +42,7 @@ impl<'a> Input<WindowEvent<'a>, InputContext<'a>> for Editor {
                 let primary = match button {
                     Left => true,
                     Right => false,
-                    _ => return,
+                    _ => return false,
                 };
                 use ElementState::*;
                 match state {
@@ -119,11 +118,12 @@ impl<'a> Input<WindowEvent<'a>, InputContext<'a>> for Editor {
             }
             WindowEvent::CloseRequested => {
                 if self.ensure_saved(false) {
-                    *context.control_flow = ControlFlow::Exit;
+                    return true;
                 }
             }
             _ => (),
         }
+        false
     }
 }
 
@@ -182,13 +182,14 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
                     &WindowEvent::ModifiersChanged(new_modifiers) => modifiers = new_modifiers,
                     _ => (),
                 }
-                editor.input(
+                if editor.input(
                     event,
                     &mut InputContext {
                         modifiers: &modifiers,
-                        control_flow,
                     },
-                );
+                ) {
+                    *control_flow = ControlFlow::Exit;
+                }
             }
             Event::RedrawRequested(_) => {
                 editor.render(&mut renderer);
