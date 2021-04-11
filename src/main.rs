@@ -13,11 +13,5 @@ fn main() {
     if let Some(arg) = args.next() {
         editor.load_net(arg);
     }
-    application::run(
-      editor,
-        w,
-        h,
-        60,
-        "Petri Netidor",
-    );
+    application::run(editor, w, h, 60, "Petri Netidor");
 }
