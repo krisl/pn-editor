@@ -468,4 +468,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             }
         }
     }
+
+    fn finish(&mut self) {
+        self.canvas.flush();
+    }
 }

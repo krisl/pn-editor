@@ -182,8 +182,6 @@ pub fn run<
             Event::RedrawRequested(_) => {
                 editor.render(&mut renderer);
 
-                renderer.canvas.flush();
-
                 windowed_context.swap_buffers().unwrap();
             }
             Event::MainEventsCleared => {
