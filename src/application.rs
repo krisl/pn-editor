@@ -1,6 +1,6 @@
 use crate::renderer::NetRenderer;
 use femtovg::{renderer::OpenGl, Canvas};
-use gapp::{Input, Render, Update};
+use gapp::{Render, Update};
 use instant::Instant;
 use pn_editor_core::{Editor, ViewMode};
 use resource::resource;
@@ -26,8 +26,12 @@ impl InputContext {
     }
 }
 
-impl<'a> Input<WindowEvent<'a>, InputContext> for Editor {
-    fn input(&mut self, event: &WindowEvent, context: &mut InputContext) -> bool {
+trait WindowInput<C> {
+    fn input<'a>(&mut self, event: &WindowEvent<'a>, context: &mut C) -> bool;
+}
+
+impl WindowInput<InputContext> for Editor {
+    fn input<'a>(&mut self, event: &WindowEvent<'a>, context: &mut InputContext) -> bool {
         match event {
             &WindowEvent::ModifiersChanged(modifiers) => context.modifiers = modifiers,
 
