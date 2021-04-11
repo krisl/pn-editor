@@ -1,9 +1,9 @@
 use crate::renderer::NetRenderer;
-use femtovg::{renderer::OpenGl, Canvas};
+use femtovg::renderer::OpenGl;
 use gapp::{Render, Update};
+use glutin::{ContextWrapper, PossiblyCurrent};
 use instant::Instant;
 use pn_editor_core::{Editor, ViewMode};
-use resource::resource;
 use std::{thread, time};
 use winit::{
     event::{
@@ -11,7 +11,7 @@ use winit::{
         WindowEvent,
     },
     event_loop::{ControlFlow, EventLoop},
-    window::WindowBuilder,
+    window::Window,
 };
 
 pub struct InputContext {
@@ -144,39 +144,11 @@ impl WindowInput<InputContext> for Editor {
 pub fn run<T, E: WindowInput<InputContext> + Render<NetRenderer<OpenGl>> + Update + 'static>(
     mut editor: E,
     event_loop: EventLoop<T>,
-    width: u32,
-    height: u32,
     fps: u64,
-    title: &str,
+    windowed_context: ContextWrapper<PossiblyCurrent, Window>,
     mut input_context: InputContext,
+    mut renderer: NetRenderer<OpenGl>,
 ) {
-    let (renderer, windowed_context) = {
-        use glutin::ContextBuilder;
-
-        let window_builder = WindowBuilder::new()
-            .with_inner_size(winit::dpi::PhysicalSize::new(width, height))
-            .with_title(title);
-
-        let windowed_context = ContextBuilder::new()
-            .with_vsync(false)
-            .build_windowed(window_builder, &event_loop)
-            .unwrap();
-        let windowed_context = unsafe { windowed_context.make_current().unwrap() };
-
-        let renderer = OpenGl::new(|s| windowed_context.get_proc_address(s) as *const _)
-            .expect("Cannot create renderer");
-
-        (renderer, windowed_context)
-    };
-
-    let mut canvas = Canvas::new(renderer).expect("Cannot create canvas");
-
-    let font = canvas
-        .add_font_mem(&resource!("resources/FreeMono.ttf"))
-        .expect("Cannot add font");
-
-    let mut renderer = NetRenderer::new(canvas, font);
-
     let timestep = time::Duration::from_nanos(1000000000 / fps);
 
     let start = Instant::now();
