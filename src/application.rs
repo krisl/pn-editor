@@ -141,12 +141,12 @@ impl WindowInput<InputContext> for Editor {
     }
 }
 
-pub fn run<T, E: WindowInput<InputContext> + Render<NetRenderer<OpenGl>> + Update + 'static>(
+pub fn run<I: 'static, T, E: WindowInput<I> + Render<NetRenderer<OpenGl>> + Update + 'static>(
     mut editor: E,
     event_loop: EventLoop<T>,
     fps: u64,
     windowed_context: ContextWrapper<PossiblyCurrent, Window>,
-    mut input_context: InputContext,
+    mut input_context: I,
     mut renderer: NetRenderer<OpenGl>,
 ) {
     let timestep = time::Duration::from_nanos(1000000000 / fps);
