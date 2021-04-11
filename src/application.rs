@@ -144,7 +144,7 @@ impl WindowInput<InputContext> for Editor {
 }
 
 pub fn run<I: 'static, R: Resize + 'static, T, E: WindowInput<I> + Render<R> + Update + 'static>(
-    mut editor: E,
+    mut application: E,
     event_loop: EventLoop<T>,
     fps: u64,
     windowed_context: ContextWrapper<PossiblyCurrent, Window>,
@@ -170,19 +170,19 @@ pub fn run<I: 'static, R: Resize + 'static, T, E: WindowInput<I> + Render<R> + U
                     }
                     _ => (),
                 }
-                if editor.input(event, &mut input_context) {
+                if application.input(event, &mut input_context) {
                     *control_flow = ControlFlow::Exit;
                 }
             }
             Event::RedrawRequested(_) => {
-                editor.render(&mut renderer);
+                application.render(&mut renderer);
 
                 windowed_context.swap_buffers().unwrap();
             }
             Event::MainEventsCleared => {
                 let frame_duration = prev_time.elapsed();
 
-                editor.update(timestep.as_secs_f32());
+                application.update(timestep.as_secs_f32());
                 if frame_duration < timestep {
                     thread::sleep(timestep - frame_duration);
                 }
