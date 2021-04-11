@@ -141,16 +141,15 @@ impl WindowInput<InputContext> for Editor {
     }
 }
 
-pub fn run<E: WindowInput<InputContext> + Render<NetRenderer<OpenGl>> + Update + 'static>(
+pub fn run<T, E: WindowInput<InputContext> + Render<NetRenderer<OpenGl>> + Update + 'static>(
     mut editor: E,
+    event_loop: EventLoop<T>,
     width: u32,
     height: u32,
     fps: u64,
     title: &str,
     mut input_context: InputContext,
 ) {
-    let event_loop = EventLoop::new();
-
     let (renderer, windowed_context) = {
         use glutin::ContextBuilder;
 

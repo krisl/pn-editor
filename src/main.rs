@@ -2,6 +2,7 @@ mod application;
 mod renderer;
 
 use pn_editor_core::Editor;
+use winit::event_loop::EventLoop;
 
 use application::InputContext;
 
@@ -15,5 +16,16 @@ fn main() {
     if let Some(arg) = args.next() {
         editor.load_net(arg);
     }
-    application::run(editor, w, h, 60, "Petri Netidor", InputContext::new());
+
+    let event_loop = EventLoop::new();
+
+    application::run(
+        editor,
+        event_loop,
+        w,
+        h,
+        60,
+        "Petri Netidor",
+        InputContext::new(),
+    );
 }
