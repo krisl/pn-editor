@@ -165,7 +165,6 @@ pub fn run<
         *control_flow = ControlFlow::Poll;
 
         match event {
-            Event::LoopDestroyed => return,
             Event::WindowEvent { ref event, .. } => {
                 match event {
                     WindowEvent::Resized(physical_size) => {
@@ -182,17 +181,6 @@ pub fn run<
             }
             Event::RedrawRequested(_) => {
                 editor.render(&mut renderer);
-
-                let dpi_factor = window.scale_factor();
-                let size = window.inner_size();
-
-                renderer
-                    .canvas
-                    .set_size(size.width as u32, size.height as u32, dpi_factor as f32);
-
-                renderer.canvas.save_with(|canvas| {
-                    canvas.reset();
-                });
 
                 renderer.canvas.flush();
 
