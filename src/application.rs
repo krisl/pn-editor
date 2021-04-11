@@ -14,13 +14,23 @@ use winit::{
     window::WindowBuilder,
 };
 
-struct InputContext<'a> {
-    modifiers: &'a ModifiersState,
+pub struct InputContext {
+    modifiers: ModifiersState,
 }
 
-impl<'a> Input<WindowEvent<'a>, InputContext<'a>> for Editor {
-    fn input(&mut self, event: &WindowEvent, context: &mut InputContext<'a>) -> bool {
+impl InputContext {
+    pub fn new() -> Self {
+        Self {
+            modifiers: ModifiersState::empty(),
+        }
+    }
+}
+
+impl<'a> Input<WindowEvent<'a>, InputContext> for Editor {
+    fn input(&mut self, event: &WindowEvent, context: &mut InputContext) -> bool {
         match event {
+            &WindowEvent::ModifiersChanged(modifiers) => context.modifiers = modifiers,
+
             WindowEvent::Resized(physical_size) => {
                 self.resize(physical_size.width, physical_size.height)
             }
@@ -127,7 +137,14 @@ impl<'a> Input<WindowEvent<'a>, InputContext<'a>> for Editor {
     }
 }
 
-pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
+pub fn run(
+    mut editor: Editor,
+    width: u32,
+    height: u32,
+    fps: u64,
+    title: &str,
+    mut input_context: InputContext,
+) {
     let event_loop = EventLoop::new();
 
     let (renderer, windowed_context) = {
@@ -162,8 +179,6 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
     let start = Instant::now();
     let mut prev_time = start;
 
-    let mut modifiers = ModifiersState::empty();
-
     event_loop.run(move |event, _, control_flow| {
         let window = windowed_context.window();
 
@@ -179,15 +194,9 @@ pub fn run(mut editor: Editor, width: u32, height: u32, fps: u64, title: &str) {
                             .canvas
                             .set_size(physical_size.width, physical_size.height, 1.0);
                     }
-                    &WindowEvent::ModifiersChanged(new_modifiers) => modifiers = new_modifiers,
                     _ => (),
                 }
-                if editor.input(
-                    event,
-                    &mut InputContext {
-                        modifiers: &modifiers,
-                    },
-                ) {
+                if editor.input(event, &mut input_context) {
                     *control_flow = ControlFlow::Exit;
                 }
             }
