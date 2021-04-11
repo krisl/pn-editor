@@ -1,11 +1,10 @@
 use gapp::{Render, Update};
-use glutin::{ContextWrapper, PossiblyCurrent};
+use glutin::{PossiblyCurrent, WindowedContext};
 use instant::Instant;
 use std::{thread, time};
 use winit::{
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoop},
-    window::Window,
 };
 
 pub trait WindowInput<C> {
@@ -20,7 +19,7 @@ pub fn run<I: 'static, R: Resize + 'static, T, E: WindowInput<I> + Render<R> + U
     mut application: E,
     event_loop: EventLoop<T>,
     fps: u64,
-    windowed_context: ContextWrapper<PossiblyCurrent, Window>,
+    windowed_context: WindowedContext<PossiblyCurrent>,
     mut input_context: I,
     mut renderer: R,
 ) {
