@@ -1,5 +1,5 @@
 use crate::renderer::NetRenderer;
-use femtovg::renderer::OpenGl;
+use femtovg::Renderer;
 use gapp::{Render, Update};
 use glutin::{ContextWrapper, PossiblyCurrent};
 use instant::Instant;
@@ -141,13 +141,18 @@ impl WindowInput<InputContext> for Editor {
     }
 }
 
-pub fn run<I: 'static, T, E: WindowInput<I> + Render<NetRenderer<OpenGl>> + Update + 'static>(
+pub fn run<
+    I: 'static,
+    B: Renderer + 'static,
+    T,
+    E: WindowInput<I> + Render<NetRenderer<B>> + Update + 'static,
+>(
     mut editor: E,
     event_loop: EventLoop<T>,
     fps: u64,
     windowed_context: ContextWrapper<PossiblyCurrent, Window>,
     mut input_context: I,
-    mut renderer: NetRenderer<OpenGl>,
+    mut renderer: NetRenderer<B>,
 ) {
     let timestep = time::Duration::from_nanos(1000000000 / fps);
 
