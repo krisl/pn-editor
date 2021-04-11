@@ -1,4 +1,5 @@
 mod application;
+mod input;
 mod renderer;
 
 use femtovg::{renderer::OpenGl, Canvas};
@@ -7,7 +8,7 @@ use pn_editor_core::Editor;
 use resource::resource;
 use winit::{event_loop::EventLoop, window::WindowBuilder};
 
-use application::InputContext;
+use input::InputContext;
 use renderer::NetRenderer;
 
 fn main() {
