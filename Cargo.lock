@@ -456,12 +456,14 @@ checksum = "3dcaa9ae7725d12cdb85b3ad99a434db70b468c09ded17e012d86b5c1010f7a7"
 [[package]]
 name = "gapp"
 version = "0.1.0"
-source = "git+https://gitlab.com/porky11/gapp#bae4e43dc28fd839c4e6254e702cde271cd04d05"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "845e3074a33ed7595f59e17a61702525a8b0a20b1a0a475cac21495d1706cb03"
 
 [[package]]
 name = "gapp-winit"
 version = "0.1.0"
-source = "git+https://gitlab.com/porky11/gapp-winit#47dbe7c895324ebdbbef47142af37a388b47dc3c"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "96b7a883d427f28ffc20e68381667e32f0c37990a6f22a8374640f81f41414d0"
 dependencies = [
  "gapp",
  "glutin",
@@ -1171,7 +1173,8 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.1.0"
-source = "git+https://gitlab.com/porky11/pn-editor-core#18c9170728bc13b909b7e4d2497c333471131955"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8302ec90676da923fdb4d94ed4c0d46f1c6e5abb7cd32abffd89cb100f922f43"
 dependencies = [
  "copypasta",
  "gapp",
@@ -1569,7 +1572,8 @@ dependencies = [
 [[package]]
 name = "text-editing"
 version = "0.1.0"
-source = "git+https://gitlab.com/porky11/text-editing#30f58a09477932de900178c7a7e3dc704d2f2223"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d548dcdc1689ed949f3c8e5270d703a722f7e4312831ff2762f7d85231e3330f"
 
 [[package]]
 name = "thiserror"

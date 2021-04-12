@@ -9,14 +9,14 @@ repository = "https://gitlab.com/porky11/pn-editor"
 readme = "README.md"
 
 [dependencies]
-pn-editor-core = { git = "https://gitlab.com/porky11/pn-editor-core" }
+pn-editor-core = "0.1.0"
 femtovg = "0.1"
 winit = "0.24"
 glutin = "0.26"
 resource = "0.5"
 instant = "0.1"
 nalgebra = { version = "0.18", features = ["mint"]}
-text-editing = { git = "https://gitlab.com/porky11/text-editing" }
-gapp = { git = "https://gitlab.com/porky11/gapp" }
-gapp-winit = { git = "https://gitlab.com/porky11/gapp-winit" }
+text-editing = "0.1.0"
+gapp = "0.1.0"
+gapp-winit = "0.1.0"
 
