@@ -1,6 +1,14 @@
 intro
 You live at home with your mother.
 
+leave home
+You leave your home.
+Your mother stays at home alone.
+
+stay home
+You stay at home.
+You have a nice day with your mother.
+
 visit friend
 Outside you visit a friend.
 
