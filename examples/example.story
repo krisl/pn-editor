@@ -3,7 +3,6 @@ You live at home with your mother.
 
 leave home
 You leave your home.
-Your mother stays at home alone.
 
 stay home
 You stay at home.
@@ -17,34 +16,46 @@ You go far away from your home.
 There you see a small village, a wide field and a dark cave.
 
 go city
-You see a city, so you enter it. It's the city where the rest of your familiy lives: Your uncle, your aunt and your father.
+You see a city, so you enter it.
+It's the city where the rest of your familiy lives: Your uncle, your aunt and your father.
 You are looking forward to see them all again.
 
 go cave
-You enter the dark cave. It's kind of scary there.
-But after some time it gets brighter. There are many torches.
+You enter the dark cave.
+It's kind of scary there.
+But after some time it gets brighter because of burning torches hanging around.
 You go further and further, until you see a bright light. The exit is near.
 Soon you leave the cave again, eager to see, what's on the other side.
 
 visit father
-You visit your father. You missed him the most.
+You visit your father.
+You missed him the most.
 You spend the night with him, but go outside again the next day.
 
 visit uncle
-You go to your aunt. She's a bit weird, but can tell you interesting things about the city, before you leave again.
+You go to your aunt.
+She's a bit weird, but can tell you interesting things about the city, before you leave again.
 
 visit aunt
-You visit your uncle. You have a fun time with him and leave again.
+You visit your uncle.
+You have a fun time with him and leave again.
 
 go village
-You enter the village and see many cool people there.
+You enter the village.
+You can see many cool people there.
 One of them tells you about a forest, where the villagers go to relax, so you think about going there as well.
 
 go field
-You go to the field and run around there until you see an interesting looking forest.
+You go to the field.
+There you run around until you see an interesting looking forest.
+
+go forest
+You go to the forest.
+It's pretty dark there, but you like it.
 
 mothers story
-While you're not at home, your mom stays at home and invites friends for a party.
+Your mother stays at home alone.
+While you're not there, she invites friends to have a huge party.
 
 meet girl
 In the city, you meet an interesting girl.
