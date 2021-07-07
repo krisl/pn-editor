@@ -1,3 +1,6 @@
+use crate::renderer::NetRenderer;
+
+use femtovg::Renderer;
 use gapp_winit::WindowInput;
 use pn_editor_core::{Editor, ViewMode};
 use winit::event::{
@@ -16,7 +19,7 @@ impl InputContext {
     }
 }
 
-impl WindowInput<InputContext> for Editor {
+impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
     fn input<'a>(&mut self, event: &WindowEvent<'a>, context: &mut InputContext) -> bool {
         match event {
             &WindowEvent::ModifiersChanged(modifiers) => context.modifiers = modifiers,
@@ -124,5 +127,9 @@ impl WindowInput<InputContext> for Editor {
             _ => (),
         }
         false
+    }
+
+    fn resize(&self, renderer: &mut NetRenderer<R>, w: u32, h: u32) {
+        renderer.canvas.set_size(w, h, 1.0);
     }
 }
