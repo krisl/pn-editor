@@ -11,9 +11,9 @@ readme = "README.md"
 [dependencies]
 pns = "0.7.1"
 pn-editor-core = "0.1.0"
-femtovg = "0.1"
-winit = "0.24"
-glutin = "0.26"
+femtovg = "0.2"
+winit = "0.25"
+glutin = "0.27"
 resource = "0.5"
 instant = "0.1"
 nalgebra = { version = "0.18", features = ["mint"]}
