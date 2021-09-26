@@ -93,14 +93,15 @@ impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
                         End => self.move_text_cursor_border(true, context.modifiers.ctrl()),
                         Tab => self.cycle(!context.modifiers.ctrl()),
                         Delete if context.modifiers.alt() => self.remove_nodes(),
-                        S if context.modifiers.ctrl() => self.save(context.modifiers.shift()),
-                        S if context.modifiers.alt() => {
-                            self.save_progress(context.modifiers.ctrl())
-                        }
-                        O if context.modifiers.ctrl() => self.load(!context.modifiers.shift()),
-                        O if context.modifiers.alt() => self.load_progress(),
+                        code if context.modifiers.alt() => match code {
+                            S => self.save_progress(context.modifiers.shift()),
+                            O => self.load_progress(),
+                            _ => (),
+                        },
                         code if context.modifiers.ctrl() => match code {
                             NumpadAdd | Plus => self.start_nodes(),
+                            S => self.save(context.modifiers.shift()),
+                            O => self.load(!context.modifiers.shift()),
                             G => self.toggle_snapping(),
                             E => self.toggle_editor(),
                             F => self.start_search_mode(),
