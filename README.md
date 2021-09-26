@@ -4,8 +4,6 @@ This program lets you view, edit and simulate petri nets.
 It's also possible to model other kinds of graphs, like state machines and dependency graphs, which are bascially subsets of petri nets.
 It uses [pnrs](https://gitlab.com/porky11/pnrs), a safe rust wrapper for [pns](https://gitlab.com/porky11/pns), to load, edit and simulate the petri nets.
 
-In case the program runs slow, try to compile using the `--release` option for Cargo.
-
 # Example
 
 Here an example of how the editor looks like:
@@ -27,11 +25,15 @@ This one only displays the actions:
 In order to install the latest release, you need `cargo`, which you can install using [Rustup](https://rustup.rs/).
 
 When you have `cargo` installed, you can just install this program without the need of manually cloning the repo using this command:
+
 ```
 $ cargo install --git https://gitlab.com/porky11/pn-editor --features pns/static-build
 ```
 
-You can also install the [pns](https://gitlab.com/porky11/pns) library on your system, which might be preferable to some users. In this case you don't have to specify any features:
+You can also install the [pns](https://gitlab.com/porky11/pns) library on your system, which might be preferable to some users.
+You don't need the part `--features pns/static-build` anymore.
+In this case you don't have to specify any features:
+
 ```
 $ cargo install --git https://gitlab.com/porky11/pn-editor
 ```
@@ -39,6 +41,7 @@ $ cargo install --git https://gitlab.com/porky11/pn-editor
 Then you get a new command called `pn-editor`, which starts the program.
 
 You can also clone the repo yourself, go to the directory, and use `cargo` there to run the program. It works like this:
+
 ```
 $ git clone https://gitlab.com/porky11/pn-editor
 $ cd pn-editor
@@ -46,7 +49,7 @@ $ cargo run --release  # to run the program
 $ cargo install --path .  # to install the program
 ```
 
-In both cargo commands, when you don't have [pns](https://gitlab.com/porky11/pns) installed on your system, you need to specify the features by adding `--features pns/static-build` at the end.
+In both cargo commands, when you don't have [pns](https://gitlab.com/porky11/pns) installed on your system, you need to specify the features by adding  at the end.
 
 # Usage
 
@@ -72,7 +75,9 @@ In both cargo commands, when you don't have [pns](https://gitlab.com/porky11/pns
 
 ## Saving and loading
 
+First you need to specify the directory where you want to save your project to.
 Multiple files are generated when saving and loaded when loading:
+
 * Petri net structure `.pns`:
   - contains the logical contents of the petri net
   - the exact format is described [here](https://gitlab.com/porky11/pns#initializing-a-petri-net)
@@ -116,11 +121,13 @@ For example for restricted structures, you might want to use a finite automata o
 ### General controls
 
 While editing, the keys `Shift`, `Ctrl` and `Alt` basically have the following meaning:
+
 * `Shift`: Select multiple objects
 * `Ctrl`: Create objects
 * `Alt`: Special controls and edit mode
 
 Both mouse buttons are mainly used for these tasks:
+
 * `Left`: Edit nodes
 * `Right`: Edit connections
 
@@ -214,6 +221,7 @@ Using simulation mode for editing is not just helpful for simulation, but if you
 ## View Modes
 
 There are three modes:
+
 * default mode
 * state mode
 * actions mode
