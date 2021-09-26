@@ -536,8 +536,9 @@ checksum = "845e3074a33ed7595f59e17a61702525a8b0a20b1a0a475cac21495d1706cb03"
 
 [[package]]
 name = "gapp-winit"
-version = "0.1.0"
-source = "git+https://gitlab.com/porky11/gapp-winit#bae57909715b82de662cfb42b89e88690369093d"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f741530299db79e87f401cbb426143022c28445fc3b473a5ce67090ad5c90f5d"
 dependencies = [
  "gapp",
  "glutin",
@@ -1324,7 +1325,7 @@ checksum = "7c9b1041b4387893b91ee6746cddfc28516aff326a3519fb2adf820932c5e6cb"
 
 [[package]]
 name = "pn-editor"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "femtovg",
  "gapp",
@@ -1341,8 +1342,9 @@ dependencies = [
 
 [[package]]
 name = "pn-editor-core"
-version = "0.1.0"
-source = "git+https://gitlab.com/porky11/pn-editor-core#4982bc3c13f08336450a9ab97df214f57032b3d5"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "30fb2a79035e708de6b7fb83b5dd3beddf56a82d8fbe9d6b5e24796e9dd22b19"
 dependencies = [
  "copypasta",
  "gapp",
