@@ -9,8 +9,8 @@ repository = "https://gitlab.com/porky11/pn-editor"
 readme = "README.md"
 
 [dependencies]
-pns = "0.7.1"
-pn-editor-core = "0.2"
+pns = { git = "https://gitlab.com/porky11/pnrs" }
+pn-editor-core = { git = "https://gitlab.com/porky11/pn-editor-core" }
 femtovg = "0.2"
 winit = "0.25"
 glutin = "0.27"

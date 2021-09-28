@@ -837,9 +837,9 @@ checksum = "e2abad23fbc42b3700f2f279844dc832adb2b2eb069b2df918f455c4e18cc646"
 
 [[package]]
 name = "libc"
-version = "0.2.102"
+version = "0.2.103"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2a5ac8f984bfcf3a823267e5fde638acc3325f6496633a5da6bb6eb2171e103"
+checksum = "dd8f7255a17a627354f321ef0055d63b898c6fb27eff628af4d1b66b7331edf6"
 
 [[package]]
 name = "libloading"
@@ -1343,8 +1343,7 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30fb2a79035e708de6b7fb83b5dd3beddf56a82d8fbe9d6b5e24796e9dd22b19"
+source = "git+https://gitlab.com/porky11/pn-editor-core#f5af5efbc7d5c186a013fd2a7f4e5bc5d6152a1f"
 dependencies = [
  "copypasta",
  "gapp",
@@ -1359,8 +1358,7 @@ dependencies = [
 [[package]]
 name = "pns"
 version = "0.7.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a8081ff31f7f99ce8ee1c8326c98505b5f157c5412b29819a19dccfa990e9398"
+source = "git+https://gitlab.com/porky11/pnrs#5820107d856e97e1529b130b700e4e53d8e364a2"
 
 [[package]]
 name = "proc-macro-crate"
@@ -1694,9 +1692,9 @@ dependencies = [
 
 [[package]]
 name = "smallvec"
-version = "1.6.1"
+version = "1.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe0f37c9e8f3c5a4a66ad655a93c74daac4ad00c441533bf5c6e7990bb42604e"
+checksum = "1ecab6c735a6bb4139c0caafd0cc3635748bbb3acf4550e8138122099251f309"
 
 [[package]]
 name = "smithay-client-toolkit"
