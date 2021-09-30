@@ -493,9 +493,9 @@ checksum = "e78d4f1cc4ae33bbfc157ed5d5a5ef3bc29227303d595861deb238fcec4e9457"
 
 [[package]]
 name = "femtovg"
-version = "0.2.6"
+version = "0.2.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "21a4bd22cace72283413d2e530e32c98483ec1079bb32ce1debddef962e53695"
+checksum = "b6a388bc4f67cf58eef3f66d9e070f823f57852c2d0017eb19fd8d253ce69d99"
 dependencies = [
  "bitflags",
  "fnv",
@@ -1271,9 +1271,9 @@ dependencies = [
 
 [[package]]
 name = "ouroboros"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3518a68fc597f6a42f83a31e41c039c3cbaa10fa8bb239c936c235e81cce873f"
+checksum = "c711f35b4e881534535e7d943aa158ed673baf8e73b06bdd93b31703cf968cc3"
 dependencies = [
  "aliasable",
  "ouroboros_macro",
@@ -1282,9 +1282,9 @@ dependencies = [
 
 [[package]]
 name = "ouroboros_macro"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e23813b1bcb2d41a838849a2bbae40ae5c03c85ecabf04ba97086f438484714"
+checksum = "adbdedd935f91827ea19bb8b97c20dd5870221eac3e9d9a2e70367ecc813479d"
 dependencies = [
  "Inflector",
  "proc-macro-error",
@@ -1353,7 +1353,7 @@ checksum = "7c9b1041b4387893b91ee6746cddfc28516aff326a3519fb2adf820932c5e6cb"
 
 [[package]]
 name = "pn-editor"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "femtovg",
  "gapp",
@@ -1370,8 +1370,9 @@ dependencies = [
 
 [[package]]
 name = "pn-editor-core"
-version = "0.2.0"
-source = "git+https://gitlab.com/porky11/pn-editor-core#08f0050bfd410f9f520b899773f6a1058cd66dfb"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8f7290e0736b46950e42770a21480520c0bbc3736feb4213dd61e85d2692e5f"
 dependencies = [
  "copypasta",
  "gapp",
@@ -1385,8 +1386,9 @@ dependencies = [
 
 [[package]]
 name = "pns"
-version = "0.7.2"
-source = "git+https://gitlab.com/porky11/pnrs#5820107d856e97e1529b130b700e4e53d8e364a2"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b65ed521d428162552e93424f47ee13640e4839150d506431718fca126c32287"
 
 [[package]]
 name = "proc-macro-crate"
