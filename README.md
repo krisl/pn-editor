@@ -8,17 +8,17 @@ It uses [pnrs](https://gitlab.com/porky11/pnrs), a safe rust wrapper for [pns](h
 
 Here an example of how the editor looks like:
 
-![Simple example](examples/simple.jpg)
+![Simple example](examples/simple/simple.jpg)
 
 It's possible to use restricted modes, which are only useful in specific cases and might be easier to understand.
 
 This one only displays the state:
 
-![Simple example (state only)](examples/simple_state.jpg)
+![Simple example (state only)](examples/simple/simple_state.jpg)
 
 This one only displays the actions:
 
-![Simple example (actions only)](examples/simple_actions.jpg)
+![Simple example (actions only)](examples/simple/simple_actions.jpg)
 
 # Installation
 
