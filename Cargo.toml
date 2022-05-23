@@ -11,13 +11,13 @@ readme = "README.md"
 [dependencies]
 pns = "0.8"
 pn-editor-core = { git = "https://gitlab.com/porky11/pn-editor-core" }
-femtovg = "0.2"
-winit = "0.25"
-glutin = "0.27"
+femtovg = "0.3"
+winit = "0.26"
+glutin = "0.28"
 resource = "0.5"
 instant = "0.1"
 nalgebra = { version = "0.18", features = ["mint"]}
 text-editing = { git = "https://gitlab.com/porky11/text-editing" }
 gapp = "0.1.0"
-gapp-winit = "0.2"
+gapp-winit = "0.3"
 

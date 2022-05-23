@@ -34,8 +34,8 @@ fn main() {
             .unwrap();
         let windowed_context = unsafe { windowed_context.make_current().unwrap() };
 
-        let renderer = OpenGl::new(|s| windowed_context.get_proc_address(s) as *const _)
-            .expect("Cannot create renderer");
+        let renderer =
+            OpenGl::new_from_glutin_context(&windowed_context).expect("Cannot create renderer");
 
         (renderer, windowed_context)
     };
