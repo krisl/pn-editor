@@ -1371,8 +1371,7 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b8f7290e0736b46950e42770a21480520c0bbc3736feb4213dd61e85d2692e5f"
+source = "git+https://gitlab.com/porky11/pn-editor-core#70305edddb3c79ec4b8e590011ddcd9f1638645c"
 dependencies = [
  "copypasta",
  "gapp",
@@ -1866,8 +1865,7 @@ dependencies = [
 [[package]]
 name = "text-editing"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d548dcdc1689ed949f3c8e5270d703a722f7e4312831ff2762f7d85231e3330f"
+source = "git+https://gitlab.com/porky11/text-editing#56ae5bf566a220d4932313dbb37132033fd08a87"
 
 [[package]]
 name = "thiserror"
