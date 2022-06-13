@@ -12,6 +12,7 @@ readme = "README.md"
 pns = "0.8"
 pn-editor-core = { git = "https://gitlab.com/porky11/pn-editor-core" }
 femtovg = "0.3"
+simple-femto-text-rendering = { git = "https://gitlab.com/porky11/simple-femto-text-rendering" }
 winit = "0.26"
 glutin = "0.28"
 resource = "0.5"

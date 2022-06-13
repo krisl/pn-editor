@@ -1,7 +1,7 @@
 use femtovg::{Align, Baseline, Canvas, Color, FontId, Paint, Path, Renderer};
 use nalgebra::Vector2;
 use pn_editor_core::{ArrowKind, Renderer as GraphRenderer};
-use std::ops::Range;
+use simple_femto_text_rendering::{render_text, CursorSettings};
 use text_editing::TextLine;
 
 pub struct NetRenderer<R: Renderer> {
@@ -23,22 +23,6 @@ impl<R: Renderer> NetRenderer<R> {
 }
 
 impl<R: Renderer> NetRenderer<R> {
-    fn draw_cursor_range(
-        &mut self,
-        x: f32,
-        y: f32,
-        zoom: f32,
-        text: &str,
-        text_cursor: usize,
-        range: Range<usize>,
-        text_paint: Paint,
-    ) {
-        if range.contains(&text_cursor) || (text.len() == range.end && text_cursor == range.end) {
-            let text_cursor = text_cursor - range.start;
-            self.draw_cursor(x, y, zoom, &text[range], text_cursor, text_paint);
-        }
-    }
-
     fn draw_cursor(
         &mut self,
         mut x: f32,
@@ -136,38 +120,30 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         text_paint.set_font(&[self.font]);
         text_paint.set_font_size(self.text_size / zoom);
         text_paint.set_text_align(Align::Center);
-        text_paint.set_text_baseline(Baseline::Middle);
+        text_paint.set_text_baseline(Baseline::Top);
 
         let _ = self
             .canvas
             .fill_text(x, y, format!("{}", count), text_paint);
 
-        let text = name.as_str();
-
-        if let Ok(split_text) = self
-            .canvas
-            .break_text_vec(self.text_width / zoom, text, text_paint)
-        {
-            for (i, range) in split_text.into_iter().enumerate() {
-                let (x, y) = (x, y + self.text_size * (i as f32 + 1.5) / zoom);
-
-                let _ = self
-                    .canvas
-                    .fill_text(x, y, &text[range.clone()], text_paint);
-
-                if show_cursor {
-                    self.draw_cursor_range(
-                        x,
-                        y,
-                        zoom,
-                        text,
-                        name.string_index(text_cursor),
-                        range,
-                        text_paint,
-                    );
-                }
-            }
-        }
+        render_text(
+            name.as_str(),
+            x,
+            y + self.text_size / zoom,
+            self.text_width / zoom,
+            self.text_size / zoom,
+            text_paint,
+            if show_cursor {
+                Some(CursorSettings {
+                    width: 0.5 / zoom,
+                    index: name.string_index(text_cursor),
+                })
+            } else {
+                None
+            },
+            if show_cursor { None } else { Some(3) },
+            &mut self.canvas,
+        );
     }
 
     fn draw_transition(
@@ -217,33 +193,24 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         text_paint.set_text_align(Align::Center);
         text_paint.set_text_baseline(Baseline::Middle);
 
-        let text = name.as_str();
-
-        if let Ok(split_text) = self.canvas.break_text_vec(width / zoom, text, text_paint) {
-            let count = split_text.len();
-            for (i, range) in split_text.into_iter().enumerate() {
-                let (x, y) = (
-                    x,
-                    y + self.text_size * (i as f32 - (count - 1) as f32 / 2.0) / zoom,
-                );
-
-                let _ = self
-                    .canvas
-                    .fill_text(x, y, &text[range.clone()], text_paint);
-
-                if show_cursor {
-                    self.draw_cursor_range(
-                        x,
-                        y,
-                        zoom,
-                        text,
-                        name.string_index(text_cursor),
-                        range,
-                        text_paint,
-                    );
-                }
-            }
-        }
+        render_text(
+            name.as_str(),
+            x,
+            y,
+            self.text_width / zoom,
+            self.text_size / zoom,
+            text_paint,
+            if show_cursor {
+                Some(CursorSettings {
+                    width: 0.5 / zoom,
+                    index: name.string_index(text_cursor),
+                })
+            } else {
+                None
+            },
+            if show_cursor { None } else { Some(2) },
+            &mut self.canvas,
+        );
     }
 
     fn draw_line(&mut self, from_x: f32, from_y: f32, to_x: f32, to_y: f32, zoom: f32) {
@@ -432,39 +399,27 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let mut current_line = 0;
         for (i, line) in text[text_offset..].iter().enumerate() {
-            if let Ok(split_text) = self.canvas.break_text_vec(w, line.as_str(), text_paint) {
-                if split_text.is_empty() {
-                    if i == text_line - text_offset {
-                        let y = y + self.text_size * current_line as f32;
-                        self.draw_cursor(x, y, 1.0, "", text_cursor, text_paint);
-                    }
-                    current_line += 1;
+            current_line += render_text(
+                line.as_str(),
+                x,
+                y + self.text_size * current_line as f32,
+                w,
+                self.text_size,
+                text_paint,
+                if text_line == i {
+                    Some(CursorSettings {
+                        width: 0.5,
+                        index: line.string_index(text_cursor),
+                    })
                 } else {
-                    for range in split_text {
-                        let y = y + self.text_size * current_line as f32;
-
-                        let _ =
-                            self.canvas
-                                .fill_text(x, y, &line.as_str()[range.clone()], text_paint);
-
-                        if text_line - text_offset == i {
-                            self.draw_cursor_range(
-                                x,
-                                y,
-                                1.0,
-                                line.as_str(),
-                                line.string_index(text_cursor),
-                                range,
-                                text_paint,
-                            );
-                        }
-                        current_line += 1;
-                    }
-                }
-
-                if current_line >= line_count {
-                    break;
-                }
+                    None
+                },
+                Some(line_count - current_line),
+                &mut self.canvas,
+            )
+            .max(1);
+            if current_line >= line_count {
+                break;
             }
         }
     }
