@@ -395,7 +395,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let (x, y) = (32.0 + self.canvas.width() / 2.0, 32.0);
         let w = self.canvas.width() / 2.0 - 64.0;
 
-        let line_count = (self.canvas.height() / self.text_size * 4.0) as usize - 5;
+        let line_count = ((self.canvas.height() / self.text_size * 4.0) as usize).saturating_sub(5);
 
         let mut current_line = 0;
         for (i, line) in text[text_offset..].iter().enumerate() {
