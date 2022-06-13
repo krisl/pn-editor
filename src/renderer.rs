@@ -399,6 +399,9 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let mut current_line = 0;
         for (i, line) in text[text_offset..].iter().enumerate() {
+            if current_line >= line_count {
+                break;
+            }
             current_line += render_text(
                 line.as_str(),
                 x,
@@ -418,9 +421,6 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 &mut self.canvas,
             )
             .max(1);
-            if current_line >= line_count {
-                break;
-            }
         }
     }
 
