@@ -1270,7 +1270,7 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.3.0"
-source = "git+https://gitlab.com/porky11/pn-editor-core#fd1093bc700ebfb877c368b8e8b7e16157dff68d"
+source = "git+https://gitlab.com/porky11/pn-editor-core#ce525912f85326868f0358568a5de9afd8b67da6"
 dependencies = [
  "copypasta",
  "gapp",
@@ -1279,6 +1279,7 @@ dependencies = [
  "pns",
  "replace_with",
  "rfd",
+ "single-whitespace-text-editing",
  "text-editing",
 ]
 
@@ -1645,6 +1646,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "single-whitespace-text-editing"
+version = "0.1.0"
+source = "git+https://gitlab.com/porky11/single-whitespace-text-editing#5de1fe9bc70fd1f892075e3cef84fce30e4f1733"
+dependencies = [
+ "text-editing",
+]
+
+[[package]]
 name = "slotmap"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1775,7 +1784,7 @@ dependencies = [
 [[package]]
 name = "text-editing"
 version = "0.1.1"
-source = "git+https://gitlab.com/porky11/text-editing#69b7b8f25511fac41510e200b08faea8c78b9172"
+source = "git+https://gitlab.com/porky11/text-editing#163c5fd4954e9144a93af8244f00b90f3aa557df"
 
 [[package]]
 name = "thiserror"
