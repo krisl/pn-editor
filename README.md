@@ -72,6 +72,9 @@ In both cargo commands, when you don't have [pns](https://gitlab.com/porky11/pns
 * `Ctrl + 1`: Set view mode to default; see and edit everything
 * `Ctrl + 2`: Set view mode to state; see and edit only places
 * `Ctrl + 3`: Set view mode to actions; see and edit only transitions
+* `Alt + 1`: Set render flow to omni directional; place everything like you want
+* `Alt + 2`: Set render flow to horizontal; arrows are normally drawn horizantally from left to right
+* `Alt + 3`: Set render flow to vertical; arrows are normally drawn vertically from top to bottom
 
 ## Saving and loading
 
@@ -242,4 +245,19 @@ It's basically a dependency graph then.
 It's mostly useful, when things are never alternative, and calling actions only allows new actions, never remove old ones.
 A common example are metroidvania games.
 
+## Render Flow
 
+There are three render flow settings:
+
+* omni directional
+* horizantal
+* vertical
+
+All of them have different preferred directions of drawing node connections.
+
+If you want the most freedom, just use the default omni directional render flow.
+If you have many cycles, this should most likely be used.
+
+If most of your story is rather linear, and repetition does not appear often and should be visible immediately, horizontal or vertical render flows are more useful.
+Which of them you use is mostly preference.
+Horizontal renders arrows from left to right, vertical from top to bottom.
