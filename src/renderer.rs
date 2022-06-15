@@ -4,11 +4,18 @@ use pn_editor_core::{ArrowKind, Renderer as GraphRenderer};
 use simple_femto_text_rendering::{render_text, CursorSettings};
 use text_editing::TextLine;
 
+pub enum RenderFlow {
+    OmniDirectional,
+    Horizontal,
+    Vertical,
+}
+
 pub struct NetRenderer<R: Renderer> {
     text_size: f32,
     text_width: f32,
     pub font: FontId,
     pub canvas: Canvas<R>,
+    pub flow: RenderFlow,
 }
 
 impl<R: Renderer> NetRenderer<R> {
@@ -18,6 +25,7 @@ impl<R: Renderer> NetRenderer<R> {
             text_size: 16.0,
             text_width: 128.0,
             font,
+            flow: RenderFlow::OmniDirectional,
         }
     }
 }
@@ -252,18 +260,34 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let dv = to - from;
         let poffset = dv.normalize() * radius / zoom;
         let zoom2 = zoom * 2.0;
-        let (toffset, tdirection) = if dv.x.abs() * zoom2 + height > dv.y.abs() * zoom2 + width {
-            let y = dv.y / (dv.x.abs() + (height - width) / zoom2);
-            (
-                Vector2::new(if dv.x > 0.0 { width } else { -width }, y * height) / zoom2,
-                Vector2::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, y * y * y).normalize(),
-            )
-        } else {
-            let x = dv.x / (dv.y.abs() + (width - height) / zoom2);
-            (
-                Vector2::new(x * width, if dv.y > 0.0 { height } else { -height }) / zoom2,
-                Vector2::new(x * x * x, if dv.y > 0.0 { 1.0 } else { -1.0 }).normalize(),
-            )
+
+        use RenderFlow::*;
+        let (toffset, tdirection) = match self.flow {
+            OmniDirectional => {
+                if dv.x.abs() * zoom2 + height > dv.y.abs() * zoom2 + width {
+                    let y = dv.y / (dv.x.abs() + (height - width) / zoom2);
+                    (
+                        Vector2::new(if dv.x > 0.0 { width } else { -width }, y * height) / zoom2,
+                        Vector2::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, y * y * y).normalize(),
+                    )
+                } else {
+                    let x = dv.x / (dv.y.abs() + (width - height) / zoom2);
+                    (
+                        Vector2::new(x * width, if dv.y > 0.0 { height } else { -height }) / zoom2,
+                        Vector2::new(x * x * x, if dv.y > 0.0 { 1.0 } else { -1.0 }).normalize(),
+                    )
+                }
+            }
+            Horizontal => {
+                let y = (dv.y / height * zoom2 / dv.x.cbrt().max(1.0)).atan() * 2.0
+                    / std::f32::consts::PI;
+                (Vector2::new(width, y * height) / zoom2, Vector2::x())
+            }
+            Vertical => {
+                let x = (dv.x / width * zoom2 / dv.y.cbrt().max(1.0)).atan() * 2.0
+                    / std::f32::consts::PI;
+                (Vector2::new(x * width, height) / zoom2, Vector2::y())
+            }
         };
         let (from_offset, from_direction, to_offset, to_direction) = match arrow_kind {
             PlaceToPoint | PlaceToTransition | PointToTransition => {

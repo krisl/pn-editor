@@ -1,4 +1,4 @@
-use crate::renderer::NetRenderer;
+use crate::renderer::{NetRenderer, RenderFlow};
 
 use femtovg::Renderer;
 use gapp_winit::WindowInput;
@@ -103,6 +103,9 @@ impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
                         code if context.modifiers.alt() => match code {
                             S => self.save_progress(context.modifiers.shift()),
                             O => self.load_progress(),
+                            Key1 => renderer.flow = RenderFlow::OmniDirectional,
+                            Key2 => renderer.flow = RenderFlow::Horizontal,
+                            Key3 => renderer.flow = RenderFlow::Vertical,
                             _ => (),
                         },
                         code if context.modifiers.ctrl() => match code {
