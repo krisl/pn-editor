@@ -15,7 +15,7 @@ pub struct NetRenderer<R: Renderer> {
     text_width: f32,
     pub font: FontId,
     pub canvas: Canvas<R>,
-    pub flow: RenderFlow,
+    flow: RenderFlow,
 }
 
 impl<R: Renderer> NetRenderer<R> {
@@ -27,6 +27,10 @@ impl<R: Renderer> NetRenderer<R> {
             font,
             flow: RenderFlow::OmniDirectional,
         }
+    }
+
+    pub fn set_flow(&mut self, flow: RenderFlow) {
+        self.flow = flow;
     }
 }
 

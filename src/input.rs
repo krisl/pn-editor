@@ -103,9 +103,9 @@ impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
                         code if context.modifiers.alt() => match code {
                             S => self.save_progress(context.modifiers.shift()),
                             O => self.load_progress(),
-                            Key1 => renderer.flow = RenderFlow::OmniDirectional,
-                            Key2 => renderer.flow = RenderFlow::Horizontal,
-                            Key3 => renderer.flow = RenderFlow::Vertical,
+                            Key1 => renderer.set_flow(RenderFlow::OmniDirectional),
+                            Key2 => renderer.set_flow(RenderFlow::Horizontal),
+                            Key3 => renderer.set_flow(RenderFlow::Vertical),
                             _ => (),
                         },
                         code if context.modifiers.ctrl() => match code {
