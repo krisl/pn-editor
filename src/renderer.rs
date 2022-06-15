@@ -251,20 +251,20 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let to = Vector2::new(to_x, to_y) / zoom;
         let dv = to - from;
         let poffset = dv.normalize() * radius / zoom;
-        let (toffset, tdirection) =
-            if dv.x.abs() + height / 2.0 / zoom > dv.y.abs() + width / 2.0 / zoom {
-                let y = dv.y / (dv.x.abs() + (height - width) / 2.0 / zoom);
-                (
-                    Vector2::new(if dv.x > 0.0 { width } else { -width }, y * height) / zoom / 2.0,
-                    Vector2::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, y * y * y).normalize(),
-                )
-            } else {
-                let x = dv.x / (dv.y.abs() + (width - height) / 2.0 / zoom);
-                (
-                    Vector2::new(x * width, if dv.y > 0.0 { height } else { -height }) / zoom / 2.0,
-                    Vector2::new(x * x * x, if dv.y > 0.0 { 1.0 } else { -1.0 }).normalize(),
-                )
-            };
+        let zoom2 = zoom * 2.0;
+        let (toffset, tdirection) = if dv.x.abs() * zoom2 + height > dv.y.abs() * zoom2 + width {
+            let y = dv.y / (dv.x.abs() + (height - width) / zoom2);
+            (
+                Vector2::new(if dv.x > 0.0 { width } else { -width }, y * height) / zoom2,
+                Vector2::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, y * y * y).normalize(),
+            )
+        } else {
+            let x = dv.x / (dv.y.abs() + (width - height) / zoom2);
+            (
+                Vector2::new(x * width, if dv.y > 0.0 { height } else { -height }) / zoom2,
+                Vector2::new(x * x * x, if dv.y > 0.0 { 1.0 } else { -1.0 }).normalize(),
+            )
+        };
         let (from_offset, from_direction, to_offset, to_direction) = match arrow_kind {
             PlaceToPoint | PlaceToTransition | PointToTransition => {
                 (poffset, poffset.normalize(), toffset, tdirection)
