@@ -482,8 +482,7 @@ checksum = "845e3074a33ed7595f59e17a61702525a8b0a20b1a0a475cac21495d1706cb03"
 [[package]]
 name = "gapp-winit"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7468d9e0174cac512e2d0c069aa4ebffb0ed7272aa56bf3e4d49e3888c99823"
+source = "git+https://gitlab.com/porky11/gapp-winit#c2a933748e91953e56b43d6326fe9e72de190525"
 dependencies = [
  "gapp",
  "glutin",

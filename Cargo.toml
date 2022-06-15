@@ -20,5 +20,5 @@ instant = "0.1"
 nalgebra = { version = "0.18", features = ["mint"]}
 text-editing = { git = "https://gitlab.com/porky11/text-editing" }
 gapp = "0.1.0"
-gapp-winit = "0.3"
+gapp-winit = { git = "https://gitlab.com/porky11/gapp-winit" }
 
