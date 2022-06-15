@@ -75,7 +75,11 @@ impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
                     ),
                 }
             }
-            WindowEvent::ReceivedCharacter(c) => self.text_input(*c, context.modifiers.ctrl()),
+            WindowEvent::ReceivedCharacter(c) => {
+                if !context.modifiers.alt() {
+                    self.text_input(*c, context.modifiers.ctrl())
+                }
+            }
             WindowEvent::KeyboardInput {
                 input:
                     KeyboardInput {
