@@ -197,18 +197,27 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let mut path = Path::new();
         let (start_color, end_color) = match (forward, backwards) {
-            (true, true) => (Color::rgb(0x60, 0xC0, 0x80), Color::rgb(0x40, 0xA0, 0x60)),
-            (true, false) => (Color::rgb(0xC0, 0xA0, 0x40), Color::rgb(0xE0, 0xC0, 0x60)),
-            (false, true) => (Color::rgb(0x40, 0x80, 0xE0), Color::rgb(0x40, 0x60, 0xA0)),
-            (false, false) => (Color::rgb(0x80, 0xE0, 0xE0), Color::rgb(0xE0, 0xA0, 0xA0)),
+            (true, true) => (Color::rgb(0x40, 0xC0, 0x40), Color::rgb(0x20, 0x60, 0x20)),
+            (true, false) => (Color::rgb(0xC0, 0xC0, 0x20), Color::rgb(0x60, 0x40, 0x20)),
+            (false, true) => (Color::rgb(0x80, 0x80, 0xC0), Color::rgb(0x20, 0x40, 0x60)),
+            (false, false) => (Color::rgb(0xC0, 0xE0, 0xE0), Color::rgb(0x80, 0x40, 0x40)),
         };
-        let xmin = x - width / 2.0 / zoom;
-        let ymin = y - height / 2.0 / zoom;
-        let xmax = x + width / 2.0 / zoom;
-        let ymax = y + height / 2.0 / zoom;
+        let w = width / zoom;
+        let h = height / zoom;
+        let xmin = x - w / 2.0;
+        let ymin = y - h / 2.0;
 
-        path.rounded_rect(xmin, ymin, width / zoom, height / zoom, 4.0);
-        let fill_paint = Paint::linear_gradient(xmin, ymin, xmax, ymax, start_color, end_color);
+        path.rounded_rect(xmin, ymin, width / zoom, height / zoom, 8.0 / zoom);
+        let fill_paint = Paint::box_gradient(
+            xmin + 4.0 / zoom,
+            ymin + 4.0 / zoom,
+            w - 8.0 / zoom,
+            h - 8.0 / zoom,
+            4.0 / zoom,
+            8.0 / zoom,
+            start_color,
+            end_color,
+        );
         self.canvas.fill_path(&mut path, fill_paint);
         let (stroke_color, stroke_width) = if marked {
             (Color::rgb(0xC0, 0xC0, 0), 4.0)
