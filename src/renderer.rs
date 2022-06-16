@@ -1,4 +1,4 @@
-use femtovg::{Align, Baseline, Canvas, Color, FontId, Paint, Path, Renderer};
+use femtovg::{Align, Baseline, Canvas, Color, FontId, LineJoin, Paint, Path, Renderer};
 use nalgebra::Vector2;
 use pn_editor_core::{ArrowKind, Renderer as GraphRenderer};
 use simple_femto_text_rendering::{render_text, CursorSettings};
@@ -72,12 +72,8 @@ impl<R: Renderer> NetRenderer<R> {
 
 impl<R: Renderer> GraphRenderer for NetRenderer<R> {
     fn draw_simulated(&mut self, simulated: bool) {
-        let sh = 0.5;
-        let color = if simulated {
-            Color::rgbf(sh, sh, sh + 1.0 / 8.0)
-        } else {
-            Color::rgbf(sh, sh, sh - 1.0 / 8.0)
-        };
+        let bg = 1.0 / 4.0;
+        let color = Color::rgbf(bg, bg, bg);
 
         self.canvas.clear_rect(
             0,
@@ -86,6 +82,28 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             self.canvas.height() as u32,
             color,
         );
+
+        let mut path = Path::new();
+        let size = self.canvas.width().min(self.canvas.height()) / 0x10 as f32;
+        let fill = 0.5;
+        let fill_color = if simulated {
+            path.move_to(size / 2.0, size / 2.0);
+            path.line_to(size, size * 0.75);
+            path.line_to(size / 2.0, size);
+            path.close();
+            Color::rgbf(fill, fill, fill - 1.0 / 4.0)
+        } else {
+            path.rect(size / 2.0, size / 2.0, size * 0.2, size / 2.0);
+            path.rect(size * 0.8, size / 2.0, size * 0.2, size / 2.0);
+            Color::rgbf(fill, fill, fill + 1.0 / 4.0)
+        };
+        self.canvas.stroke_path(
+            &mut path,
+            Paint::color(Color::black())
+                .with_line_width(size / 0x10 as f32)
+                .with_line_join(LineJoin::Round),
+        );
+        self.canvas.fill_path(&mut path, Paint::color(fill_color))
     }
 
     fn draw_place(
