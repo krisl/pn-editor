@@ -1270,7 +1270,7 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.3.0"
-source = "git+https://gitlab.com/porky11/pn-editor-core#2f9230e465bdf4803c75c438acbd6024f408d158"
+source = "git+https://gitlab.com/porky11/pn-editor-core#38876bd7bf95bbed4f2d18e876c8eb9c8a209bb3"
 dependencies = [
  "copypasta",
  "gapp",
@@ -1286,8 +1286,7 @@ dependencies = [
 [[package]]
 name = "pns"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b65ed521d428162552e93424f47ee13640e4839150d506431718fca126c32287"
+source = "git+https://gitlab.com/porky11/pnrs#b7e79acb9c9f3af0f0c22f30cf8b942a5d9e88ed"
 
 [[package]]
 name = "proc-macro-crate"

@@ -9,7 +9,7 @@ repository = "https://gitlab.com/porky11/pn-editor"
 readme = "README.md"
 
 [dependencies]
-pns = "0.8"
+pns = { git = "https://gitlab.com/porky11/pnrs" }
 pn-editor-core = { git = "https://gitlab.com/porky11/pn-editor-core" }
 femtovg = "0.3"
 simple-femto-text-rendering = { git = "https://gitlab.com/porky11/simple-femto-text-rendering" }
