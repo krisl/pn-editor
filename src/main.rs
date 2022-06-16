@@ -43,7 +43,7 @@ fn main() {
     let mut canvas = Canvas::new(renderer).expect("Cannot create canvas");
 
     let font = canvas
-        .add_font_mem(&resource!("resources/FreeMono.ttf"))
+        .add_font_mem(&resource!("resources/DejaVuSansMono.ttf"))
         .expect("Cannot add font");
 
     gapp_winit::run(
