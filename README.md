@@ -49,7 +49,7 @@ $ cargo run --release  # to run the program
 $ cargo install --path .  # to install the program
 ```
 
-In both cargo commands, when you don't have [pns](https://gitlab.com/porky11/pns) installed on your system, you need to specify the features by adding  at the end.
+In both cargo commands, when you don't have [pns](https://gitlab.com/porky11/pns) installed on your system, you need to specify this feature by adding `--features pns/static-build` at the end.
 
 # Usage
 
@@ -116,9 +116,6 @@ The place keys are not that useful in most cases, since you only want to know, w
 
 You might want to ignore the more exact descriptions of the story, especially if you didn't use this feature in the editor anyways.
 
-But in some cases, you might not even want to store the petri net structure for representing how your actions relate.
-For example for restricted structures, you might want to use a finite automata or a dependency graph, and write a custom program for simulating, which could increase efficiency. You could also use custom scripts or even more powerful aproaches. In this case, you might still want to store the story descriptions, you defined using this editor, and load them the same way. You might even want to use this program for editing, you ju
-
 ## Editing
 
 ### General controls
@@ -127,7 +124,7 @@ While editing, the keys `Shift`, `Ctrl` and `Alt` basically have the following m
 
 * `Shift`: Select multiple objects
 * `Ctrl`: Create objects
-* `Alt`: Special controls and edit mode
+* `Alt`: Special controls and playing simulation
 
 Both mouse buttons are mainly used for these tasks:
 
@@ -139,17 +136,17 @@ Both mouse buttons are mainly used for these tasks:
 When pressing `Ctrl + Left`, a new transition node is created.
 When pressing `Ctrl + Right`, a new place node is created.
 
-When clicking a node, it will be selected. Selected nodes can be moved around.
+When clicking a node, it will be selected. Selected nodes can be moved around by holding `Left` on it.
 When clicking at some other node or at empty space, the selected nodes will be deselected.
 
-When `Ctrl` is pressed while clicking a node, it will be selected additionally.
+When `Shift` is pressed while clicking `Left` on a node, it will be selected additionally.
 When the node is already selected, it will be deselected.
 When a new node is created while holding `Shift`, the previously selected nodes won't be deselected.
-When holding `Shift` while moving a node, other nodes won't be deselected.
+When holding `Shift` while moving a node, other selected nodes will move as well.
 
-When moving a node with `Shift + Left`, it will be duplicated. Both nodes will use the same input and output connections.
+When moving a node using `Ctrl + Left`, it will be duplicated. Both nodes will use the same input and output connections.
 When multiple nodes are selected and also holding `Ctrl`, all the nodes are duplicated.
-When also holding `Alt`, the duplicates will be linked. This means, the new nodes represent the same node they were copied from.
+When also holding `Shift`, the duplicates will be linked. This means, the new nodes represent the same node they were copied from.
 If nodes are linked can be seen when one of the nodes is selected. They are connected by special lines. Besides all of them always contain the same data.
 This is mainly useful to improve the layout visually, for example when a place or transition is connected to nodes, which are at very different locations.
 
@@ -168,9 +165,11 @@ The copy will store the position relative to the mouse, so moving the mouse befo
 
 Pasting will always create new nodes for everything and never connect to existing nodes.
 
-It's even possible to edit the pasted data as text and copy this text into the editor.
-
 The format is similar to the binary format, but it's a text format and also contains information about the layout and transition names.
+
+It's even possible to edit the pasted data as text and copy this text into a text editor.
+This way you can copy sections of your net and save them into a text editor.
+You can also modify them as text and paste them back.
 
 ### Text Editing
 
