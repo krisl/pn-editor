@@ -120,22 +120,16 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
     ) {
         let x = x / zoom;
         let y = y / zoom;
+        let r = radius / zoom;
 
         let mut path = Path::new();
         let (start_color, end_color) = if count == 0 {
-            (Color::rgb(0xE0, 0x40, 0x40), Color::rgb(0xA0, 0x20, 0xA0))
+            (Color::rgb(0xC0, 0x0, 0x0), Color::rgb(0xC0, 0x40, 0x80))
         } else {
-            (Color::rgb(0x20, 0x20, 0xE0), Color::rgb(0x20, 0xE0, 0xE0))
+            (Color::rgb(0x0, 0x40, 0xC0), Color::rgb(0x0, 0x80, 0x40))
         };
-        path.circle(x, y, radius / zoom);
-        let fill_paint = Paint::radial_gradient(
-            x - radius / zoom / 16.0,
-            y + radius / zoom / 16.0,
-            radius / zoom * 0.5,
-            radius / zoom,
-            start_color,
-            end_color,
-        );
+        path.circle(x, y, r);
+        let fill_paint = Paint::radial_gradient(x, y, r * 0.5, r, start_color, end_color);
         self.canvas.fill_path(&mut path, fill_paint);
         let (stroke_color, stroke_width) = if marked {
             (Color::rgb(0xC0, 0xC0, 0), 4.0)
