@@ -93,7 +93,7 @@ impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
                 if *state == ElementState::Pressed {
                     match keycode {
                         Escape => self.escape(),
-                        Return => self.finish(context.modifiers.shift(), context.modifiers.ctrl()),
+                        Return => self.finish(!context.modifiers.shift(), context.modifiers.ctrl()),
                         Left => self.move_text_cursor(false, context.modifiers.ctrl()),
                         Right => self.move_text_cursor(true, context.modifiers.ctrl()),
                         Up => self.move_line(false),
@@ -102,7 +102,7 @@ impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
                         PageDown => self.move_page(true),
                         Home => self.move_text_cursor_border(false, context.modifiers.ctrl()),
                         End => self.move_text_cursor_border(true, context.modifiers.ctrl()),
-                        Tab => self.cycle(!context.modifiers.ctrl()),
+                        Tab => self.cycle(context.modifiers.ctrl()),
                         Delete if context.modifiers.alt() => self.remove_nodes(),
                         code if context.modifiers.alt() => match code {
                             S => self.save_progress(context.modifiers.shift()),
