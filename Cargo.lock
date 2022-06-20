@@ -1252,7 +1252,7 @@ checksum = "1df8c4ec4b0627e53bdf214615ad287367e482558cf84b109250b37464dc03ae"
 
 [[package]]
 name = "pn-editor"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "femtovg",
  "gapp",
