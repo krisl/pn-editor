@@ -16,9 +16,9 @@ fn main() {
     let mut args = std::env::args();
     args.next();
 
-    let mut editor = Editor::new(w, h, Default::default());
+    let mut editor = Editor::new(w as f32, h as f32, Default::default());
     if let Some(arg) = args.next() {
-        editor.load_net(std::fs::canonicalize(arg).expect("Invalid project path"));
+        let _ = editor.load_net(std::fs::canonicalize(arg).expect("Invalid project path"));
     }
 
     let event_loop = EventLoop::new();

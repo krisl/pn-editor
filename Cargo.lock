@@ -1271,8 +1271,7 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b46953bbb8995f324f51df3e5312b64c74fa5a678cef40dffea1fc290ec46e8d"
+source = "git+https://gitlab.com/porky11/pn-editor-core?branch=Hierarchy#6a704e861156afc9c53cc4dc830ac8d58b16b063"
 dependencies = [
  "copypasta",
  "gapp",
