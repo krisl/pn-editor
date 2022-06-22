@@ -1,8 +1,9 @@
 use femtovg::{Align, Baseline, Canvas, Color, FontId, LineJoin, Paint, Path, Renderer};
-use nalgebra::Vector2;
+use ga2::Vector;
 use pn_editor_core::{ArrowKind, Renderer as GraphRenderer};
 use simple_femto_text_rendering::{render_text, CursorSettings};
 use text_editing::TextLine;
+use vector_space::InnerSpace;
 
 pub enum RenderFlow {
     OmniDirectional,
@@ -108,8 +109,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
     fn draw_place(
         &mut self,
-        x: f32,
-        y: f32,
+        [x, y]: [f32; 2],
         radius: f32,
         zoom: f32,
         name: &TextLine,
@@ -174,8 +174,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
     fn draw_transition(
         &mut self,
-        x: f32,
-        y: f32,
+        [x, y]: [f32; 2],
         width: f32,
         height: f32,
         zoom: f32,
@@ -185,7 +184,12 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         marked: bool,
         forward: bool,
         backwards: bool,
+        children: &[[f32; 2]],
     ) {
+        for &[cx, cy] in children {
+            self.draw_line([x, y], [cx, cy], zoom);
+        }
+
         let x = x / zoom;
         let y = y / zoom;
 
@@ -248,7 +252,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         );
     }
 
-    fn draw_line(&mut self, from_x: f32, from_y: f32, to_x: f32, to_y: f32, zoom: f32) {
+    fn draw_line(&mut self, [from_x, from_y]: [f32; 2], [to_x, to_y]: [f32; 2], zoom: f32) {
         let from_x = from_x / zoom;
         let from_y = from_y / zoom;
         let to_x = to_x / zoom;
@@ -263,10 +267,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
     fn draw_arrow(
         &mut self,
-        from_x: f32,
-        from_y: f32,
-        to_x: f32,
-        to_y: f32,
+        [from_x, from_y]: [f32; 2],
+        [to_x, to_y]: [f32; 2],
         radius: f32,
         width: f32,
         height: f32,
@@ -280,8 +282,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             PlaceToTransition | TransitionToPlace => (false, false),
         };
 
-        let from = Vector2::new(from_x, from_y) / zoom;
-        let to = Vector2::new(to_x, to_y) / zoom;
+        let from = Vector::new(from_x, from_y) / zoom;
+        let to = Vector::new(to_x, to_y) / zoom;
         let dv = to - from;
         let poffset = dv.normalize() * radius / zoom;
         let zoom2 = zoom * 2.0;
@@ -292,26 +294,26 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 if dv.x.abs() * zoom2 + height > dv.y.abs() * zoom2 + width {
                     let y = dv.y / (dv.x.abs() + (height - width) / zoom2);
                     (
-                        Vector2::new(if dv.x > 0.0 { width } else { -width }, y * height) / zoom2,
-                        Vector2::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, y * y * y).normalize(),
+                        Vector::new(if dv.x > 0.0 { width } else { -width }, y * height) / zoom2,
+                        Vector::new(if dv.x > 0.0 { 1.0 } else { -1.0 }, y * y * y).normalize(),
                     )
                 } else {
                     let x = dv.x / (dv.y.abs() + (width - height) / zoom2);
                     (
-                        Vector2::new(x * width, if dv.y > 0.0 { height } else { -height }) / zoom2,
-                        Vector2::new(x * x * x, if dv.y > 0.0 { 1.0 } else { -1.0 }).normalize(),
+                        Vector::new(x * width, if dv.y > 0.0 { height } else { -height }) / zoom2,
+                        Vector::new(x * x * x, if dv.y > 0.0 { 1.0 } else { -1.0 }).normalize(),
                     )
                 }
             }
             Horizontal => {
                 let y = (dv.y / height * zoom2 / dv.x.cbrt().max(1.0)).atan() * 2.0
                     / std::f32::consts::PI;
-                (Vector2::new(width, y * height) / zoom2, Vector2::x())
+                (Vector::new(width, y * height) / zoom2, Vector::x(1.0))
             }
             Vertical => {
                 let x = (dv.x / width * zoom2 / dv.y.cbrt().max(1.0)).atan() * 2.0
                     / std::f32::consts::PI;
-                (Vector2::new(x * width, height) / zoom2, Vector2::y())
+                (Vector::new(x * width, height) / zoom2, Vector::y(1.0))
             }
         };
         let (from_offset, from_direction, to_offset, to_direction) = match arrow_kind {
@@ -325,7 +327,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let from = if from_point { from } else { from + from_offset };
         let to = if to_point { to } else { to - to_offset };
-        let mag = (to - from).norm();
+        let mag = (to - from).magnitude();
         let from2 = from + from_direction * mag / 3.0;
         let to2 = to - to_direction * mag / 3.0;
 
@@ -352,7 +354,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         self.canvas.stroke_path(&mut path, paint);
 
         let mut path = Path::new();
-        let orth = Vector2::new(dir.y, -dir.x);
+        let orth = Vector::new(dir.y, -dir.x);
         let left = tip - dir * 16.0 + orth * 8.0;
         let right = tip - dir * 16.0 - orth * 8.0;
 
@@ -405,7 +407,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         );
     }
 
-    fn draw_select_box(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, zoom: f32) {
+    fn draw_select_box(&mut self, [x1, y1]: [f32; 2], [x2, y2]: [f32; 2], zoom: f32) {
         let mut path = Path::new();
         path.rect(x1 / zoom, y1 / zoom, (x2 - x1) / zoom, (y2 - y1) / zoom);
 
