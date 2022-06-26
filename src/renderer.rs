@@ -115,7 +115,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         name: &TextLine,
         text_cursor: usize,
         show_cursor: bool,
-        count: u32,
+        count: usize,
         marked: bool,
     ) {
         let x = x / zoom;

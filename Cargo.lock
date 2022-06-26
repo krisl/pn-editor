@@ -731,6 +731,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "header-parsing"
+version = "0.1.0"
+source = "git+https://gitlab.com/porky11/header-parsing#841843530b91e4fc253392797b7948416ccf2f15"
+
+[[package]]
 name = "heck"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -755,7 +760,7 @@ dependencies = [
  "byteorder",
  "color_quant",
  "num-iter",
- "num-rational 0.4.0",
+ "num-rational 0.4.1",
  "num-traits",
 ]
 
@@ -1115,9 +1120,9 @@ dependencies = [
 
 [[package]]
 name = "num-rational"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d41702bd167c2df5520b384281bc111a4b5efcf7fbc4c9c222c815b07e0a6a6a"
+checksum = "0638a1c9d0a3c0914158145bc76cff373a75a627e6ecbfb71cbe6f453a5a19b0"
 dependencies = [
  "autocfg 1.1.0",
  "num-integer",
@@ -1303,10 +1308,11 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.4.0"
-source = "git+https://gitlab.com/porky11/pn-editor-core?branch=Hierarchy#47b1db3e3f48a7b696e9e6a438827beabd3db01a"
+source = "git+https://gitlab.com/porky11/pn-editor-core#5c8bd5949da537a66f7f01b3208ee8fc4d69e458"
 dependencies = [
  "copypasta",
  "gapp",
+ "header-parsing",
  "itertools 0.9.0",
  "nalgebra",
  "pns",
@@ -1319,8 +1325,7 @@ dependencies = [
 [[package]]
 name = "pns"
 version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "45f3ceabdf5bcace8507320a7d9c6c920972e449262fb194d310de218cde8d14"
+source = "git+https://gitlab.com/porky11/pnrs#041e0dab085009bfa4db048c188f4ffe621dcf8c"
 
 [[package]]
 name = "proc-macro-crate"
@@ -1723,9 +1728,9 @@ dependencies = [
 
 [[package]]
 name = "smallvec"
-version = "1.8.0"
+version = "1.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2dd574626839106c320a323308629dcb1acfc96e32a8cba364ddc61ac23ee83"
+checksum = "cc88c725d61fc6c3132893370cac4a0200e3fedf5da8331c570664b1987f5ca2"
 
 [[package]]
 name = "smithay-client-toolkit"
