@@ -115,7 +115,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         name: &TextLine,
         text_cursor: usize,
         show_cursor: bool,
-        count: usize,
+        activated: bool,
         marked: bool,
     ) {
         let x = x / zoom;
@@ -123,10 +123,10 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let r = radius / zoom;
 
         let mut path = Path::new();
-        let (start_color, end_color) = if count == 0 {
-            (Color::rgb(0xC0, 0x0, 0x0), Color::rgb(0xC0, 0x40, 0x80))
-        } else {
+        let (start_color, end_color) = if activated {
             (Color::rgb(0x0, 0x40, 0xC0), Color::rgb(0x0, 0x80, 0x40))
+        } else {
+            (Color::rgb(0xC0, 0x0, 0x0), Color::rgb(0xC0, 0x40, 0x80))
         };
         path.circle(x, y, r);
         let fill_paint = Paint::radial_gradient(x, y, r * 0.5, r, start_color, end_color);
@@ -144,12 +144,6 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         text_paint.set_font(&[self.font]);
         text_paint.set_font_size(self.text_size / zoom);
         text_paint.set_text_align(Align::Center);
-        text_paint.set_text_baseline(Baseline::Middle);
-
-        let _ = self
-            .canvas
-            .fill_text(x, y, format!("{}", count), text_paint);
-
         text_paint.set_text_baseline(Baseline::Top);
 
         render_text(

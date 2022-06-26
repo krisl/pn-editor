@@ -100,6 +100,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d8c1fef690941d3e7788d328517591fecc684c084084702d6ff1641e993699a"
 
 [[package]]
+name = "bpn"
+version = "0.1.0"
+source = "git+https://gitlab.com/porky11/bpn-rs#c9277e20372fe4a3633cd4d1043bfdf6b72a0ed1"
+
+[[package]]
 name = "bumpalo"
 version = "3.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1282,6 +1287,7 @@ checksum = "1df8c4ec4b0627e53bdf214615ad287367e482558cf84b109250b37464dc03ae"
 name = "pn-editor"
 version = "0.9.0"
 dependencies = [
+ "bpn",
  "femtovg",
  "ga2",
  "gapp",
@@ -1289,7 +1295,6 @@ dependencies = [
  "glutin",
  "instant",
  "pn-editor-core",
- "pns",
  "resource",
  "simple-femto-text-rendering",
  "text-editing",
@@ -1300,25 +1305,18 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1db135a649a4012e28981b430b7504689c33de159215099c78735ee21468957c"
+source = "git+https://gitlab.com/porky11/pn-editor-core?branch=binary#5e4aeb541e51d35c0d34a1e4b3c9a0dacc611c3c"
 dependencies = [
+ "bpn",
  "copypasta",
  "gapp",
  "header-parsing",
  "nalgebra",
- "pns",
  "replace_with",
  "rfd",
  "single-whitespace-text-editing",
  "text-editing",
 ]
-
-[[package]]
-name = "pns"
-version = "0.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3dbadc49754b5305efbcf42757cda00da220e1076d5494193e0f6eb7d68feba"
 
 [[package]]
 name = "proc-macro-crate"
