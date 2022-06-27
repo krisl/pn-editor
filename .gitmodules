@@ -1,0 +1,3 @@
+[submodule "examples"]
+	path = examples
+	url = https://gitlab.com/porky11/pn-examples
