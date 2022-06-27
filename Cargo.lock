@@ -102,7 +102,7 @@ checksum = "0d8c1fef690941d3e7788d328517591fecc684c084084702d6ff1641e993699a"
 [[package]]
 name = "bpn"
 version = "0.1.0"
-source = "git+https://gitlab.com/porky11/bpn-rs#c9277e20372fe4a3633cd4d1043bfdf6b72a0ed1"
+source = "git+https://gitlab.com/porky11/bpn-rs#28e558cef9311375dccd002aa0bd8094359ad0aa"
 
 [[package]]
 name = "bumpalo"
