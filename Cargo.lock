@@ -1280,7 +1280,7 @@ checksum = "1df8c4ec4b0627e53bdf214615ad287367e482558cf84b109250b37464dc03ae"
 
 [[package]]
 name = "pn-editor"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "femtovg",
  "ga2",
@@ -1299,9 +1299,9 @@ dependencies = [
 
 [[package]]
 name = "pn-editor-core"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1db135a649a4012e28981b430b7504689c33de159215099c78735ee21468957c"
+checksum = "f02744ebc493ab72da59bb2ea30f83e1825af5fb5bce78fe0030054315d2e1be"
 dependencies = [
  "copypasta",
  "gapp",

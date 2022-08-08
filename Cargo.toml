@@ -2,7 +2,7 @@
 name = "pn-editor"
 description = "A powerful program to view, edit and simulate petri nets"
 license = "MIT OR Apache-2.0"
-version = "0.9.0"
+version = "0.9.1"
 authors = ["Fabio U. Krapohl <Krapohl.f@gmx.de>"]
 edition = "2021"
 repository = "https://gitlab.com/porky11/pn-editor"
@@ -10,7 +10,7 @@ readme = "README.md"
 
 [dependencies]
 pns = "0.10"
-pn-editor-core = "0.6"
+pn-editor-core = "0.6.1"
 femtovg = "0.3"
 simple-femto-text-rendering = "0.1"
 winit = "0.26"

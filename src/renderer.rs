@@ -184,22 +184,9 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         marked: bool,
         forward: bool,
         backwards: bool,
-        children: &[[f32; 2]],
     ) {
         let x = x / zoom;
         let y = y / zoom;
-
-        let mut child_line_paint = Paint::color(Color::black());
-        child_line_paint.set_line_width(4.0);
-
-        for &[cx, cy] in children {
-            let cx = cx / zoom;
-            let cy = cy / zoom;
-            let mut path = Path::new();
-            path.move_to(x, y);
-            path.line_to(cx, cy);
-            self.canvas.stroke_path(&mut path, child_line_paint);
-        }
 
         let mut path = Path::new();
         let (start_color, end_color) = match (forward, backwards) {
