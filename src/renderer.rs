@@ -265,7 +265,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let mut path = Path::new();
         path.rounded_rect(left, top, width, height, 8.0 / zoom);
-        let fill_paint = Paint::color(Color::rgba(0xFF, 0xFF, 0xFF, 0x40));
+        let fill_paint = Paint::color(Color::rgba(0xFF, 0xFF, 0xFF, 0x10));
 
         self.canvas.fill_path(&mut path, fill_paint);
         let mut stroke_paint = Paint::color(Color::black());
