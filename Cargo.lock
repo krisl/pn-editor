@@ -373,6 +373,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "data-stream"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e968452af2f2917b5386551e83d2a677e1e65d221752ae040c0ef94802a99f29"
+
+[[package]]
 name = "derive_more"
 version = "0.99.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1300,8 +1306,7 @@ dependencies = [
 [[package]]
 name = "pn-editor-core"
 version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f02744ebc493ab72da59bb2ea30f83e1825af5fb5bce78fe0030054315d2e1be"
+source = "git+https://gitlab.com/porky11/pn-editor-core#553aa78c9770e4b906a91ca24b0505f7597b5f82"
 dependencies = [
  "copypasta",
  "gapp",
@@ -1316,9 +1321,12 @@ dependencies = [
 
 [[package]]
 name = "pns"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3dbadc49754b5305efbcf42757cda00da220e1076d5494193e0f6eb7d68feba"
+checksum = "6a5e82e32249746eed58af13f4fc701e8649ec04e19422d395d0be6db3a8a854"
+dependencies = [
+ "data-stream",
+]
 
 [[package]]
 name = "proc-macro-crate"

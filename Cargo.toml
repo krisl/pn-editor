@@ -10,7 +10,7 @@ readme = "README.md"
 
 [dependencies]
 pns = "0.10"
-pn-editor-core = "0.6.1"
+pn-editor-core = { git = "https://gitlab.com/porky11/pn-editor-core" }
 femtovg = "0.3"
 simple-femto-text-rendering = "0.1"
 winit = "0.26"

@@ -247,6 +247,50 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         );
     }
 
+    fn draw_transition_frame(
+        &mut self,
+        left: f32,
+        right: f32,
+        top: f32,
+        bottom: f32,
+        zoom: f32,
+        name: &str,
+    ) {
+        let left = left / zoom;
+        let right = right / zoom;
+        let top = top / zoom;
+        let bottom = bottom / zoom;
+        let width = right - left;
+        let height = bottom - top;
+
+        let mut path = Path::new();
+        path.rounded_rect(left, top, width, height, 8.0 / zoom);
+        let fill_paint = Paint::color(Color::rgba(0xFF, 0xFF, 0xFF, 0x40));
+
+        self.canvas.fill_path(&mut path, fill_paint);
+        let mut stroke_paint = Paint::color(Color::black());
+        stroke_paint.set_line_width(2.0);
+        self.canvas.stroke_path(&mut path, stroke_paint);
+
+        let mut text_paint = Paint::color(Color::black());
+        text_paint.set_font(&[self.font]);
+        text_paint.set_font_size(self.text_size / zoom);
+        text_paint.set_text_align(Align::Center);
+        text_paint.set_text_baseline(Baseline::Top);
+
+        render_text(
+            name,
+            (left + right) / 2.0,
+            top,
+            self.text_width / zoom,
+            self.text_size / zoom,
+            text_paint,
+            None,
+            None,
+            &mut self.canvas,
+        );
+    }
+
     fn draw_line(&mut self, [from_x, from_y]: [f32; 2], [to_x, to_y]: [f32; 2], zoom: f32) {
         let from_x = from_x / zoom;
         let from_y = from_y / zoom;
