@@ -161,7 +161,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             text_paint,
             if show_cursor {
                 Some(CursorSettings {
-                    width: 0.5 / zoom,
+                    width: 1.0 / zoom,
                     index: name.string_index(text_cursor),
                 })
             } else {
@@ -236,7 +236,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             text_paint,
             if show_cursor {
                 Some(CursorSettings {
-                    width: 0.5 / zoom,
+                    width: 1.0 / zoom,
                     index: name.string_index(text_cursor),
                 })
             } else {
@@ -503,7 +503,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 text_paint,
                 if text_line == i {
                     Some(CursorSettings {
-                        width: 0.5,
+                        width: 1.0,
                         index: line.string_index(text_cursor),
                     })
                 } else {
