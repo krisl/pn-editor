@@ -53,8 +53,10 @@ In both cargo commands, when you don't have [pns](https://gitlab.com/porky11/pns
 
 # Usage
 
-## Standard Options
+## Quick reference
 
+* `Ctrl + Left`: Create transition
+* `Ctrl + Right`: Create place
 * `Alt + Del`: Remove node selected
 * `Ctrl + O`: Load petri net from file
 * `Alt + O`: Load petri net state from file
@@ -62,7 +64,7 @@ In both cargo commands, when you don't have [pns](https://gitlab.com/porky11/pns
 * `Alt + S`: Save petri net state to file
 * `Ctrl + F`: Search for node by name
 * `Ctrl + N`: Reset and use empty petri net
-* `Ctrl + P`: Play simulation (also switches to simulation mode)
+* `Ctrl + P`: Toggle simulation mode
 * `Ctrl + C`: Copy selected
 * `Ctrl + V`: Paste selected
 * `Ctrl + X`: Cut selected
