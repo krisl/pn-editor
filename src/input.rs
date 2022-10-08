@@ -40,14 +40,14 @@ impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
                 self.set_cursor(position.x as f32, position.y as f32)
             }
 
-            WindowEvent::MouseWheel { delta, .. } => match delta {
-                winit::event::MouseScrollDelta::LineDelta(_, roll) => self.zoom(
-                    2.0f32.powf(roll / -0x10 as f32),
-                    !context.modifiers.shift(),
-                    context.modifiers.ctrl(),
-                ),
-                _ => (),
-            },
+            WindowEvent::MouseWheel {
+                delta: winit::event::MouseScrollDelta::LineDelta(_, roll),
+                ..
+            } => self.zoom(
+                2.0f32.powf(roll / -0x10 as f32),
+                !context.modifiers.shift(),
+                context.modifiers.ctrl(),
+            ),
             WindowEvent::MouseInput { button, state, .. } => {
                 use MouseButton::*;
                 let primary = match button {
