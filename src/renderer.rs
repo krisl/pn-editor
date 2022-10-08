@@ -458,7 +458,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
     fn draw_text_box(
         &mut self,
-        text: &Vec<TextLine>,
+        text: &[TextLine],
         text_cursor: usize,
         text_line: usize,
         text_offset: usize,
