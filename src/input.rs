@@ -7,6 +7,7 @@ use winit::event::{
     ElementState, KeyboardInput, ModifiersState, MouseButton, VirtualKeyCode, WindowEvent,
 };
 
+#[derive(Default)]
 pub struct InputContext {
     modifiers: ModifiersState,
 }
