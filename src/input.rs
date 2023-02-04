@@ -7,28 +7,15 @@ use winit::event::{
     ElementState, KeyboardInput, ModifiersState, MouseButton, VirtualKeyCode, WindowEvent,
 };
 
-#[derive(Default)]
-pub struct InputContext {
-    modifiers: ModifiersState,
-}
-
-impl InputContext {
-    pub fn new() -> Self {
-        Self {
-            modifiers: ModifiersState::empty(),
-        }
-    }
-}
-
-impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
+impl<R: Renderer> WindowInput<ModifiersState, NetRenderer<R>> for Editor {
     fn input<'a>(
         &mut self,
         event: &WindowEvent<'a>,
-        context: &mut InputContext,
+        modifiers: &mut ModifiersState,
         renderer: &mut NetRenderer<R>,
     ) -> bool {
         match event {
-            &WindowEvent::ModifiersChanged(modifiers) => context.modifiers = modifiers,
+            &WindowEvent::ModifiersChanged(new_modifiers) => *modifiers = new_modifiers,
 
             WindowEvent::Resized(physical_size) => {
                 let (w, h) = (physical_size.width, physical_size.height);
@@ -45,8 +32,8 @@ impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
                 ..
             } => self.zoom(
                 2.0f32.powf(roll / -0x10 as f32),
-                !context.modifiers.shift(),
-                context.modifiers.ctrl(),
+                !modifiers.shift(),
+                modifiers.ctrl(),
             ),
             WindowEvent::MouseInput { button, state, .. } => {
                 use MouseButton::*;
@@ -58,27 +45,23 @@ impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
                 use ElementState::*;
                 match state {
                     Pressed => {
-                        if context.modifiers.alt() {
+                        if modifiers.alt() {
                             self.fire_node(primary)
                         } else {
-                            self.grab(
-                                primary,
-                                !context.modifiers.shift(),
-                                context.modifiers.ctrl(),
-                            )
+                            self.grab(primary, !modifiers.shift(), modifiers.ctrl())
                         }
                     }
                     Released => self.release(
                         primary,
-                        context.modifiers.ctrl(),
-                        !context.modifiers.shift(),
-                        !context.modifiers.alt(),
+                        modifiers.ctrl(),
+                        !modifiers.shift(),
+                        !modifiers.alt(),
                     ),
                 }
             }
             WindowEvent::ReceivedCharacter(c) => {
-                if !context.modifiers.alt() {
-                    self.text_input(*c, context.modifiers.ctrl())
+                if !modifiers.alt() {
+                    self.text_input(*c, modifiers.ctrl())
                 }
             }
             WindowEvent::KeyboardInput {
@@ -94,29 +77,29 @@ impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
                 if *state == ElementState::Pressed {
                     match keycode {
                         Escape => self.escape(),
-                        Return => self.finish(!context.modifiers.shift(), context.modifiers.ctrl()),
-                        Left => self.move_text_cursor(false, context.modifiers.ctrl()),
-                        Right => self.move_text_cursor(true, context.modifiers.ctrl()),
+                        Return => self.finish(!modifiers.shift(), modifiers.ctrl()),
+                        Left => self.move_text_cursor(false, modifiers.ctrl()),
+                        Right => self.move_text_cursor(true, modifiers.ctrl()),
                         Up => self.move_line(false),
                         Down => self.move_line(true),
                         PageUp => self.move_page(false),
                         PageDown => self.move_page(true),
-                        Home => self.move_text_cursor_border(false, context.modifiers.ctrl()),
-                        End => self.move_text_cursor_border(true, context.modifiers.ctrl()),
-                        Tab => self.cycle(context.modifiers.ctrl()),
-                        Delete if context.modifiers.alt() => self.remove_nodes(),
-                        code if context.modifiers.alt() => match code {
-                            S => self.save_progress(context.modifiers.shift()),
+                        Home => self.move_text_cursor_border(false, modifiers.ctrl()),
+                        End => self.move_text_cursor_border(true, modifiers.ctrl()),
+                        Tab => self.cycle(modifiers.ctrl()),
+                        Delete if modifiers.alt() => self.remove_nodes(),
+                        code if modifiers.alt() => match code {
+                            S => self.save_progress(modifiers.shift()),
                             O => self.load_progress(),
                             Key1 => renderer.set_flow(RenderFlow::OmniDirectional),
                             Key2 => renderer.set_flow(RenderFlow::Horizontal),
                             Key3 => renderer.set_flow(RenderFlow::Vertical),
                             _ => (),
                         },
-                        code if context.modifiers.ctrl() => match code {
+                        code if modifiers.ctrl() => match code {
                             NumpadAdd | Plus => self.start_nodes(),
-                            S => self.save(context.modifiers.shift()),
-                            O => self.load(!context.modifiers.shift()),
+                            S => self.save(modifiers.shift()),
+                            O => self.load(!modifiers.shift()),
                             G => self.toggle_snapping(),
                             E => self.toggle_editor(),
                             F => self.start_search_mode(),
@@ -125,7 +108,7 @@ impl<R: Renderer> WindowInput<InputContext, NetRenderer<R>> for Editor {
                             A => self.add_state(),
                             C => self.copy_selected(),
                             X => self.cut_selected(),
-                            V => self.paste(context.modifiers.shift()),
+                            V => self.paste(modifiers.shift()),
                             Key1 => self.set_view_mode(ViewMode::Default),
                             Key2 => self.set_view_mode(ViewMode::State),
                             Key3 => self.set_view_mode(ViewMode::Actions),

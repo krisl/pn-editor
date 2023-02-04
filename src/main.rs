@@ -5,9 +5,8 @@ use femtovg::{renderer::OpenGl, Canvas};
 use glutin::ContextBuilder;
 use pn_editor_core::Editor;
 use resource::resource;
-use winit::{event_loop::EventLoop, window::WindowBuilder};
+use winit::{event::ModifiersState, event_loop::EventLoop, window::WindowBuilder};
 
-use input::InputContext;
 use renderer::NetRenderer;
 
 fn main() {
@@ -51,7 +50,7 @@ fn main() {
         event_loop,
         60,
         windowed_context,
-        InputContext::new(),
+        ModifiersState::empty(),
         NetRenderer::new(canvas, font),
     );
 }
