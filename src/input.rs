@@ -8,9 +8,9 @@ use winit::event::{
 };
 
 impl<R: Renderer> WindowInput<ModifiersState, NetRenderer<R>> for Editor {
-    fn input<'a>(
+    fn input(
         &mut self,
-        event: &WindowEvent<'a>,
+        event: &WindowEvent<'_>,
         modifiers: &mut ModifiersState,
         renderer: &mut NetRenderer<R>,
     ) -> bool {
