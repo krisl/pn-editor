@@ -435,7 +435,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         text_paint.set_text_baseline(Baseline::Middle);
 
         let (x, y) = (xmin + 16.0, (ymax + ymin) / 2.0);
-        let _ = self.canvas.fill_text(x, y, &text.as_str(), text_paint);
+        let _ = self.canvas.fill_text(x, y, text.as_str(), text_paint);
         self.draw_cursor(
             x,
             y,
