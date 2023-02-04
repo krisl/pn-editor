@@ -148,7 +148,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let _ = self
             .canvas
-            .fill_text(x, y, format!("{}", count), text_paint);
+            .fill_text(x, y, format!("{count}"), text_paint);
 
         text_paint.set_text_baseline(Baseline::Top);
 
