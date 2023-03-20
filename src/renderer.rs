@@ -43,7 +43,7 @@ impl<R: Renderer> NetRenderer<R> {
         zoom: f32,
         text: &str,
         text_cursor: usize,
-        text_paint: Paint,
+        text_paint: &Paint,
     ) {
         if let (Ok(metrics), Ok(full_metrics)) = (
             self.canvas
@@ -100,11 +100,11 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         };
         self.canvas.stroke_path(
             &mut path,
-            Paint::color(Color::black())
+            &Paint::color(Color::black())
                 .with_line_width(size / 0x10 as f32)
                 .with_line_join(LineJoin::Round),
         );
-        self.canvas.fill_path(&mut path, Paint::color(fill_color))
+        self.canvas.fill_path(&mut path, &Paint::color(fill_color))
     }
 
     fn draw_place(
@@ -130,7 +130,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         };
         path.circle(x, y, r);
         let fill_paint = Paint::radial_gradient(x, y, r * 0.5, r, start_color, end_color);
-        self.canvas.fill_path(&mut path, fill_paint);
+        self.canvas.fill_path(&mut path, &fill_paint);
         let (stroke_color, stroke_width) = if marked {
             (Color::rgb(0xC0, 0xC0, 0), 4.0)
         } else {
@@ -138,7 +138,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         };
         let mut stroke_paint = Paint::color(stroke_color);
         stroke_paint.set_line_width(stroke_width);
-        self.canvas.stroke_path(&mut path, stroke_paint);
+        self.canvas.stroke_path(&mut path, &stroke_paint);
 
         let mut text_paint = Paint::color(Color::white());
         text_paint.set_font(&[self.font]);
@@ -146,7 +146,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         text_paint.set_text_align(Align::Center);
         text_paint.set_text_baseline(Baseline::Middle);
 
-        let _ = self.canvas.fill_text(x, y, format!("{count}"), text_paint);
+        let _ = self.canvas.fill_text(x, y, format!("{count}"), &text_paint);
 
         text_paint.set_text_baseline(Baseline::Top);
 
@@ -156,7 +156,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             y + self.text_size / zoom,
             self.text_width / zoom,
             self.text_size / zoom,
-            text_paint,
+            &text_paint,
             if show_cursor {
                 Some(CursorSettings {
                     width: 1.0 / zoom,
@@ -209,7 +209,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             start_color,
             end_color,
         );
-        self.canvas.fill_path(&mut path, fill_paint);
+        self.canvas.fill_path(&mut path, &fill_paint);
         let (stroke_color, stroke_width) = if marked {
             (Color::rgb(0xC0, 0xC0, 0), 4.0)
         } else {
@@ -217,7 +217,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         };
         let mut stroke_paint = Paint::color(stroke_color);
         stroke_paint.set_line_width(stroke_width);
-        self.canvas.stroke_path(&mut path, stroke_paint);
+        self.canvas.stroke_path(&mut path, &stroke_paint);
 
         let mut text_paint = Paint::color(Color::black());
         text_paint.set_font(&[self.font]);
@@ -231,7 +231,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             y,
             self.text_width / zoom,
             self.text_size / zoom,
-            text_paint,
+            &text_paint,
             if show_cursor {
                 Some(CursorSettings {
                     width: 1.0 / zoom,
@@ -265,10 +265,10 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         path.rounded_rect(left, top, width, height, 8.0 / zoom);
         let fill_paint = Paint::color(Color::rgba(0xFF, 0xFF, 0xFF, 0x10));
 
-        self.canvas.fill_path(&mut path, fill_paint);
+        self.canvas.fill_path(&mut path, &fill_paint);
         let mut stroke_paint = Paint::color(Color::black());
         stroke_paint.set_line_width(2.0);
-        self.canvas.stroke_path(&mut path, stroke_paint);
+        self.canvas.stroke_path(&mut path, &stroke_paint);
 
         let mut text_paint = Paint::color(Color::black());
         text_paint.set_font(&[self.font]);
@@ -282,7 +282,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             top,
             self.text_width / zoom,
             self.text_size / zoom,
-            text_paint,
+            &text_paint,
             None,
             None,
             &mut self.canvas,
@@ -299,7 +299,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         path.line_to(to_x, to_y);
         let mut paint = Paint::color(Color::rgbaf(1.0, 0.5, 0.5, 0.5));
         paint.set_line_width(2.0);
-        self.canvas.stroke_path(&mut path, paint);
+        self.canvas.stroke_path(&mut path, &paint);
     }
 
     fn draw_arrow(
@@ -388,7 +388,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         }
         let mut paint = Paint::color(Color::black());
         paint.set_line_width(4.0);
-        self.canvas.stroke_path(&mut path, paint);
+        self.canvas.stroke_path(&mut path, &paint);
 
         let mut path = Path::new();
         let orth = Vector::new(dir.y, -dir.x);
@@ -399,7 +399,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         path.line_to(left.x, left.y);
         path.line_to(right.x, right.y);
         path.line_to(tip.x, tip.y);
-        self.canvas.fill_path(&mut path, paint);
+        self.canvas.fill_path(&mut path, &paint);
     }
 
     fn draw_field(&mut self, text: &TextLine, text_cursor: usize) {
@@ -413,7 +413,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         self.canvas.fill_path(
             &mut path,
-            Paint::linear_gradient(
+            &Paint::linear_gradient(
                 xmin,
                 ymin,
                 xmax,
@@ -424,7 +424,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         );
         let mut stroke_paint = Paint::color(Color::black());
         stroke_paint.set_line_width(2.0);
-        self.canvas.stroke_path(&mut path, stroke_paint);
+        self.canvas.stroke_path(&mut path, &stroke_paint);
 
         let mut text_paint = Paint::color(Color::black());
         text_paint.set_font(&[self.font]);
@@ -433,14 +433,14 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         text_paint.set_text_baseline(Baseline::Middle);
 
         let (x, y) = (xmin + 16.0, (ymax + ymin) / 2.0);
-        let _ = self.canvas.fill_text(x, y, text.as_str(), text_paint);
+        let _ = self.canvas.fill_text(x, y, text.as_str(), &text_paint);
         self.draw_cursor(
             x,
             y,
             1.0,
             text.as_str(),
             text.string_index(text_cursor),
-            text_paint,
+            &text_paint,
         );
     }
 
@@ -451,7 +451,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let mut paint = Paint::color(Color::rgbaf(0.0, 0.0, 0.0, 0.5));
         paint.set_line_width(2.0);
 
-        self.canvas.stroke_path(&mut path, paint);
+        self.canvas.stroke_path(&mut path, &paint);
     }
 
     fn draw_text_box(
@@ -469,12 +469,14 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             self.canvas.height() - 32.0,
             32.0,
         );
-        self.canvas
-            .fill_path(&mut path, Paint::color(Color::rgba(0xFF, 0xFF, 0xFF, 0xc0)));
+        self.canvas.fill_path(
+            &mut path,
+            &Paint::color(Color::rgba(0xFF, 0xFF, 0xFF, 0xc0)),
+        );
 
         let mut stroke_paint = Paint::color(Color::rgba(0, 0, 0, 0x80));
         stroke_paint.set_line_width(4.0);
-        self.canvas.stroke_path(&mut path, stroke_paint);
+        self.canvas.stroke_path(&mut path, &stroke_paint);
 
         let mut text_paint = Paint::color(Color::black());
         text_paint.set_font(&[self.font]);
@@ -498,7 +500,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 y + self.text_size * current_line as f32,
                 w,
                 self.text_size,
-                text_paint,
+                &text_paint,
                 if text_line == i {
                     Some(CursorSettings {
                         width: 1.0,
