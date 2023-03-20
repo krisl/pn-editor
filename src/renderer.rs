@@ -146,9 +146,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         text_paint.set_text_align(Align::Center);
         text_paint.set_text_baseline(Baseline::Middle);
 
-        let _ = self
-            .canvas
-            .fill_text(x, y, format!("{count}"), text_paint);
+        let _ = self.canvas.fill_text(x, y, format!("{count}"), text_paint);
 
         text_paint.set_text_baseline(Baseline::Top);
 
