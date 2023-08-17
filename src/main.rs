@@ -35,7 +35,7 @@ fn main() {
     let (renderer, window, context, surface) = {
         let window_builder = WindowBuilder::new()
             .with_inner_size(winit::dpi::PhysicalSize::new(w, h))
-            .with_title("template");
+            .with_title("Petri Netidor");
 
         let template = ConfigTemplateBuilder::new().with_alpha_size(8);
 
