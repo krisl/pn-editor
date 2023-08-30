@@ -1,15 +1,36 @@
 use crate::renderer::{NetRenderer, RenderFlow};
 
 use femtovg::Renderer;
+use ga2::Vector;
 use gapp_winit::WindowInput;
 use pn_editor_core::{Editor, ViewMode};
+use vector_space::distance;
 use winit::event::{
-    ElementState, KeyboardInput, ModifiersState, MouseButton, Touch, VirtualKeyCode, WindowEvent,
+    ElementState, KeyboardInput, ModifiersState, MouseButton, Touch, TouchPhase, VirtualKeyCode,
+    WindowEvent,
 };
 
 #[derive(Default)]
+struct TouchInfo {
+    main: Option<u64>,
+    zoomer: Option<u64>,
+    distance: f32,
+}
+
 pub struct Context {
     modifiers: ModifiersState,
+    touch: TouchInfo,
+    cursor: Vector<f32>,
+}
+
+impl Default for Context {
+    fn default() -> Self {
+        Self {
+            modifiers: ModifiersState::empty(),
+            touch: TouchInfo::default(),
+            cursor: Vector::new(0.0, 0.0),
+        }
+    }
 }
 
 impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
@@ -66,6 +87,61 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                         !context.modifiers.shift(),
                         !context.modifiers.alt(),
                     ),
+                }
+            }
+            &WindowEvent::Touch(Touch {
+                phase,
+                location,
+                id,
+                ..
+            }) => {
+                let location = Vector::new(location.x as f32, location.y as f32);
+                if let Some(current) = context.touch.main {
+                    if current == id {
+                        context.cursor = location;
+                        self.set_cursor(location.x, location.y);
+
+                        if phase == TouchPhase::Ended {
+                            self.release(
+                                true,
+                                context.modifiers.ctrl(),
+                                !context.modifiers.shift(),
+                                !context.modifiers.alt(),
+                            );
+                            context.touch.main = None;
+                        }
+                    }
+                } else if phase == TouchPhase::Started {
+                    if context.modifiers.alt() {
+                        self.fire_node(true)
+                    } else {
+                        self.grab(true, !context.modifiers.shift(), context.modifiers.ctrl())
+                    }
+                    context.cursor = location;
+                    self.set_cursor(location.x, location.y);
+                    context.touch.main = Some(id);
+                }
+
+                let dis = distance(location, context.cursor);
+
+                if dis != 0.0 {
+                    if let Some(zoomer) = context.touch.zoomer {
+                        if zoomer == id {
+                            self.zoom(
+                                context.touch.distance / dis,
+                                !context.modifiers.shift(),
+                                context.modifiers.ctrl(),
+                            );
+                            context.touch.distance = dis;
+
+                            if phase == TouchPhase::Ended {
+                                context.touch.zoomer = None;
+                            }
+                        }
+                    } else if phase == TouchPhase::Started {
+                        context.touch.distance = dis;
+                        context.touch.zoomer = Some(id);
+                    }
                 }
             }
             WindowEvent::ReceivedCharacter(c) => {
