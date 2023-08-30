@@ -169,19 +169,18 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         } else {
             (Color::black(), 2.0)
         };
-        let mut stroke_paint = Paint::color(stroke_color);
-        stroke_paint.set_line_width(stroke_width);
+        let stroke_paint = Paint::color(stroke_color).with_line_width(stroke_width);
         self.canvas.stroke_path(&mut path, &stroke_paint);
 
-        let mut text_paint = Paint::color(Color::white());
-        text_paint.set_font(&[self.font]);
-        text_paint.set_font_size(self.text_size / zoom);
-        text_paint.set_text_align(Align::Center);
-        text_paint.set_text_baseline(Baseline::Middle);
+        let text_paint = Paint::color(Color::white())
+            .with_font(&[self.font])
+            .with_font_size(self.text_size / zoom)
+            .with_text_align(Align::Center)
+            .with_text_baseline(Baseline::Middle);
 
         let _ = self.canvas.fill_text(x, y, format!("{count}"), &text_paint);
 
-        text_paint.set_text_baseline(Baseline::Top);
+        let text_paint = text_paint.with_text_baseline(Baseline::Top);
 
         render_text(
             name.as_str(),
@@ -248,15 +247,14 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         } else {
             (Color::black(), 2.0)
         };
-        let mut stroke_paint = Paint::color(stroke_color);
-        stroke_paint.set_line_width(stroke_width);
+        let stroke_paint = Paint::color(stroke_color).with_line_width(stroke_width);
         self.canvas.stroke_path(&mut path, &stroke_paint);
 
-        let mut text_paint = Paint::color(Color::black());
-        text_paint.set_font(&[self.font]);
-        text_paint.set_font_size(self.text_size / zoom);
-        text_paint.set_text_align(Align::Center);
-        text_paint.set_text_baseline(Baseline::Middle);
+        let text_paint = Paint::color(Color::black())
+            .with_font(&[self.font])
+            .with_font_size(self.text_size / zoom)
+            .with_text_align(Align::Center)
+            .with_text_baseline(Baseline::Middle);
 
         render_text(
             name.as_str(),
@@ -299,15 +297,14 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let fill_paint = Paint::color(Color::rgba(0xFF, 0xFF, 0xFF, 0x10));
 
         self.canvas.fill_path(&mut path, &fill_paint);
-        let mut stroke_paint = Paint::color(Color::black());
-        stroke_paint.set_line_width(2.0);
+        let stroke_paint = Paint::color(Color::black()).with_line_width(2.0);
         self.canvas.stroke_path(&mut path, &stroke_paint);
 
-        let mut text_paint = Paint::color(Color::black());
-        text_paint.set_font(&[self.font]);
-        text_paint.set_font_size(self.text_size / zoom);
-        text_paint.set_text_align(Align::Center);
-        text_paint.set_text_baseline(Baseline::Top);
+        let text_paint = Paint::color(Color::black())
+            .with_font(&[self.font])
+            .with_font_size(self.text_size / zoom)
+            .with_text_align(Align::Center)
+            .with_text_baseline(Baseline::Top);
 
         render_text(
             name,
@@ -330,8 +327,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let mut path = Path::new();
         path.move_to(from_x, from_y);
         path.line_to(to_x, to_y);
-        let mut paint = Paint::color(Color::rgbaf(1.0, 0.5, 0.5, 0.5));
-        paint.set_line_width(2.0);
+        let paint = Paint::color(Color::rgbaf(1.0, 0.5, 0.5, 0.5)).with_line_width(2.0);
         self.canvas.stroke_path(&mut path, &paint);
     }
 
@@ -419,8 +415,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             (false, true) => path.quad_to(from2.x, from2.y, to.x, to.y),
             (false, false) => path.bezier_to(from2.x, from2.y, to2.x, to2.y, to.x, to.y),
         }
-        let mut paint = Paint::color(Color::black());
-        paint.set_line_width(4.0);
+        let paint = Paint::color(Color::black()).with_line_width(4.0);
         self.canvas.stroke_path(&mut path, &paint);
 
         let mut path = Path::new();
@@ -455,15 +450,14 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 Color::rgb(0x40, 0xFF, 0xC0),
             ),
         );
-        let mut stroke_paint = Paint::color(Color::black());
-        stroke_paint.set_line_width(2.0);
+        let stroke_paint = Paint::color(Color::black()).with_line_width(2.0);
         self.canvas.stroke_path(&mut path, &stroke_paint);
 
-        let mut text_paint = Paint::color(Color::black());
-        text_paint.set_font(&[self.font]);
-        text_paint.set_font_size(24.0);
-        text_paint.set_text_align(Align::Left);
-        text_paint.set_text_baseline(Baseline::Middle);
+        let text_paint = Paint::color(Color::black())
+            .with_font(&[self.font])
+            .with_font_size(24.0)
+            .with_text_align(Align::Left)
+            .with_text_baseline(Baseline::Middle);
 
         let (x, y) = (xmin + 16.0, (ymax + ymin) / 2.0);
         let _ = self.canvas.fill_text(x, y, text.as_str(), &text_paint);
@@ -481,8 +475,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let mut path = Path::new();
         path.rect(x1 / zoom, y1 / zoom, (x2 - x1) / zoom, (y2 - y1) / zoom);
 
-        let mut paint = Paint::color(Color::rgbaf(0.0, 0.0, 0.0, 0.5));
-        paint.set_line_width(2.0);
+        let paint = Paint::color(Color::rgbaf(0.0, 0.0, 0.0, 0.5)).with_line_width(2.0);
 
         self.canvas.stroke_path(&mut path, &paint);
     }
@@ -507,15 +500,14 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             &Paint::color(Color::rgba(0xFF, 0xFF, 0xFF, 0xc0)),
         );
 
-        let mut stroke_paint = Paint::color(Color::rgba(0, 0, 0, 0x80));
-        stroke_paint.set_line_width(4.0);
+        let stroke_paint = Paint::color(Color::rgba(0, 0, 0, 0x80)).with_line_width(4.0);
         self.canvas.stroke_path(&mut path, &stroke_paint);
 
-        let mut text_paint = Paint::color(Color::black());
-        text_paint.set_font(&[self.font]);
-        text_paint.set_font_size(16.0);
-        text_paint.set_text_align(Align::Left);
-        text_paint.set_text_baseline(Baseline::Top);
+        let text_paint = Paint::color(Color::black())
+            .with_font(&[self.font])
+            .with_font_size(16.0)
+            .with_text_align(Align::Left)
+            .with_text_baseline(Baseline::Top);
 
         let (x, y) = (32.0 + self.canvas.width() / 2.0, 32.0);
         let w = self.canvas.width() / 2.0 - 64.0;
