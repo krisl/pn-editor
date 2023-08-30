@@ -85,17 +85,18 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         );
 
         let mut path = Path::new();
-        let size = self.canvas.width().min(self.canvas.height()) / 0x10 as f32;
+        let w = self.canvas.width();
+        let size = w.min(self.canvas.height()) / 0x10 as f32;
         let fill = 0.5;
         let fill_color = if simulated {
-            path.move_to(size / 2.0, size / 2.0);
-            path.line_to(size, size * 0.75);
-            path.line_to(size / 2.0, size);
+            path.move_to(w - size, size / 2.0);
+            path.line_to(w - size / 2.0, size * 0.75);
+            path.line_to(w - size, size);
             path.close();
             Color::rgbf(fill, fill, fill - 1.0 / 4.0)
         } else {
-            path.rect(size / 2.0, size / 2.0, size * 0.2, size / 2.0);
-            path.rect(size * 0.8, size / 2.0, size * 0.2, size / 2.0);
+            path.rect(w - size * 0.8, size / 2.0, -size * 0.2, size / 2.0);
+            path.rect(w - size / 2.0, size / 2.0, -size * 0.2, size / 2.0);
             Color::rgbf(fill, fill, fill + 1.0 / 4.0)
         };
         self.canvas.stroke_path(
@@ -105,6 +106,38 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 .with_line_join(LineJoin::Round),
         );
         self.canvas.fill_path(&mut path, &Paint::color(fill_color))
+    }
+
+    fn finish(&mut self) {
+        let font_size = 0x20 as f32;
+        let text_stroke = Paint::color(Color::black())
+            .with_font_size(font_size)
+            .with_text_baseline(Baseline::Top)
+            .with_line_width(1.0);
+        let text_fill = text_stroke.clone().with_color(Color::white());
+        let x = 0x10 as f32;
+        let mut y = 0x10 as f32;
+        let mut fill_text = |text| {
+            let _ = self.canvas.fill_text(x, y, text, &text_fill);
+            let _ = self.canvas.stroke_text(x, y, text, &text_stroke);
+            y += font_size;
+        };
+
+        fill_text("S: Save");
+        fill_text("O: Open");
+        fill_text("G: Snapping");
+        fill_text("E: Text editor");
+        fill_text("F: Search");
+        fill_text("N: New");
+        fill_text("P: Simulation mode");
+        fill_text("A: Add state");
+        fill_text("C: Copy");
+        fill_text("V: Paste");
+        fill_text("1: Default view mode");
+        fill_text("2: State view mode");
+        fill_text("3: Action view mode");
+
+        self.canvas.flush();
     }
 
     fn draw_place(
@@ -514,9 +547,5 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             )
             .max(1);
         }
-    }
-
-    fn finish(&mut self) {
-        self.canvas.flush();
     }
 }
