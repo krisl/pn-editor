@@ -12,10 +12,11 @@ use glutin::{
     surface::{SurfaceAttributesBuilder, WindowSurface},
 };
 use glutin_winit::DisplayBuilder;
+use input::Context;
 use pn_editor_core::Editor;
 use raw_window_handle::HasRawWindowHandle;
 use resource::resource;
-use winit::{event::ModifiersState, event_loop::EventLoop, window::WindowBuilder};
+use winit::{event_loop::EventLoop, window::WindowBuilder};
 
 use renderer::NetRenderer;
 
@@ -122,7 +123,7 @@ fn main() {
         context,
         surface,
         window,
-        ModifiersState::empty(),
+        Context::default(),
         NetRenderer::new(canvas, font),
     );
 }
