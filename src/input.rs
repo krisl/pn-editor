@@ -193,7 +193,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                             A => self.add_state(),
                             C => self.copy_selected(),
                             X => self.cut_selected(),
-                            V => self.paste(context.modifiers.shift()),
+                            V => self.paste(!context.modifiers.shift()),
                             Key1 => self.set_view_mode(ViewMode::Default),
                             Key2 => self.set_view_mode(ViewMode::State),
                             Key3 => self.set_view_mode(ViewMode::Actions),
