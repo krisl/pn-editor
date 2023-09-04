@@ -125,7 +125,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         fill_text("S: Save");
         fill_text("O: Open");
-        fill_text("G: Snapping");
+        fill_text("L: Snapping");
         fill_text("E: Text editor");
         fill_text("F: Search");
         fill_text("N: New");

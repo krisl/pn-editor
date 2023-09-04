@@ -185,7 +185,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                             NumpadAdd | Plus => self.start_nodes(),
                             S => self.save(context.modifiers.shift()),
                             O => self.load(!context.modifiers.shift(), false),
-                            G => self.toggle_snapping(),
+                            L => self.toggle_snapping(),
                             E => self.toggle_editor(),
                             F => self.start_search_mode(),
                             N => self.load_new(false),
