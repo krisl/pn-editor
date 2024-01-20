@@ -432,10 +432,13 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
     }
 
     fn draw_field(&mut self, text: &TextLine, text_cursor: usize) {
+        let w = self.canvas.width();
+        let h = self.canvas.height();
+
         let xmin = 32.0;
-        let xmax = self.canvas.width() - 32.0;
-        let ymin = 32.0;
-        let ymax = 64.0;
+        let xmax = w - 32.0;
+        let ymin = h - 64.0;
+        let ymax = h - 32.0;
 
         let mut path = Path::new();
         path.rounded_rect(xmin, ymin, xmax - xmin, ymax - ymin, 16.0);
