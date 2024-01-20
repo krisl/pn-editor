@@ -104,19 +104,19 @@ Multiple files are generated when saving and loaded when loading:
   - Descriptions use transition names as headers, so order doesn't matter
   - using the same name for different transitions will cause problems when reloading
 
-### Why so many file formats?
+### Why so many files?
 
-These are many different file formats. Why is not just one file created?
+**Why isn't everything put into a single file?**
 
-You might want to use some of these formats in other programs you write yourself. Maybe you don't care about specific aspects in these other programs.
+You might want to use some of these files in other programs you write yourself. Maybe you don't care about specific aspects in these other programs.
 
 You almost always care about the petri net structure itself, so you will probably include it.
 
-You almost always want to ignore the layout of the petri net when exporting it.
+You almost always want to ignore the layout of the petri net when exporting it, but it still needs to be used somewhere.
 
-The transition keys are probably pretty useful as well, but you might not need then, when you just use the story file.
+The transition keys are probably pretty useful as well, but you might not need them when you just use the story file.
 
-The place keys are not that useful in most cases, since you only want to know, what is possible and what isn't, but you might also want to use them in some cases.
+The place keys are not that useful in most cases, since you only want to know, what is possible and what isn't, but there might be cases where you still want to use them externally.
 
 You might want to ignore the more exact descriptions of the story, especially if you didn't use this feature in the editor anyways.
 
