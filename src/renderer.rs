@@ -78,7 +78,7 @@ impl<R: Renderer> NetRenderer<R> {
 }
 
 impl<R: Renderer> GraphRenderer for NetRenderer<R> {
-    fn draw_simulated(&mut self, simulated: bool) {
+    fn draw_simulated(&mut self, simulated: Option<usize>) {
         let bg = 1.0 / 4.0;
         let color = Color::rgbf(bg, bg, bg);
 
@@ -94,7 +94,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let w = self.canvas.width();
         let size = w.min(self.canvas.height()) / 0x10 as f32;
         let fill = 0.5;
-        let fill_color = if simulated {
+        let fill_color = if simulated.is_some() {
             path.move_to(w - size, size / 2.0);
             path.line_to(w - size / 2.0, size * 0.75);
             path.line_to(w - size, size);
@@ -111,7 +111,21 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 .with_line_width(size / 0x10 as f32)
                 .with_line_join(LineJoin::Round),
         );
-        self.canvas.fill_path(&mut path, &Paint::color(fill_color))
+        self.canvas.fill_path(&mut path, &Paint::color(fill_color));
+
+        if let Some(index) = simulated {
+            let font_size = 0x20 as f32;
+            let text_stroke = Paint::color(Color::black())
+                .with_font_size(font_size)
+                .with_text_baseline(Baseline::Top)
+                .with_line_width(1.0);
+            let text_fill = text_stroke.clone().with_color(Color::white());
+            let x = w - size * 0.75;
+            let y = size * 0.75;
+            let text = format!("{}", index + 1);
+            let _ = self.canvas.fill_text(x, y, &text, &text_fill);
+            let _ = self.canvas.stroke_text(x, y, &text, &text_stroke);
+        }
     }
 
     fn finish(&mut self) {
