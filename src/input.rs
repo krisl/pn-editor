@@ -199,6 +199,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                             Key1 => self.set_view_mode(ViewMode::Default),
                             Key2 => self.set_view_mode(ViewMode::State),
                             Key3 => self.set_view_mode(ViewMode::Actions),
+                            H => renderer.toggle_help(),
                             _ => (),
                         },
                         _ => (),

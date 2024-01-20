@@ -17,6 +17,7 @@ pub struct NetRenderer<R: Renderer> {
     pub font: FontId,
     pub canvas: Canvas<R>,
     flow: RenderFlow,
+    show_help: bool,
 }
 
 impl<R: Renderer> NetRenderer<R> {
@@ -27,11 +28,16 @@ impl<R: Renderer> NetRenderer<R> {
             text_width: 128.0,
             font,
             flow: RenderFlow::OmniDirectional,
+            show_help: true,
         }
     }
 
     pub fn set_flow(&mut self, flow: RenderFlow) {
         self.flow = flow;
+    }
+
+    pub fn toggle_help(&mut self) {
+        self.show_help = !self.show_help;
     }
 }
 
@@ -123,20 +129,25 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             y += font_size;
         };
 
-        fill_text("S: Save");
-        fill_text("O: Open");
-        fill_text("L: Snapping");
-        fill_text("E: Text editor");
-        fill_text("F: Search");
-        fill_text("N: New");
-        fill_text("P: Simulation mode");
-        fill_text("A: Add state");
-        fill_text("C: Copy");
-        fill_text("V: Paste");
-        fill_text("G: Create group");
-        fill_text("1: Default view mode");
-        fill_text("2: State view mode");
-        fill_text("3: Action view mode");
+        if self.show_help {
+            fill_text("S: Save");
+            fill_text("O: Open");
+            fill_text("L: Snapping");
+            fill_text("E: Text editor");
+            fill_text("F: Search");
+            fill_text("N: New");
+            fill_text("P: Simulation mode");
+            fill_text("A: Add state");
+            fill_text("C: Copy");
+            fill_text("V: Paste");
+            fill_text("G: Create group");
+            fill_text("1: Default view mode");
+            fill_text("2: State view mode");
+            fill_text("3: Action view mode");
+            fill_text("H: Hide help");
+        } else {
+            fill_text("H: Show help");
+        }
 
         self.canvas.flush();
     }
