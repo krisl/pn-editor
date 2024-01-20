@@ -133,6 +133,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         fill_text("A: Add state");
         fill_text("C: Copy");
         fill_text("V: Paste");
+        fill_text("G: Create group");
         fill_text("1: Default view mode");
         fill_text("2: State view mode");
         fill_text("3: Action view mode");

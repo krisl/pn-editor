@@ -70,6 +70,8 @@ In both cargo commands, when you don't have [pns](https://gitlab.com/porky11/pns
 * `Ctrl + X`: Cut selected
 * `Ctrl + E`: Toggle text edit; disabled by default; when only one transition is selected, its descriptions can be edited
 * `Ctrl + L`: Toggle snapping; enabled by default; view and nodes snap to a grid
+* `Ctrl + G`: Group selected nodes
+* `Alt + G`: Ungroup selected nodes
 * `Ctrl + Plus`: Increase token count of selected places
 * `Ctrl + 1`: Set view mode to default; see and edit everything
 * `Ctrl + 2`: Set view mode to state; see and edit only places

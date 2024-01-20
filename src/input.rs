@@ -176,6 +176,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                         code if context.modifiers.alt() => match code {
                             S => self.save_progress(context.modifiers.shift()),
                             O => self.load_progress(),
+                            G => self.ungroup_nodes(context.modifiers.shift()),
                             Key1 => renderer.set_flow(RenderFlow::OmniDirectional),
                             Key2 => renderer.set_flow(RenderFlow::Horizontal),
                             Key3 => renderer.set_flow(RenderFlow::Vertical),
@@ -194,6 +195,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                             C => self.copy_selected(),
                             X => self.cut_selected(),
                             V => self.paste(!context.modifiers.shift()),
+                            G => self.group_nodes(!context.modifiers.shift()),
                             Key1 => self.set_view_mode(ViewMode::Default),
                             Key2 => self.set_view_mode(ViewMode::State),
                             Key3 => self.set_view_mode(ViewMode::Actions),
