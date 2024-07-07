@@ -1,6 +1,6 @@
 use femtovg::{Align, Baseline, Canvas, Color, FontId, LineJoin, Paint, Path, Renderer};
 use ga2::Vector;
-use pn_editor_core::{ArrowKind, CallableState, Editor, Renderer as GraphRenderer};
+use pn_editor_core::{ArrowKind, CallableState, Editor, Renderer as GraphRenderer, ViewMode};
 use simple_femto_text_rendering::{render_text, CursorSettings};
 use text_editing::TextLine;
 use vector_space::InnerSpace;
@@ -128,39 +128,77 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         }
     }
 
-    fn finish(&mut self, _editor: &Editor) {
+    fn finish(&mut self, editor: &Editor) {
         let font_size = 0x20 as f32;
-        let text_stroke = Paint::color(Color::black())
+
+        let box_stroke = Paint::color(Color::black());
+        let box_fill = Paint::color(Color::rgb(0xC0, 0xC0, 0xC0));
+        let box_marked = Paint::color(Color::rgb(0x40, 0xC0, 0x40));
+
+        let button_fill = Paint::color(Color::black())
+            .with_font_size(font_size)
+            .with_text_baseline(Baseline::Top)
+            .with_text_align(Align::Center)
+            .with_line_width(1.0);
+
+        let text_stroke = Paint::color(Color::rgba(0, 0, 0, 0))
             .with_font_size(font_size)
             .with_text_baseline(Baseline::Top)
             .with_line_width(1.0);
         let text_fill = text_stroke.clone().with_color(Color::white());
+
         let x = 0x10 as f32;
         let mut y = 0x10 as f32;
-        let mut fill_text = |text| {
-            let _ = self.canvas.fill_text(x, y, text, &text_fill);
-            let _ = self.canvas.stroke_text(x, y, text, &text_stroke);
+        let mut fill_text = |button, text, marked| {
+            let box_fill = if marked { &box_marked } else { &box_fill };
+
+            let mut path = Path::new();
+            path.rounded_rect(x, y, font_size, font_size, 4.0);
+            self.canvas.fill_path(&mut path, box_fill);
+            self.canvas.stroke_path(&mut path, &box_stroke);
+
+            let _ = self
+                .canvas
+                .fill_text(x + font_size / 2.0, y, button, &button_fill);
+
+            let _ = self.canvas.fill_text(x + font_size, y, text, &text_fill);
+            let _ = self
+                .canvas
+                .stroke_text(x + font_size, y, text, &text_stroke);
+
             y += font_size;
         };
 
         if self.show_help {
-            fill_text("S: Save");
-            fill_text("O: Open");
-            fill_text("L: Snapping");
-            fill_text("E: Text editor");
-            fill_text("F: Search");
-            fill_text("N: New");
-            fill_text("P: Simulation mode");
-            fill_text("A: Add state");
-            fill_text("C: Copy");
-            fill_text("V: Paste");
-            fill_text("G: Create group");
-            fill_text("1: Default view mode");
-            fill_text("2: State view mode");
-            fill_text("3: Action view mode");
-            fill_text("H: Hide help");
+            fill_text("S", "Save", false);
+            fill_text("O", "Open", false);
+            fill_text("L", "Snapping", editor.snapping());
+            fill_text("E", "Text editor", editor.text_editor_shown());
+            fill_text("F", "Search", editor.search_mode());
+            fill_text("N", "New", false);
+            fill_text("P", "Simulation mode", editor.simulation_mode());
+            fill_text("A", "Add state", false);
+            fill_text("C", "Copy", false);
+            fill_text("V", "Paste", false);
+            fill_text("G", "Create group", false);
+            fill_text(
+                "1",
+                "Default view mode",
+                editor.view_mode() == ViewMode::Default,
+            );
+            fill_text(
+                "2",
+                "State view mode",
+                editor.view_mode() == ViewMode::State,
+            );
+            fill_text(
+                "3",
+                "Action view mode",
+                editor.view_mode() == ViewMode::Actions,
+            );
+            fill_text("H", "Hide help", true);
         } else {
-            fill_text("H: Show help");
+            fill_text("H", "Show help", false);
         }
 
         self.canvas.flush();
