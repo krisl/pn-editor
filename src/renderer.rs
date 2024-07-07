@@ -1,6 +1,6 @@
 use femtovg::{Align, Baseline, Canvas, Color, FontId, LineJoin, Paint, Path, Renderer};
 use ga2::Vector;
-use pn_editor_core::{ArrowKind, Renderer as GraphRenderer};
+use pn_editor_core::{ArrowKind, CallableState, Editor, Renderer as GraphRenderer};
 use simple_femto_text_rendering::{render_text, CursorSettings};
 use text_editing::TextLine;
 use vector_space::InnerSpace;
@@ -128,7 +128,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         }
     }
 
-    fn finish(&mut self) {
+    fn finish(&mut self, _editor: &Editor) {
         let font_size = 0x20 as f32;
         let text_stroke = Paint::color(Color::black())
             .with_font_size(font_size)
@@ -172,8 +172,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         radius: f32,
         zoom: f32,
         name: &TextLine,
-        text_cursor: usize,
-        show_cursor: bool,
+        cursor: Option<usize>,
         count: usize,
         marked: bool,
     ) {
@@ -215,15 +214,11 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             self.text_width / zoom,
             self.text_size / zoom,
             &text_paint,
-            if show_cursor {
-                Some(CursorSettings {
-                    width: 1.0 / zoom,
-                    index: name.string_index(text_cursor),
-                })
-            } else {
-                None
-            },
-            if show_cursor { None } else { Some(3) },
+            cursor.map(|cursor| CursorSettings {
+                width: 1.0 / zoom,
+                index: name.string_index(cursor),
+            }),
+            cursor.map(|_| 3),
             &mut self.canvas,
         );
     }
@@ -235,17 +230,15 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         height: f32,
         zoom: f32,
         name: &TextLine,
-        text_cursor: usize,
-        show_cursor: bool,
+        cursor: Option<usize>,
         marked: bool,
-        forward: bool,
-        backwards: bool,
+        callable: CallableState,
     ) {
         let x = x / zoom;
         let y = y / zoom;
 
         let mut path = Path::new();
-        let (start_color, end_color) = match (forward, backwards) {
+        let (start_color, end_color) = match (callable.forward, callable.backwards) {
             (true, true) => (Color::rgb(0x40, 0xC0, 0x40), Color::rgb(0x20, 0x60, 0x20)),
             (true, false) => (Color::rgb(0xC0, 0xC0, 0x20), Color::rgb(0x60, 0x40, 0x20)),
             (false, true) => (Color::rgb(0x80, 0x80, 0xC0), Color::rgb(0x20, 0x40, 0x60)),
@@ -289,15 +282,11 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             self.text_width / zoom,
             self.text_size / zoom,
             &text_paint,
-            if show_cursor {
-                Some(CursorSettings {
-                    width: 1.0 / zoom,
-                    index: name.string_index(text_cursor),
-                })
-            } else {
-                None
-            },
-            if show_cursor { None } else { Some(2) },
+            cursor.map(|cursor| CursorSettings {
+                width: 1.0 / zoom,
+                index: name.string_index(cursor),
+            }),
+            cursor.map(|_| 3),
             &mut self.canvas,
         );
     }
