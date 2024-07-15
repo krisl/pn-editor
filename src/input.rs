@@ -57,7 +57,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                 delta: winit::event::MouseScrollDelta::LineDelta(_, roll),
                 ..
             } => self.zoom(
-                2.0f32.powf(roll / -0x10 as f32),
+                (roll / -0x10 as f32).exp2(),
                 !context.modifiers.shift(),
                 context.modifiers.ctrl(),
             ),
