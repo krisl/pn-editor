@@ -582,14 +582,10 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 w,
                 self.text_size,
                 &text_paint,
-                if text_line == i {
-                    Some(CursorSettings {
-                        width: 1.0,
-                        index: line.string_index(text_cursor),
-                    })
-                } else {
-                    None
-                },
+                (text_line == i).then(|| CursorSettings {
+                    width: 1.0,
+                    index: line.string_index(text_cursor),
+                }),
                 Some(line_count - current_line),
                 &mut self.canvas,
             )
