@@ -101,8 +101,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             path.close();
             Color::rgbf(fill, fill, fill - 1.0 / 4.0)
         } else {
-            path.rect(w - size * 0.8, size / 2.0, -size * 0.2, size / 2.0);
-            path.rect(w - size / 2.0, size / 2.0, -size * 0.2, size / 2.0);
+            path.rect(size.mul_add(-0.8, w), size / 2.0, -size * 0.2, size / 2.0);
+            path.rect(size.mul_add(-0.5, w), size / 2.0, -size * 0.2, size / 2.0);
             Color::rgbf(fill, fill, fill + 1.0 / 4.0)
         };
         self.canvas.stroke_path(
@@ -120,7 +120,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 .with_text_baseline(Baseline::Top)
                 .with_line_width(1.0);
             let text_fill = text_stroke.clone().with_color(Color::white());
-            let x = w - size * 0.75;
+            let x = size.mul_add(0.75, w);
             let y = size * 0.75;
             let text = format!("{}", index + 1);
             let _ = self.canvas.fill_text(x, y, &text, &text_fill);
@@ -410,7 +410,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         use RenderFlow::*;
         let (toffset, tdirection) = match self.flow {
             OmniDirectional => {
-                if dv.x.abs() * zoom2 + height > dv.y.abs() * zoom2 + width {
+                if dv.x.abs().mul_add(zoom2, height) > dv.y.abs().mul_add(zoom2, width) {
                     let y = dv.y / (dv.x.abs() + (height - width) / zoom2);
                     (
                         Vector::new(if dv.x > 0.0 { width } else { -width }, y * height) / zoom2,
@@ -578,7 +578,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             current_line += render_text(
                 line.as_str(),
                 x,
-                y + self.text_size * current_line as f32,
+                self.text_size.mul_add(current_line as f32, y),
                 w,
                 self.text_size,
                 &text_paint,
