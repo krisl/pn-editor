@@ -50,7 +50,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
             }
 
             WindowEvent::CursorMoved { position, .. } => {
-                self.set_cursor(position.x as f32, position.y as f32)
+                self.set_cursor(position.x as f32, position.y as f32);
             }
 
             WindowEvent::MouseWheel {
@@ -72,13 +72,13 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                 match state {
                     Pressed => {
                         if context.modifiers.alt() {
-                            self.fire_node(primary)
+                            self.fire_node(primary);
                         } else {
                             self.grab(
                                 primary,
                                 !context.modifiers.shift(),
                                 context.modifiers.ctrl(),
-                            )
+                            );
                         }
                     }
                     Released => self.release(
@@ -113,9 +113,9 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                     }
                 } else if phase == TouchPhase::Started {
                     if context.modifiers.alt() {
-                        self.fire_node(true)
+                        self.fire_node(true);
                     } else {
-                        self.grab(true, !context.modifiers.shift(), context.modifiers.ctrl())
+                        self.grab(true, !context.modifiers.shift(), context.modifiers.ctrl());
                     }
                     context.cursor = location;
                     self.set_cursor(location.x, location.y);
@@ -146,7 +146,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
             }
             WindowEvent::ReceivedCharacter(c) => {
                 if !context.modifiers.alt() {
-                    self.text_input(*c, context.modifiers.ctrl())
+                    self.text_input(*c, context.modifiers.ctrl());
                 }
             }
             WindowEvent::KeyboardInput {
