@@ -1,7 +1,7 @@
 mod input;
 mod renderer;
 
-use std::num::NonZeroU32;
+use std::{num::NonZeroU32, process::ExitCode};
 
 use femtovg::{renderer::OpenGl, Canvas};
 use glutin::{
@@ -20,7 +20,7 @@ use winit::{event_loop::EventLoop, window::WindowBuilder};
 
 use renderer::NetRenderer;
 
-fn main() {
+fn main() -> ExitCode {
     let w = 16 * 80;
     let h = 9 * 80;
     let mut args = std::env::args();
@@ -28,7 +28,11 @@ fn main() {
 
     let mut editor = Editor::new(w as f32, h as f32, Default::default());
     if let Some(arg) = args.next() {
-        let _ = editor.load_net(std::fs::canonicalize(arg).expect("Invalid project path"));
+        let Ok(path) = std::fs::canonicalize(arg) else {
+            eprintln!("Invalid project path");
+            return ExitCode::FAILURE;
+        };
+        let _ = editor.load_net(path);
     }
 
     let event_loop = EventLoop::new();
@@ -126,4 +130,6 @@ fn main() {
         Context::default(),
         NetRenderer::new(canvas, font),
     );
+
+    ExitCode::SUCCESS
 }
