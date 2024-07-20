@@ -55,11 +55,11 @@ fn main() {
                             accum
                         }
                     })
-                    .unwrap()
+                    .expect("Display configuragion error")
             })
-            .unwrap();
+            .expect("Display build error");
 
-        let window = window.unwrap();
+        let window = window.expect("Window configuration error");
 
         let raw_window_handle = Some(window.raw_window_handle());
 
@@ -83,22 +83,22 @@ fn main() {
         let raw_window_handle = window.raw_window_handle();
         let attrs = SurfaceAttributesBuilder::<WindowSurface>::new().build(
             raw_window_handle,
-            NonZeroU32::new(width).unwrap(),
-            NonZeroU32::new(height).unwrap(),
+            NonZeroU32::new(width).expect("Width shouldn't be zero"),
+            NonZeroU32::new(height).expect("Height shouldn't be zero"),
         );
 
         let surface = unsafe {
             gl_config
                 .display()
                 .create_window_surface(&gl_config, &attrs)
-                .unwrap()
+                .expect("Surface configuration error")
         };
 
         let gl_context = not_current_gl_context
             .take()
-            .unwrap()
+            .expect("No context available")
             .make_current(&surface)
-            .unwrap();
+            .expect("Context configuration error");
 
         let renderer = unsafe {
             OpenGl::new_from_function_cstr(|s| gl_display.get_proc_address(s) as *const _)
