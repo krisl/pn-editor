@@ -13,7 +13,7 @@ use glutin::{
 };
 use glutin_winit::DisplayBuilder;
 use input::Context;
-use pn_editor_core::Editor;
+use pn_editor_core::{Editor, NodeSettings};
 use raw_window_handle::HasRawWindowHandle;
 use resource::resource;
 use winit::{event_loop::EventLoop, window::WindowBuilder};
@@ -26,7 +26,7 @@ fn main() -> ExitCode {
     let mut args = std::env::args();
     args.next();
 
-    let mut editor = Editor::new(w as f32, h as f32, Default::default());
+    let mut editor = Editor::new(w as f32, h as f32, NodeSettings::default());
     if let Some(arg) = args.next() {
         let Ok(path) = std::fs::canonicalize(arg) else {
             eprintln!("Invalid project path");
