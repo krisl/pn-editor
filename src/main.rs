@@ -104,10 +104,9 @@ fn main() -> ExitCode {
             .make_current(&surface)
             .expect("Context configuration error");
 
-        let renderer = unsafe {
-            OpenGl::new_from_function_cstr(|s| gl_display.get_proc_address(s) as *const _)
-        }
-        .expect("Cannot create renderer");
+        let renderer =
+            unsafe { OpenGl::new_from_function_cstr(|s| gl_display.get_proc_address(s).cast()) }
+                .expect("Cannot create renderer");
 
         (renderer, window, gl_context, surface)
     };
