@@ -79,7 +79,7 @@ fn main() -> ExitCode {
                 .unwrap_or_else(|_| {
                     gl_display
                         .create_context(&gl_config, &fallback_context_attributes)
-                        .expect("failed to create context")
+                        .expect("Failed to create context")
                 })
         });
 
