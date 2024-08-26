@@ -145,7 +145,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                 }
             }
             WindowEvent::ReceivedCharacter(c) => {
-                if !context.modifiers.alt() {
+                if !context.modifiers.ctrl() && !context.modifiers.alt() {
                     self.text_input(*c, context.modifiers.ctrl());
                 }
             }
