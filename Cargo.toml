@@ -9,8 +9,8 @@ repository = "https://gitlab.com/porky11/pn-editor"
 readme = "README.md"
 
 [dependencies]
-pns = "0.15.1"
-pn-editor-core = "0.12.0"
+pns = "0.16.0"
+pn-editor-core = "0.12.1"
 femtovg = "0.6.0"
 simple-femto-text-rendering = "0.2.0"
 gapp = "0.1.0"
