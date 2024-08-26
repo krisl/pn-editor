@@ -28,7 +28,7 @@ impl<R: Renderer> NetRenderer<R> {
             text_width: 128.0,
             font,
             flow: RenderFlow::OmniDirectional,
-            show_help: true,
+            show_help: false,
         }
     }
 
