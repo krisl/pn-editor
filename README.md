@@ -80,6 +80,8 @@ In both cargo commands, when you don't have [pns](https://gitlab.com/porky11/pns
 * `Alt + 2`: Set render flow to horizontal; arrows are normally drawn horizantally from left to right
 * `Alt + 3`: Set render flow to vertical; arrows are normally drawn vertically from top to bottom
 
+Most of these commands have a variant, which works slightly different when pressing `Shift`.
+
 ## Saving and loading
 
 First you need to specify the directory where you want to save your project to.
