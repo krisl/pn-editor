@@ -644,7 +644,7 @@ version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "330c60081dcc4c72131f8eb70510f1ac07223e5d4163db481a04a0befcffa412"
 dependencies = [
- "libloading 0.8.0",
+ "libloading",
 ]
 
 [[package]]
@@ -716,6 +716,12 @@ dependencies = [
  "event-listener",
  "pin-project-lite",
 ]
+
+[[package]]
+name = "event-simulation"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00204ecf5b14c29858cb92cc5ea944b79397ef8fcd2a0f4876b947ed97adfd48"
 
 [[package]]
 name = "fastrand"
@@ -958,7 +964,7 @@ dependencies = [
  "glutin_egl_sys",
  "glutin_glx_sys",
  "glutin_wgl_sys",
- "libloading 0.7.4",
+ "libloading",
  "objc2",
  "once_cell",
  "raw-window-handle 0.5.2",
@@ -1140,16 +1146,6 @@ checksum = "b67380fd3b2fbe7527a606e18729d21c6f3951633d0500574c4dc22d2d638b9f"
 dependencies = [
  "cfg-if 1.0.0",
  "winapi 0.3.9",
-]
-
-[[package]]
-name = "libloading"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d580318f95776505201b28cf98eb1fa5e4be3b689633ba6a3e6cd880ff22d8cb"
-dependencies = [
- "cfg-if 1.0.0",
- "windows-sys 0.48.0",
 ]
 
 [[package]]
@@ -1619,11 +1615,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b2a4787296e9989611394c33f193f676704af1686e70b8f8033ab5ba9a35a94"
 
 [[package]]
-name = "petri-nets"
+name = "petri-net-simulation"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7dde5f38660701ad8287c074c9d9d2959a8784888a9ab7a1f2e3030be3d59c8f"
+checksum = "241d6f0ea1d835c4ef4076a2740b008155d9536f773466ec1cb66174ed3ae841"
 dependencies = [
+ "event-simulation",
  "pns",
 ]
 
@@ -1679,16 +1676,17 @@ dependencies = [
 
 [[package]]
 name = "pn-editor-core"
-version = "0.12.1"
+version = "0.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b554f0919ada91165d30d8752c6da910ba914dac1e7e42a86167ca939eac2b1"
+checksum = "1244bcafd3733dc348d766eac32cb68783f40829684e5eb9370187cffe600bb6"
 dependencies = [
  "copypasta",
  "dialog",
+ "event-simulation",
  "gapp",
  "header-parsing",
  "nalgebra",
- "petri-nets",
+ "petri-net-simulation",
  "pns",
  "replace_with",
  "rfd",
@@ -1698,9 +1696,9 @@ dependencies = [
 
 [[package]]
 name = "pns"
-version = "0.16.0"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fef2c542ea4dfe96781f961e7b780500a1d20c5d93fdde1a9e90ab9530eac210"
+checksum = "07f7c56444e4f00657e3f013c9dfa119b3e2e1a0bc63d5eb098cc8735b90240b"
 dependencies = [
  "data-stream",
 ]
