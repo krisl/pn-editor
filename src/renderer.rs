@@ -91,8 +91,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         );
 
         let mut path = Path::new();
-        let w = self.canvas.width();
-        let size = w.min(self.canvas.height()) / 0x10 as f32;
+        let w = self.canvas.width() as f32;
+        let size = w.min(self.canvas.height() as f32) / 0x10 as f32;
         let fill = 0.5;
         let fill_color = if simulated.is_some() {
             path.move_to(w - size, size / 2.0);
@@ -484,8 +484,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
     }
 
     fn draw_field(&mut self, text: &TextLine, text_cursor: usize) {
-        let w = self.canvas.width();
-        let h = self.canvas.height();
+        let w = self.canvas.width() as f32;
+        let h = self.canvas.height() as f32;
 
         let xmin = 32.0;
         let xmax = w - 32.0;
@@ -544,13 +544,9 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         text_offset: usize,
     ) {
         let mut path = Path::new();
-        path.rounded_rect(
-            16.0 + self.canvas.width() / 2.0,
-            8.0,
-            self.canvas.width() / 2.0 - 32.0,
-            self.canvas.height() - 32.0,
-            32.0,
-        );
+        let w = self.canvas.width() as f32;
+        let h = self.canvas.height() as f32;
+        path.rounded_rect(16.0 + w / 2.0, 8.0, w / 2.0 - 32.0, h - 32.0, 32.0);
         self.canvas.fill_path(
             &mut path,
             &Paint::color(Color::rgba(0xFF, 0xFF, 0xFF, 0xc0)),
@@ -565,10 +561,12 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             .with_text_align(Align::Left)
             .with_text_baseline(Baseline::Top);
 
-        let (x, y) = (32.0 + self.canvas.width() / 2.0, 32.0);
-        let w = self.canvas.width() / 2.0 - 64.0;
+        let w = self.canvas.width() as f32;
+        let (x, y) = (32.0 + w / 2.0, 32.0);
+        let w = w / 2.0 - 64.0;
 
-        let line_count = ((self.canvas.height() / self.text_size * 4.0) as usize).saturating_sub(5);
+        let line_count =
+            ((self.canvas.height() as f32 / self.text_size * 4.0) as usize).saturating_sub(5);
 
         let mut current_line = 0;
         for (i, line) in text[text_offset..].iter().enumerate() {
