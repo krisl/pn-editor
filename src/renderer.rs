@@ -82,13 +82,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let bg = 1.0 / 4.0;
         let color = Color::rgbf(bg, bg, bg);
 
-        self.canvas.clear_rect(
-            0,
-            0,
-            self.canvas.width() as u32,
-            self.canvas.height() as u32,
-            color,
-        );
+        self.canvas
+            .clear_rect(0, 0, self.canvas.width(), self.canvas.height(), color);
 
         let mut path = Path::new();
         let w = self.canvas.width() as f32;
