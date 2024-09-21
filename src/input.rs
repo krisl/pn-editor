@@ -4,6 +4,7 @@ use femtovg::Renderer;
 use ga2::Vector;
 use gapp_winit::WindowInput;
 use pn_editor_core::{Editor, ViewMode};
+use text_editing::Direction;
 use vector_space::distance;
 use winit::event::{
     ElementState, KeyboardInput, ModifiersState, MouseButton, Touch, TouchPhase, VirtualKeyCode,
@@ -163,8 +164,12 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                     match keycode {
                         Escape => self.escape(),
                         Return => self.finish(!context.modifiers.shift(), context.modifiers.ctrl()),
-                        Left => self.move_text_cursor(false, context.modifiers.ctrl()),
-                        Right => self.move_text_cursor(true, context.modifiers.ctrl()),
+                        Left => {
+                            self.move_text_cursor(Direction::Backward, context.modifiers.ctrl())
+                        }
+                        Right => {
+                            self.move_text_cursor(Direction::Forward, context.modifiers.ctrl())
+                        }
                         Up => self.move_line(false),
                         Down => self.move_line(true),
                         PageUp => self.move_page(false),

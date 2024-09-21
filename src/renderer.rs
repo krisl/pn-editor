@@ -271,7 +271,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let y = y / zoom;
 
         let mut path = Path::new();
-        let (start_color, end_color) = match (callable.forward, callable.backwards) {
+        let (start_color, end_color) = match (callable.forward, callable.backward) {
             (true, true) => (Color::rgb(0x40, 0xC0, 0x40), Color::rgb(0x20, 0x60, 0x20)),
             (true, false) => (Color::rgb(0xC0, 0xC0, 0x20), Color::rgb(0x60, 0x40, 0x20)),
             (false, true) => (Color::rgb(0x80, 0x80, 0xC0), Color::rgb(0x20, 0x40, 0x60)),
