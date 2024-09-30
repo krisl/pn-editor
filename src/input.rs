@@ -147,26 +147,33 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
 
                 let dis = distance(location, context.cursor);
 
-                if dis != 0.0 {
-                    if let Some(zoomer) = context.touch.zoomer {
-                        if zoomer == id {
-                            self.zoom(
-                                context.touch.distance / dis,
-                                !context.modifiers.shift(),
-                                context.modifiers.ctrl(),
-                            );
-                            context.touch.distance = dis;
+                if dis == 0.0 {
+                    return;
+                }
 
-                            if phase == TouchPhase::Ended {
-                                context.touch.zoomer = None;
-                            }
-                        }
-                    } else if phase == TouchPhase::Started {
+                let Some(zoomer) = context.touch.zoomer else {
+                    if phase == TouchPhase::Started {
                         context.touch.distance = dis;
                         context.touch.zoomer = Some(id);
                     }
+
+                    return;
+                };
+
+                if zoomer == id {
+                    self.zoom(
+                        context.touch.distance / dis,
+                        !context.modifiers.shift(),
+                        context.modifiers.ctrl(),
+                    );
+                    context.touch.distance = dis;
+
+                    if phase == TouchPhase::Ended {
+                        context.touch.zoomer = None;
+                    }
                 }
             }
+
             WindowEvent::ReceivedCharacter(c) => {
                 if !context.modifiers.ctrl() && !context.modifiers.alt() {
                     self.text_input(*c, context.modifiers.ctrl());
