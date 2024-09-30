@@ -3,7 +3,9 @@ use crate::renderer::{NetRenderer, RenderFlow};
 use femtovg::Renderer;
 use ga2::Vector;
 use gapp_winit::WindowInput;
-use pn_editor_core::{Editor, ViewMode};
+use pn_editor_core::{
+    ActionButton, CursorBoundary, Editor, FireDirection, LineDirection, LineScope, ViewMode,
+};
 use text_editing::Direction;
 use vector_space::distance;
 use winit::{
@@ -77,17 +79,29 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                 match state {
                     Pressed => {
                         if context.modifiers.alt() {
-                            self.fire_node(primary);
+                            self.fire_node(if primary {
+                                FireDirection::Forward
+                            } else {
+                                FireDirection::Backward
+                            });
                         } else {
                             self.grab(
-                                primary,
+                                if primary {
+                                    ActionButton::Move
+                                } else {
+                                    ActionButton::Special
+                                },
                                 !context.modifiers.shift(),
                                 context.modifiers.ctrl(),
                             );
                         }
                     }
                     Released => self.release(
-                        primary,
+                        if primary {
+                            ActionButton::Move
+                        } else {
+                            ActionButton::Special
+                        },
                         context.modifiers.ctrl(),
                         !context.modifiers.shift(),
                         !context.modifiers.alt(),
@@ -108,7 +122,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
 
                         if phase == TouchPhase::Ended {
                             self.release(
-                                true,
+                                ActionButton::Move,
                                 context.modifiers.ctrl(),
                                 !context.modifiers.shift(),
                                 !context.modifiers.alt(),
@@ -118,9 +132,13 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                     }
                 } else if phase == TouchPhase::Started {
                     if context.modifiers.alt() {
-                        self.fire_node(true);
+                        self.fire_node(FireDirection::Forward);
                     } else {
-                        self.grab(true, !context.modifiers.shift(), context.modifiers.ctrl());
+                        self.grab(
+                            ActionButton::Move,
+                            !context.modifiers.shift(),
+                            context.modifiers.ctrl(),
+                        );
                     }
                     context.cursor = location;
                     self.set_cursor(location.x, location.y);
@@ -174,12 +192,26 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                         Right => {
                             self.move_text_cursor(Direction::Forward, context.modifiers.ctrl())
                         }
-                        Up => self.move_line(false),
-                        Down => self.move_line(true),
-                        PageUp => self.move_page(false),
-                        PageDown => self.move_page(true),
-                        Home => self.move_text_cursor_border(false, context.modifiers.ctrl()),
-                        End => self.move_text_cursor_border(true, context.modifiers.ctrl()),
+                        Up => self.move_line(LineDirection::Up),
+                        Down => self.move_line(LineDirection::Down),
+                        PageUp => self.move_page(LineDirection::Up),
+                        PageDown => self.move_page(LineDirection::Down),
+                        Home => self.move_text_cursor_border(
+                            CursorBoundary::Start,
+                            if context.modifiers.ctrl() {
+                                LineScope::AllLines
+                            } else {
+                                LineScope::CurrentLine
+                            },
+                        ),
+                        End => self.move_text_cursor_border(
+                            CursorBoundary::End,
+                            if context.modifiers.ctrl() {
+                                LineScope::AllLines
+                            } else {
+                                LineScope::CurrentLine
+                            },
+                        ),
                         Tab => self.cycle(context.modifiers.ctrl()),
                         Delete if context.modifiers.alt() => self.remove_nodes(),
                         code if context.modifiers.alt() => match code {

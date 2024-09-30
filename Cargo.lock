@@ -1649,9 +1649,9 @@ dependencies = [
 
 [[package]]
 name = "pn-editor-core"
-version = "0.13.0"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7e02e40a1488ebbd6e3721d1f48ce2e5eefab3670886753ac8d9766bd576a38"
+checksum = "2fe43003cb62c6a563adbbf1b5ffa55be401df471e7b262ba91eab234114139c"
 dependencies = [
  "copypasta",
  "dialog",
