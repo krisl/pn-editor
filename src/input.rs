@@ -181,70 +181,68 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                     },
                 ..
             } => {
+                if *state != ElementState::Pressed {
+                    return;
+                }
+
                 use VirtualKeyCode::*;
-                if *state == ElementState::Pressed {
-                    match keycode {
-                        Escape => self.escape(),
-                        Return => self.finish(!context.modifiers.shift(), context.modifiers.ctrl()),
-                        Left => {
-                            self.move_text_cursor(Direction::Backward, context.modifiers.ctrl())
-                        }
-                        Right => {
-                            self.move_text_cursor(Direction::Forward, context.modifiers.ctrl())
-                        }
-                        Up => self.move_line(LineDirection::Up),
-                        Down => self.move_line(LineDirection::Down),
-                        PageUp => self.move_page(LineDirection::Up),
-                        PageDown => self.move_page(LineDirection::Down),
-                        Home => self.move_text_cursor_border(
-                            CursorBoundary::Start,
-                            if context.modifiers.ctrl() {
-                                LineScope::AllLines
-                            } else {
-                                LineScope::CurrentLine
-                            },
-                        ),
-                        End => self.move_text_cursor_border(
-                            CursorBoundary::End,
-                            if context.modifiers.ctrl() {
-                                LineScope::AllLines
-                            } else {
-                                LineScope::CurrentLine
-                            },
-                        ),
-                        Tab => self.cycle(context.modifiers.ctrl()),
-                        Delete if context.modifiers.alt() => self.remove_nodes(),
-                        code if context.modifiers.alt() => match code {
-                            S => self.save_progress(context.modifiers.shift()),
-                            O => self.load_progress(),
-                            G => self.ungroup_nodes(context.modifiers.shift()),
-                            Key1 => renderer.set_flow(RenderFlow::OmniDirectional),
-                            Key2 => renderer.set_flow(RenderFlow::Horizontal),
-                            Key3 => renderer.set_flow(RenderFlow::Vertical),
-                            _ => (),
+                match keycode {
+                    Escape => self.escape(),
+                    Return => self.finish(!context.modifiers.shift(), context.modifiers.ctrl()),
+                    Left => self.move_text_cursor(Direction::Backward, context.modifiers.ctrl()),
+                    Right => self.move_text_cursor(Direction::Forward, context.modifiers.ctrl()),
+                    Up => self.move_line(LineDirection::Up),
+                    Down => self.move_line(LineDirection::Down),
+                    PageUp => self.move_page(LineDirection::Up),
+                    PageDown => self.move_page(LineDirection::Down),
+                    Home => self.move_text_cursor_border(
+                        CursorBoundary::Start,
+                        if context.modifiers.ctrl() {
+                            LineScope::AllLines
+                        } else {
+                            LineScope::CurrentLine
                         },
-                        code if context.modifiers.ctrl() => match code {
-                            NumpadAdd | Plus => self.start_nodes(),
-                            S => self.save(context.modifiers.shift()),
-                            O => self.load(!context.modifiers.shift(), false),
-                            L => self.toggle_snapping(),
-                            E => self.toggle_editor(),
-                            F => self.start_search_mode(),
-                            N => self.load_new(false),
-                            P => self.switch_mode(false),
-                            A => self.add_state(),
-                            C => self.copy_selected(),
-                            X => self.cut_selected(),
-                            V => self.paste(!context.modifiers.shift()),
-                            G => self.group_nodes(!context.modifiers.shift()),
-                            Key1 => self.set_view_mode(ViewMode::Default),
-                            Key2 => self.set_view_mode(ViewMode::State),
-                            Key3 => self.set_view_mode(ViewMode::Actions),
-                            H => renderer.toggle_help(),
-                            _ => (),
+                    ),
+                    End => self.move_text_cursor_border(
+                        CursorBoundary::End,
+                        if context.modifiers.ctrl() {
+                            LineScope::AllLines
+                        } else {
+                            LineScope::CurrentLine
                         },
+                    ),
+                    Tab => self.cycle(context.modifiers.ctrl()),
+                    Delete if context.modifiers.alt() => self.remove_nodes(),
+                    code if context.modifiers.alt() => match code {
+                        S => self.save_progress(context.modifiers.shift()),
+                        O => self.load_progress(),
+                        G => self.ungroup_nodes(context.modifiers.shift()),
+                        Key1 => renderer.set_flow(RenderFlow::OmniDirectional),
+                        Key2 => renderer.set_flow(RenderFlow::Horizontal),
+                        Key3 => renderer.set_flow(RenderFlow::Vertical),
                         _ => (),
-                    }
+                    },
+                    code if context.modifiers.ctrl() => match code {
+                        NumpadAdd | Plus => self.start_nodes(),
+                        S => self.save(context.modifiers.shift()),
+                        O => self.load(!context.modifiers.shift(), false),
+                        L => self.toggle_snapping(),
+                        E => self.toggle_editor(),
+                        F => self.start_search_mode(),
+                        N => self.load_new(false),
+                        P => self.switch_mode(false),
+                        A => self.add_state(),
+                        C => self.copy_selected(),
+                        X => self.cut_selected(),
+                        V => self.paste(!context.modifiers.shift()),
+                        G => self.group_nodes(!context.modifiers.shift()),
+                        Key1 => self.set_view_mode(ViewMode::Default),
+                        Key2 => self.set_view_mode(ViewMode::State),
+                        Key3 => self.set_view_mode(ViewMode::Actions),
+                        H => renderer.toggle_help(),
+                        _ => (),
+                    },
+                    _ => (),
                 }
             }
             WindowEvent::CloseRequested => {
