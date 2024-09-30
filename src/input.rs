@@ -6,9 +6,12 @@ use gapp_winit::WindowInput;
 use pn_editor_core::{Editor, ViewMode};
 use text_editing::Direction;
 use vector_space::distance;
-use winit::event::{
-    ElementState, KeyboardInput, ModifiersState, MouseButton, Touch, TouchPhase, VirtualKeyCode,
-    WindowEvent,
+use winit::{
+    event::{
+        ElementState, KeyboardInput, ModifiersState, MouseButton, Touch, TouchPhase,
+        VirtualKeyCode, WindowEvent,
+    },
+    event_loop::ControlFlow,
 };
 
 #[derive(Default)]
@@ -38,9 +41,10 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
     fn input(
         &mut self,
         event: &WindowEvent<'_>,
+        control_flow: &mut ControlFlow,
         context: &mut Context,
         renderer: &mut NetRenderer<R>,
-    ) -> bool {
+    ) {
         match event {
             &WindowEvent::ModifiersChanged(modifiers) => context.modifiers = modifiers,
 
@@ -67,7 +71,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                 let primary = match button {
                     Left => true,
                     Right => false,
-                    _ => return false,
+                    _ => return,
                 };
                 use ElementState::*;
                 match state {
@@ -213,11 +217,10 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
             }
             WindowEvent::CloseRequested => {
                 if self.ensure_saved(false) {
-                    return true;
+                    *control_flow = ControlFlow::Exit;
                 }
             }
             _ => (),
         }
-        false
     }
 }

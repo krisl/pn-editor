@@ -14,7 +14,7 @@ pn-editor-core = "0.13.0"
 femtovg = "0.9.2"
 simple-femto-text-rendering = "0.3.0"
 gapp = "0.1.0"
-gapp-winit = "0.7.0"
+gapp-winit = "0.8.0"
 winit = { version = "0.28.1", default-features = false }
 glutin = "0.30.3"
 glutin-winit = "0.3.0"
