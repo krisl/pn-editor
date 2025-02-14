@@ -85,15 +85,12 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                                 FireDirection::Backward
                             });
                         } else {
-                            self.grab(
-                                if primary {
-                                    ActionButton::Move
-                                } else {
-                                    ActionButton::Special
-                                },
-                                !context.modifiers.shift(),
-                                context.modifiers.ctrl(),
-                            );
+                            let button = if primary {
+                                ActionButton::Move
+                            } else {
+                                ActionButton::Special
+                            };
+                            self.grab(button, !context.modifiers.shift(), context.modifiers.ctrl());
                         }
                     }
                     Released => self.release(
