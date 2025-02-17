@@ -1,5 +1,6 @@
 use crate::renderer::{NetRenderer, RenderFlow};
 
+use bool_utils::BoolUtils;
 use femtovg::Renderer;
 use ga2::Vector;
 use gapp_winit::WindowInput;
@@ -79,26 +80,16 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                 match state {
                     Pressed => {
                         if context.modifiers.alt() {
-                            self.fire_node(if primary {
-                                FireDirection::Forward
-                            } else {
-                                FireDirection::Backward
-                            });
+                            let dir =
+                                primary.select(FireDirection::Forward, FireDirection::Backward);
+                            self.fire_node(dir);
                         } else {
-                            let button = if primary {
-                                ActionButton::Move
-                            } else {
-                                ActionButton::Special
-                            };
+                            let button = primary.select(ActionButton::Move, ActionButton::Special);
                             self.grab(button, !context.modifiers.shift(), context.modifiers.ctrl());
                         }
                     }
                     Released => self.release(
-                        if primary {
-                            ActionButton::Move
-                        } else {
-                            ActionButton::Special
-                        },
+                        primary.select(ActionButton::Move, ActionButton::Special),
                         context.modifiers.ctrl(),
                         !context.modifiers.shift(),
                         !context.modifiers.alt(),

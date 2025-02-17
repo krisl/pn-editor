@@ -292,6 +292,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "bool-utils"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d35911d56c7305c02d928bb2fbe3f12a474a9d88a6e225d4132c3fcc17039b67"
+
+[[package]]
 name = "bumpalo"
 version = "3.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1630,6 +1636,7 @@ checksum = "d231b230927b5e4ad203db57bbcbee2802f6bce620b1e4a9024a07d94e2907ec"
 name = "pn-editor"
 version = "0.10.0"
 dependencies = [
+ "bool-utils",
  "femtovg",
  "ga2",
  "gapp",

@@ -1,3 +1,4 @@
+use bool_utils::BoolUtils;
 use femtovg::{Align, Baseline, Canvas, Color, FontId, LineJoin, Paint, Path, Renderer};
 use ga2::Vector;
 use pn_editor_core::{ArrowKind, CallableState, Editor, Renderer as GraphRenderer, ViewMode};
@@ -37,7 +38,7 @@ impl<R: Renderer> NetRenderer<R> {
     }
 
     pub fn toggle_help(&mut self) {
-        self.show_help = !self.show_help;
+        self.show_help.toggle();
     }
 }
 
