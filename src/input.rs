@@ -192,19 +192,17 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                     PageDown => self.move_page(LineDirection::Down),
                     Home => self.move_text_cursor_border(
                         CursorBoundary::Start,
-                        if context.modifiers.ctrl() {
-                            LineScope::AllLines
-                        } else {
-                            LineScope::CurrentLine
-                        },
+                        context
+                            .modifiers
+                            .ctrl()
+                            .select(LineScope::AllLines, LineScope::CurrentLine),
                     ),
                     End => self.move_text_cursor_border(
                         CursorBoundary::End,
-                        if context.modifiers.ctrl() {
-                            LineScope::AllLines
-                        } else {
-                            LineScope::CurrentLine
-                        },
+                        context
+                            .modifiers
+                            .ctrl()
+                            .select(LineScope::AllLines, LineScope::CurrentLine),
                     ),
                     Tab => self.cycle(context.modifiers.ctrl()),
                     Delete if context.modifiers.alt() => self.remove_nodes(),

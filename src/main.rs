@@ -3,6 +3,7 @@ mod renderer;
 
 use std::{num::NonZeroU32, process::ExitCode};
 
+use bool_utils::BoolUtils;
 use femtovg::{renderer::OpenGl, Canvas};
 use glutin::{
     config::ConfigTemplateBuilder,
@@ -53,11 +54,8 @@ fn main() -> ExitCode {
                         let transparency_check = config.supports_transparency().unwrap_or(false)
                             & !accum.supports_transparency().unwrap_or(false);
 
-                        if transparency_check || config.num_samples() > accum.num_samples() {
-                            config
-                        } else {
-                            accum
-                        }
+                        (transparency_check || config.num_samples() > accum.num_samples())
+                            .select(config, accum)
                     })
                     .expect("Display configuragion error")
             })

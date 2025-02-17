@@ -145,8 +145,8 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let x = 0x10 as f32;
         let mut y = 0x10 as f32;
-        let mut fill_text = |button, text, marked| {
-            let box_fill = if marked { &box_marked } else { &box_fill };
+        let mut fill_text = |button, text, marked: bool| {
+            let box_fill = marked.select(&box_marked, &box_fill);
 
             let mut path = Path::new();
             path.rounded_rect(x, y, font_size, font_size, 4.0);
