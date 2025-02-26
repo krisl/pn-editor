@@ -4,7 +4,7 @@ mod renderer;
 use std::{num::NonZeroU32, process::ExitCode};
 
 use bool_utils::BoolUtils;
-use femtovg::{renderer::OpenGl, Canvas};
+use femtovg::{Canvas, renderer::OpenGl};
 use glutin::{
     config::ConfigTemplateBuilder,
     context::{ContextApi, ContextAttributesBuilder},

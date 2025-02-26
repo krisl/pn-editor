@@ -2,7 +2,7 @@ use bool_utils::BoolUtils;
 use femtovg::{Align, Baseline, Canvas, Color, FontId, LineJoin, Paint, Path, Renderer};
 use ga2::Vector;
 use pn_editor_core::{ArrowKind, CallableState, Editor, Renderer as GraphRenderer, ViewMode};
-use simple_femto_text_rendering::{render_text, CursorSettings};
+use simple_femto_text_rendering::{CursorSettings, render_text};
 use text_editing::TextLine;
 use vector_space::InnerSpace;
 
