@@ -4,7 +4,7 @@ description = "A powerful program to view, edit and simulate petri nets"
 license = "MIT OR Apache-2.0"
 version = "0.10.0"
 authors = ["p <p11@p11c.xyz>"]
-edition = "2021"
+edition = "2024"
 repository = "https://gitlab.com/porky11/pn-editor"
 readme = "README.md"
 
