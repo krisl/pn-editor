@@ -357,7 +357,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         render_text(
             name,
-            (left + right) / 2.0,
+            left.midpoint(right),
             top,
             self.text_width / zoom,
             self.text_size / zoom,
@@ -511,7 +511,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             .with_text_align(Align::Left)
             .with_text_baseline(Baseline::Middle);
 
-        let (x, y) = (xmin + 16.0, (ymax + ymin) / 2.0);
+        let (x, y) = (xmin + 16.0, ymin.midpoint(ymax));
         let _ = self.canvas.fill_text(x, y, text.as_str(), &text_paint);
         self.draw_cursor(
             x,
