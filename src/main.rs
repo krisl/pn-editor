@@ -5,6 +5,7 @@ use std::{num::NonZeroU32, process::ExitCode};
 
 use bool_utils::BoolUtils;
 use femtovg::{Canvas, renderer::OpenGl};
+use gapp_winit::WindowData;
 use glutin::{
     config::ConfigTemplateBuilder,
     context::{ContextApi, ContextAttributesBuilder},
@@ -36,7 +37,7 @@ fn main() -> ExitCode {
         let _ = editor.load_net(path);
     }
 
-    let event_loop = EventLoop::new();
+    let event_loop = EventLoop::new().unwrap();
 
     let (renderer, window, context, surface) = {
         let window_builder = WindowBuilder::new()
@@ -121,9 +122,11 @@ fn main() -> ExitCode {
         editor,
         event_loop,
         60,
-        context,
-        surface,
-        window,
+        WindowData {
+            context,
+            surface,
+            window,
+        },
         Context::default(),
         NetRenderer::new(canvas, font),
     );
