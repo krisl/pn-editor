@@ -39,76 +39,72 @@ fn main() -> ExitCode {
 
     let event_loop = EventLoop::new().unwrap();
 
-    let (renderer, window, context, surface) = {
-        let window_builder = WindowBuilder::new()
-            .with_inner_size(winit::dpi::PhysicalSize::new(w, h))
-            .with_title("Petri Netidor");
+    let window_builder = WindowBuilder::new()
+        .with_inner_size(winit::dpi::PhysicalSize::new(w, h))
+        .with_title("Petri Netidor");
 
-        let template = ConfigTemplateBuilder::new().with_alpha_size(8);
+    let template = ConfigTemplateBuilder::new().with_alpha_size(8);
 
-        let display_builder = DisplayBuilder::new().with_window_builder(Some(window_builder));
+    let display_builder = DisplayBuilder::new().with_window_builder(Some(window_builder));
 
-        let (window, gl_config) = display_builder
-            .build(&event_loop, template, |configs| {
-                configs
-                    .reduce(|accum, config| {
-                        let transparency_check = config.supports_transparency().unwrap_or(false)
-                            & !accum.supports_transparency().unwrap_or(false);
+    let (window, gl_config) = display_builder
+        .build(&event_loop, template, |configs| {
+            configs
+                .reduce(|accum, config| {
+                    let transparency_check = config.supports_transparency().unwrap_or(false)
+                        & !accum.supports_transparency().unwrap_or(false);
 
-                        (transparency_check || config.num_samples() > accum.num_samples())
-                            .select(config, accum)
-                    })
-                    .expect("Display configuragion error")
-            })
-            .expect("Display build error");
-
-        let window = window.expect("Window configuration error");
-
-        let raw_window_handle = Some(window.raw_window_handle());
-
-        let gl_display = gl_config.display();
-
-        let context_attributes = ContextAttributesBuilder::new().build(raw_window_handle);
-        let fallback_context_attributes = ContextAttributesBuilder::new()
-            .with_context_api(ContextApi::Gles(None))
-            .build(raw_window_handle);
-        let mut not_current_gl_context = Some(unsafe {
-            gl_display
-                .create_context(&gl_config, &context_attributes)
-                .unwrap_or_else(|_| {
-                    gl_display
-                        .create_context(&gl_config, &fallback_context_attributes)
-                        .expect("Failed to create context")
+                    (transparency_check || config.num_samples() > accum.num_samples())
+                        .select(config, accum)
                 })
-        });
+                .expect("Display configuragion error")
+        })
+        .expect("Display build error");
 
-        let (width, height): (u32, u32) = window.inner_size().into();
-        let raw_window_handle = window.raw_window_handle();
-        let attrs = SurfaceAttributesBuilder::<WindowSurface>::new().build(
-            raw_window_handle,
-            NonZeroU32::new(width).expect("Width shouldn't be zero"),
-            NonZeroU32::new(height).expect("Height shouldn't be zero"),
-        );
+    let window = window.expect("Window configuration error");
 
-        let surface = unsafe {
-            gl_config
-                .display()
-                .create_window_surface(&gl_config, &attrs)
-                .expect("Surface configuration error")
-        };
+    let raw_window_handle = Some(window.raw_window_handle());
 
-        let gl_context = not_current_gl_context
-            .take()
-            .expect("No context available")
-            .make_current(&surface)
-            .expect("Context configuration error");
+    let gl_display = gl_config.display();
 
-        let renderer =
-            unsafe { OpenGl::new_from_function_cstr(|s| gl_display.get_proc_address(s).cast()) }
-                .expect("Cannot create renderer");
+    let context_attributes = ContextAttributesBuilder::new().build(raw_window_handle);
+    let fallback_context_attributes = ContextAttributesBuilder::new()
+        .with_context_api(ContextApi::Gles(None))
+        .build(raw_window_handle);
+    let mut not_current_gl_context = Some(unsafe {
+        gl_display
+            .create_context(&gl_config, &context_attributes)
+            .unwrap_or_else(|_| {
+                gl_display
+                    .create_context(&gl_config, &fallback_context_attributes)
+                    .expect("Failed to create context")
+            })
+    });
 
-        (renderer, window, gl_context, surface)
+    let (width, height): (u32, u32) = window.inner_size().into();
+    let raw_window_handle = window.raw_window_handle();
+    let attrs = SurfaceAttributesBuilder::<WindowSurface>::new().build(
+        raw_window_handle,
+        NonZeroU32::new(width).expect("Width shouldn't be zero"),
+        NonZeroU32::new(height).expect("Height shouldn't be zero"),
+    );
+
+    let surface = unsafe {
+        gl_config
+            .display()
+            .create_window_surface(&gl_config, &attrs)
+            .expect("Surface configuration error")
     };
+
+    let context = not_current_gl_context
+        .take()
+        .expect("No context available")
+        .make_current(&surface)
+        .expect("Context configuration error");
+
+    let renderer =
+        unsafe { OpenGl::new_from_function_cstr(|s| gl_display.get_proc_address(s).cast()) }
+            .expect("Cannot create renderer");
 
     let mut canvas = Canvas::new(renderer).expect("Cannot create canvas");
 
