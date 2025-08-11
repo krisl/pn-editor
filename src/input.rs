@@ -256,6 +256,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                         Delete if context.modifiers.alt() => self.remove_nodes(),
                         Backspace => self.text_input('\x08', context.modifiers.ctrl()),
                         Delete => self.text_input('\x7F', context.modifiers.ctrl()),
+                        Space => self.text_input(' ', false),
                         _ => (),
                     }
                 }
