@@ -217,7 +217,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                     && let Key::Character(key) = logical_key
                 {
                     for c in key.chars() {
-                        self.text_input(c, context.modifiers.ctrl());
+                        self.text_input(c, false);
                     }
 
                     return;
