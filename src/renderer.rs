@@ -4,10 +4,10 @@ use femtovg::{
     renderer::SurfacelessRenderer,
 };
 use ga2::Vector;
+use inner_space::InnerSpace;
 use pn_editor_core::{ArrowKind, CallableState, Editor, Renderer as GraphRenderer, ViewMode};
 use simple_femto_text_rendering::{CursorSettings, render_text};
 use text_editing::TextLine;
-use vector_space::InnerSpace;
 
 pub enum RenderFlow {
     OmniDirectional,

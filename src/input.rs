@@ -4,11 +4,11 @@ use bool_utils::BoolUtils;
 use femtovg::Renderer;
 use ga2::Vector;
 use gapp_winit::WindowInput;
+use inner_space::distance;
 use pn_editor_core::{
     ActionButton, CursorBoundary, Editor, FireDirection, LineDirection, LineScope, ViewMode,
 };
 use text_editing::Direction;
-use vector_space::distance;
 use winit::{
     event::{ElementState, KeyEvent, MouseButton, Touch, TouchPhase, WindowEvent},
     event_loop::EventLoopWindowTarget,

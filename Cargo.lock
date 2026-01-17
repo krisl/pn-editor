@@ -873,14 +873,14 @@ dependencies = [
 
 [[package]]
 name = "ga2"
-version = "0.3.2"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "907e2efbf95ff930bed48a1d8093d79e6da6bfd7acd1381e3be9c46bd188ee80"
+checksum = "59cdb2d6969570a357a1e987465bdb6f8ee16f38779c06e761bfb776ae3376fc"
 dependencies = [
  "derive_more",
+ "inner-space",
  "num-traits",
  "vector-basis",
- "vector-space",
 ]
 
 [[package]]
@@ -915,9 +915,9 @@ dependencies = [
 
 [[package]]
 name = "getrandom"
-version = "0.2.17"
+version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff2abc00be7fca6ebc474524697ae276ad847ad0a6b3faa4bcb027e9a4614ad0"
+checksum = "335ff9f135e4384c8150d6f27c6daed433577f86b4750418338c01a1a2528592"
 dependencies = [
  "cfg-if 1.0.4",
  "libc",
@@ -1187,6 +1187,16 @@ checksum = "7714e70437a7dc3ac8eb7e6f8df75fd8eb422675fc7678aff7364301092b1017"
 dependencies = [
  "equivalent",
  "hashbrown",
+]
+
+[[package]]
+name = "inner-space"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d361affd44b7217f8e4a19ede8652bdb189cfd3d8c1fcabe2e05b11e4e1f6692"
+dependencies = [
+ "num-traits",
+ "vector-space",
 ]
 
 [[package]]
@@ -1466,6 +1476,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
 dependencies = [
  "autocfg",
+ "libm",
 ]
 
 [[package]]
@@ -1742,6 +1753,7 @@ dependencies = [
  "gapp-winit",
  "glutin",
  "glutin-winit",
+ "inner-space",
  "instant",
  "pn-editor-core",
  "pns",
@@ -1749,7 +1761,6 @@ dependencies = [
  "resource",
  "simple-femto-text-rendering",
  "text-editing",
- "vector-space",
  "winit",
 ]
 
@@ -1942,7 +1953,7 @@ version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba009ff324d1fc1b900bd1fdb31564febe58a8ccc8a6fdbb93b543d33b13ca43"
 dependencies = [
- "getrandom 0.2.17",
+ "getrandom 0.2.16",
  "libredox",
  "thiserror 1.0.69",
 ]
@@ -2550,9 +2561,9 @@ dependencies = [
 
 [[package]]
 name = "vector-basis"
-version = "0.1.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe9155a37cf7804a2068a553c901ac538d930a0d39e44755f1491372841efb0f"
+checksum = "906bce9078554067247b4fa6086996b426f6a28710a9ac0e43f9649d3c17ec1e"
 dependencies = [
  "num-traits",
  "vector-space",
@@ -2560,9 +2571,9 @@ dependencies = [
 
 [[package]]
 name = "vector-space"
-version = "0.3.1"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "389d03cf382db95b734c52ab2a4dd4c0ce0c14a90c188a5841d0dc3022a55cda"
+checksum = "9e731462511d113564bca2ec052f8dce17aa03b377b395253a1b7cf803665a6f"
 dependencies = [
  "num-traits",
 ]
