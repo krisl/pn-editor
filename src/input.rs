@@ -1,9 +1,11 @@
 use crate::renderer::{NetRenderer, RenderFlow};
 
 use bool_utils::BoolUtils;
-use femtovg::Renderer;
+use femtovg::{Renderer, renderer::OpenGl};
 use ga2::Vector;
-use gapp_winit::WindowInput;
+use gapp_winit::{Present, WindowData, WindowInput};
+#[cfg(not(target_arch = "wasm32"))]
+use glutin::surface::GlSurface;
 use inner_space::distance;
 use pn_editor_core::{
     ActionButton, CursorBoundary, Editor, FireDirection, LineDirection, LineScope, ViewMode,
@@ -72,6 +74,18 @@ impl Default for Context {
             touch: TouchInfo::default(),
             cursor: Vector::new(0.0, 0.0),
         }
+    }
+}
+
+impl Present<NetRenderer<OpenGl>> for Editor {
+    fn present(&self, renderer: &mut NetRenderer<OpenGl>, window_data: &WindowData) {
+        renderer.canvas.flush();
+
+        #[cfg(not(target_arch = "wasm32"))]
+        window_data
+            .surface
+            .swap_buffers(&window_data.context)
+            .unwrap();
     }
 }
 

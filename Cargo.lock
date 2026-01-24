@@ -899,9 +899,9 @@ checksum = "845e3074a33ed7595f59e17a61702525a8b0a20b1a0a475cac21495d1706cb03"
 
 [[package]]
 name = "gapp-winit"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "315ada2597e2bc6cf44e3705584f025b6d707cd1bf3a66a8a994a89cdb5aca71"
+checksum = "53558385d05ed7a51244deca90465cee17516332398977ff7772211e64d634f9"
 dependencies = [
  "gapp",
  "glutin",
@@ -1766,7 +1766,6 @@ dependencies = [
  "bool-utils",
  "femtovg",
  "ga2",
- "gapp",
  "gapp-winit",
  "glutin",
  "glutin-winit",

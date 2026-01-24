@@ -1,8 +1,5 @@
 use bool_utils::BoolUtils;
-use femtovg::{
-    Align, Baseline, Canvas, Color, FontId, LineJoin, Paint, Path, Renderer,
-    renderer::SurfacelessRenderer,
-};
+use femtovg::{Align, Baseline, Canvas, Color, FontId, LineJoin, Paint, Path, Renderer};
 use ga2::Vector;
 use inner_space::InnerSpace;
 use pn_editor_core::{ArrowKind, CallableState, Editor, Renderer as GraphRenderer, ViewMode};
@@ -81,7 +78,7 @@ impl<R: Renderer> NetRenderer<R> {
     }
 }
 
-impl<R: SurfacelessRenderer> GraphRenderer for NetRenderer<R> {
+impl<R: Renderer> GraphRenderer for NetRenderer<R> {
     fn draw_simulated(&mut self, simulated: Option<usize>) {
         let bg = 1.0 / 4.0;
         let color = Color::rgbf(bg, bg, bg);
@@ -199,8 +196,6 @@ impl<R: SurfacelessRenderer> GraphRenderer for NetRenderer<R> {
         } else {
             fill_text("H", "Show help", false);
         }
-
-        self.canvas.flush();
     }
 
     fn draw_place(
