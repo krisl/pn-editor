@@ -11,16 +11,17 @@ readme = "README.md"
 [dependencies]
 pns = "0.18.2"
 pn-editor-core = "0.14.1"
-femtovg = ">=0.16.0,<=0.20.1"
+femtovg = { version = ">=0.16.0,<=0.20.1", features = ["wgpu"] }
 simple-femto-text-rendering = "0.3.2"
-gapp-winit = "0.10.0"
-winit = { version = "0.29.1", default-features = false }
-glutin = "0.31.0"
-glutin-winit = "0.4.0"
-raw-window-handle = "0.5.0"
+gapp-winit = { version = "0.10.0", default-features = false, features = [
+    "wgpu",
+] }
+winit = "0.29.1"
 resource = "0.6.0"
 instant = "0.1"
 ga2 = "0.5.0"
 inner-space = "0.1.0"
 text-editing = "0.2.1"
 bool-utils = "1.0.0"
+spin_on = "0.1.1"
+wgpu = "28.0.0"
