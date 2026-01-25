@@ -2043,7 +2043,6 @@ dependencies = [
  "ga2",
  "gapp-winit",
  "inner-space",
- "instant",
  "pn-editor-core",
  "pns",
  "resource",

@@ -18,7 +18,6 @@ gapp-winit = { version = "0.10.0", default-features = false, features = [
 ] }
 winit = "0.29.1"
 resource = "0.6.0"
-instant = "0.1"
 ga2 = "0.5.0"
 inner-space = "0.1.0"
 text-editing = "0.2.1"
