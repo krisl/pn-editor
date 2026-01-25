@@ -44,9 +44,7 @@ async fn start() -> ExitCode {
         .with_inner_size(winit::dpi::PhysicalSize::new(w, h))
         .with_title("Petri Netidor");
 
-    let window = window_builder.build(&event_loop).unwrap();
-
-    let window = Arc::new(window);
+    let window = Arc::new(window_builder.build(&event_loop).unwrap());
 
     let backends = Backends::from_env().unwrap_or_default();
     let dx12_shader_compiler = Dx12Compiler::from_env().unwrap_or_default();
