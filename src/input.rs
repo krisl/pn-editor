@@ -77,10 +77,6 @@ impl Default for Context {
 
 impl Present<NetRenderer<WGPURenderer>> for Editor {
     fn present(&self, renderer: &mut NetRenderer<WGPURenderer>, window_data: &WindowData) {
-        renderer.canvas.save_with(|canvas| {
-            canvas.reset();
-        });
-
         let frame = window_data
             .surface
             .get_current_texture()
