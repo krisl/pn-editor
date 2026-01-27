@@ -52,29 +52,31 @@ impl<R: Renderer> NetRenderer<R> {
         text_cursor: usize,
         text_paint: &Paint,
     ) {
-        if let (Ok(metrics), Ok(full_metrics)) = (
+        let (Ok(metrics), Ok(full_metrics)) = (
             self.canvas
                 .measure_text(x, y, &text[0..text_cursor], text_paint),
             self.canvas.measure_text(x, y, text, text_paint),
-        ) {
-            x += metrics.width();
-            match text_paint.text_align() {
-                Align::Left => (),
-                Align::Center => x -= full_metrics.width() / 2.0,
-                Align::Right => x -= full_metrics.width(),
-            }
-            let h = self.text_size / 2.0 / zoom;
-            match text_paint.text_baseline() {
-                Baseline::Top => y += h,
-                Baseline::Middle => (),
-                Baseline::Alphabetic => (),
-                Baseline::Bottom => y -= h,
-            }
-            let mut path = Path::new();
-            path.move_to(x, y - h);
-            path.line_to(x, y + h);
-            self.canvas.stroke_path(&path, text_paint);
+        ) else {
+            return;
+        };
+
+        x += metrics.width();
+        match text_paint.text_align() {
+            Align::Left => (),
+            Align::Center => x -= full_metrics.width() / 2.0,
+            Align::Right => x -= full_metrics.width(),
         }
+        let h = self.text_size / 2.0 / zoom;
+        match text_paint.text_baseline() {
+            Baseline::Top => y += h,
+            Baseline::Middle => (),
+            Baseline::Alphabetic => (),
+            Baseline::Bottom => y -= h,
+        }
+        let mut path = Path::new();
+        path.move_to(x, y - h);
+        path.line_to(x, y + h);
+        self.canvas.stroke_path(&path, text_paint);
     }
 }
 
