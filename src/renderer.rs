@@ -112,6 +112,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         if let Some(index) = simulated {
             let font_size = 0x20 as f32;
             let text_stroke = Paint::color(Color::black())
+                .with_font(&[self.font])
                 .with_font_size(font_size)
                 .with_text_baseline(Baseline::Top)
                 .with_line_width(1.0);
@@ -132,12 +133,14 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let box_marked = Paint::color(Color::rgb(0x40, 0xC0, 0x40));
 
         let button_fill = Paint::color(Color::black())
+            .with_font(&[self.font])
             .with_font_size(font_size)
             .with_text_baseline(Baseline::Top)
             .with_text_align(Align::Center)
             .with_line_width(1.0);
 
         let text_stroke = Paint::color(Color::rgba(0, 0, 0, 0))
+            .with_font(&[self.font])
             .with_font_size(font_size)
             .with_text_baseline(Baseline::Top)
             .with_line_width(1.0);
