@@ -25,8 +25,8 @@ impl<R: Renderer> NetRenderer<R> {
     pub fn new(canvas: Canvas<R>, font: FontId) -> Self {
         Self {
             canvas,
-            text_size: 16.0,
-            text_width: 128.0,
+            text_size: 0xC as f32,
+            text_width: 0x60 as f32,
             font,
             flow: RenderFlow::OmniDirectional,
             show_help: false,
@@ -112,8 +112,9 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         self.canvas.fill_path(&path, &Paint::color(fill_color));
 
         if let Some(index) = simulated {
-            let font_size = 0x20 as f32;
+            let font_size = 0x18 as f32;
             let text_stroke = Paint::color(Color::black())
+                .with_font(&[self.font])
                 .with_font_size(font_size)
                 .with_text_baseline(Baseline::Top)
                 .with_line_width(1.0);
@@ -127,19 +128,21 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
     }
 
     fn finish(&mut self, editor: &Editor) {
-        let font_size = 0x20 as f32;
+        let font_size = 0x18 as f32;
 
         let box_stroke = Paint::color(Color::black());
         let box_fill = Paint::color(Color::rgb(0xC0, 0xC0, 0xC0));
         let box_marked = Paint::color(Color::rgb(0x40, 0xC0, 0x40));
 
         let button_fill = Paint::color(Color::black())
+            .with_font(&[self.font])
             .with_font_size(font_size)
             .with_text_baseline(Baseline::Top)
             .with_text_align(Align::Center)
             .with_line_width(1.0);
 
         let text_stroke = Paint::color(Color::rgba(0, 0, 0, 0))
+            .with_font(&[self.font])
             .with_font_size(font_size)
             .with_text_baseline(Baseline::Top)
             .with_line_width(1.0);
@@ -252,7 +255,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 width: 1.0 / zoom,
                 index: name.string_index(cursor),
             }),
-            cursor.map(|_| 3),
+            cursor.is_none().select(Some(3), None),
             &mut self.canvas,
         );
     }
@@ -320,7 +323,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
                 width: 1.0 / zoom,
                 index: name.string_index(cursor),
             }),
-            cursor.map(|_| 3),
+            cursor.is_none().select(Some(3), None),
             &mut self.canvas,
         );
     }
