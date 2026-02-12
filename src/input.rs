@@ -106,7 +106,7 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
             }
 
             WindowEvent::Resized(physical_size) => {
-                let (w, h) = (physical_size.width, physical_size.height);
+                let [w, h] = [physical_size.width, physical_size.height];
                 renderer.canvas.set_size(w, h, 1.0);
                 self.resize(w, h);
             }

@@ -81,7 +81,7 @@ fn main() -> ExitCode {
             })
     });
 
-    let (width, height): (u32, u32) = window.inner_size().into();
+    let [width, height] = window.inner_size().into();
     let raw_window_handle = window.raw_window_handle();
     let attrs = SurfaceAttributesBuilder::<WindowSurface>::new().build(
         raw_window_handle,
