@@ -10,7 +10,7 @@ readme = "README.md"
 
 [dependencies]
 pns = "0.18.2"
-pn-editor-core = "0.14.2"
+pn-editor-core = "0.15.0"
 femtovg = ">=0.16.0,<=0.20.1"
 simple-femto-text-rendering = "0.3.2"
 gapp-winit = "0.10.0"

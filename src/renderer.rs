@@ -171,8 +171,9 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         if self.show_help {
             fill_text("S", "Save", false);
             fill_text("O", "Open", false);
+            fill_text("E", "Export", false);
             fill_text("L", "Snapping", editor.snapping());
-            fill_text("E", "Text editor", editor.text_editor_shown());
+            fill_text("W", "Text editor", editor.text_editor_shown());
             fill_text("F", "Search", editor.search_mode());
             fill_text("N", "New", false);
             fill_text("P", "Simulation mode", editor.simulation_mode());
@@ -180,6 +181,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             fill_text("C", "Copy", false);
             fill_text("V", "Paste", false);
             fill_text("G", "Create group", false);
+            fill_text("D", "Create aspect", false);
             fill_text(
                 "1",
                 "Default view mode",
@@ -206,6 +208,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         [x, y]: [f32; 2],
         radius: f32,
         zoom: f32,
+        aspect: Option<&str>,
         name: &TextLine,
         cursor: Option<usize>,
         count: usize,
@@ -256,6 +259,22 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             cursor.is_none().select(Some(3), None),
             &mut self.canvas,
         );
+
+        if let Some(aspect) = aspect {
+            let text_paint = text_paint.with_text_baseline(Baseline::Bottom);
+
+            render_text(
+                aspect,
+                x,
+                y - self.text_size / zoom,
+                self.text_width / zoom,
+                self.text_size / zoom,
+                &text_paint,
+                None,
+                None,
+                &mut self.canvas,
+            );
+        }
     }
 
     fn draw_transition(
