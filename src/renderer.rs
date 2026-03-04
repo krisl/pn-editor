@@ -172,7 +172,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             fill_text("S", "Save", false);
             fill_text("O", "Open", false);
             fill_text("E", "Export", false);
-            fill_text("L", "Snapping", editor.snapping());
+            fill_text("B", "Snapping", editor.snapping());
             fill_text("W", "Text editor", editor.text_editor_shown());
             fill_text("F", "Search", editor.search_mode());
             fill_text("N", "New", false);
@@ -182,6 +182,9 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             fill_text("V", "Paste", false);
             fill_text("G", "Create group", false);
             fill_text("D", "Create aspect", false);
+            fill_text("L", "Refresh layout", false);
+            fill_text("K", "Swap place positions", false);
+            fill_text("Q", "Quit", false);
             fill_text(
                 "1",
                 "Default view mode",
@@ -550,6 +553,40 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let paint = Paint::color(Color::rgbaf(0.0, 0.0, 0.0, 0.5)).with_line_width(2.0);
 
         self.canvas.stroke_path(&path, &paint);
+    }
+
+    fn draw_select_arrow(&mut self, [x0, y0]: [f32; 2], [x1, y1]: [f32; 2], zoom: f32) {
+        let paint = Paint::color(Color::rgbaf(0.0, 0.0, 0.0, 0.5)).with_line_width(2.0);
+
+        let from = Vector::new(x0, y0) / zoom;
+        let to = Vector::new(x1, y1) / zoom;
+        let dir = (to - from).normalize();
+        let tip = to;
+        let to = tip - dir * 8.0;
+
+        let mut path = Path::new();
+        path.move_to(from.x, from.y);
+        path.line_to(to.x, to.y);
+        self.canvas.stroke_path(&path, &paint);
+
+        let orth = Vector::new(dir.y, -dir.x);
+        let left = from + orth * 0x20 as f32;
+        let right = from - orth * 0x20 as f32;
+
+        let mut path = Path::new();
+        path.move_to(left.x, left.y);
+        path.line_to(right.x, right.y);
+        self.canvas.stroke_path(&path, &paint);
+
+        let left = tip - dir * 0x10 as f32 + orth * 8.0;
+        let right = tip - dir * 0x10 as f32 - orth * 8.0;
+
+        let mut path = Path::new();
+        path.move_to(tip.x, tip.y);
+        path.line_to(left.x, left.y);
+        path.line_to(right.x, right.y);
+        path.line_to(tip.x, tip.y);
+        self.canvas.fill_path(&path, &paint);
     }
 
     fn draw_text_box(
