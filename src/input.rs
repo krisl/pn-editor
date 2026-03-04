@@ -284,18 +284,12 @@ impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
                         match key.as_ref() {
                             "+" => self.start_nodes(),
                             "S" => self.save(context.modifiers.shift()),
-                            "O" => {
-                                println!("Should load");
-                                self.load(!context.modifiers.shift(), context.modifiers.alt());
-                            }
+                            "O" => self.load(!context.modifiers.shift(), context.modifiers.alt()),
                             "E" => self.export_multilinear(context.modifiers.shift()),
                             "B" => self.toggle_snapping(),
                             "W" => self.toggle_editor(),
                             "F" => self.start_search_mode(),
-                            "N" => {
-                                println!("Should load new");
-                                self.load_new(context.modifiers.alt())
-                            }
+                            "N" => self.load_new(context.modifiers.alt()),
                             "P" => self.switch_mode(context.modifiers.alt()),
                             "A" => self.add_state(),
                             "C" => self.copy_selected(),
