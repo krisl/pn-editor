@@ -152,20 +152,23 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             let box_fill = marked.select(&box_marked, &box_fill);
 
             let mut path = Path::new();
-            path.rounded_rect(x, y, font_size, font_size, 4.0);
+            let f0 = font_size / 8.0;
+            path.rounded_rect(x - f0, y - f0, font_size * 1.25, font_size * 1.25, 4.0);
             self.canvas.fill_path(&path, box_fill);
             self.canvas.stroke_path(&path, &box_stroke);
 
             let _ = self
                 .canvas
-                .fill_text(x + font_size / 2.0, y, button, &button_fill);
+                .fill_text(x + font_size * 0.5, y, button, &button_fill);
 
-            let _ = self.canvas.fill_text(x + font_size, y, text, &text_fill);
             let _ = self
                 .canvas
-                .stroke_text(x + font_size, y, text, &text_stroke);
+                .fill_text(x + font_size * 1.5, y, text, &text_fill);
+            let _ = self
+                .canvas
+                .stroke_text(x + font_size * 1.5, y, text, &text_stroke);
 
-            y += font_size;
+            y += font_size * 1.5;
         };
 
         if self.show_help {
