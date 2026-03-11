@@ -72,13 +72,18 @@ async fn start() -> ExitCode {
     })
     .await;
 
-    let surface = instance.create_surface(window.clone()).unwrap();
+    let Some(surface) = instance.create_surface(window.clone()).ok() else {
+        eprintln!("Failed to create surface");
+        return ExitCode::FAILURE;
+    };
 
-    let adapter = initialize_adapter_from_env_or_default(&instance, Some(&surface))
-        .await
-        .expect("Failed to find an appropriate adapter");
+    let Ok(adapter) = initialize_adapter_from_env_or_default(&instance, Some(&surface)).await
+    else {
+        eprintln!("Failed to find an appropriate adapter");
+        return ExitCode::FAILURE;
+    };
 
-    let (device, queue) = adapter
+    let Ok((device, queue)): Result<(wgpu::Device, _), _> = adapter
         .request_device(&DeviceDescriptor {
             label: None,
             required_features: Features::empty(),
@@ -88,9 +93,15 @@ async fn start() -> ExitCode {
             trace: Trace::default(),
         })
         .await
-        .expect("Failed to create device");
+    else {
+        eprintln!("Failed to create device");
+        return ExitCode::FAILURE;
+    };
 
-    let mut surface_config = surface.get_default_config(&adapter, w, h).unwrap();
+    let Some(mut surface_config) = surface.get_default_config(&adapter, w, h) else {
+        eprintln!("Failed to get surface config");
+        return ExitCode::FAILURE;
+    };
 
     let swapchain_capabilities = surface.get_capabilities(&adapter);
     let swapchain_format = swapchain_capabilities.formats[0];
@@ -107,13 +118,17 @@ async fn start() -> ExitCode {
 
     let renderer = WGPURenderer::new(device, queue);
 
-    let mut canvas = Canvas::new(renderer).expect("Cannot create canvas");
+    let Ok(mut canvas) = Canvas::new(renderer) else {
+        eprintln!("Failed to create canvas");
+        return ExitCode::FAILURE;
+    };
 
     canvas.set_size(w, h, 1.0);
 
-    let font = canvas
-        .add_font_mem(&resource!("resources/DejaVuSansMono.ttf"))
-        .expect("Cannot add font");
+    let Ok(font) = canvas.add_font_mem(&resource!("resources/DejaVuSansMono.ttf")) else {
+        eprintln!("Failed to load font");
+        return ExitCode::FAILURE;
+    };
 
     let mut windows = Windows::new();
     windows.insert(window_data, NetRenderer::new(canvas, font));

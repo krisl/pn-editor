@@ -78,10 +78,10 @@ impl Default for Context {
 
 impl Present<NetRenderer<WGPURenderer>> for Editor {
     fn present(&self, renderer: &mut NetRenderer<WGPURenderer>, window_data: &WindowData) {
-        let frame = window_data
-            .surface
-            .get_current_texture()
-            .expect("unable to get next texture from swapchain");
+        let Ok(frame) = window_data.surface.get_current_texture() else {
+            eprintln!("Unable to get next texture from swapchain");
+            return;
+        };
 
         let commands = renderer.canvas.flush_to_surface(&frame.texture);
 
