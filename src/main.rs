@@ -104,7 +104,12 @@ async fn start() -> ExitCode {
     };
 
     let swapchain_capabilities = surface.get_capabilities(&adapter);
-    let swapchain_format = swapchain_capabilities.formats[0];
+    let swapchain_format = swapchain_capabilities
+        .formats
+        .iter()
+        .find(|format| !format.is_srgb())
+        .copied()
+        .unwrap_or(swapchain_capabilities.formats[0]);
     surface_config.format = swapchain_format;
     surface.configure(&device, &surface_config);
 
