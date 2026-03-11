@@ -173,8 +173,9 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         if self.show_help {
             fill_text("S", "Save", false);
             fill_text("O", "Open", false);
-            fill_text("L", "Snapping", editor.snapping());
-            fill_text("E", "Text editor", editor.text_editor_shown());
+            fill_text("E", "Export", false);
+            fill_text("B", "Snapping", editor.snapping());
+            fill_text("W", "Text editor", editor.text_editor_shown());
             fill_text("F", "Search", editor.search_mode());
             fill_text("N", "New", false);
             fill_text("P", "Simulation mode", editor.simulation_mode());
@@ -182,6 +183,10 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             fill_text("C", "Copy", false);
             fill_text("V", "Paste", false);
             fill_text("G", "Create group", false);
+            fill_text("D", "Create aspect", false);
+            fill_text("L", "Refresh layout", false);
+            fill_text("K", "Swap place positions", false);
+            fill_text("Q", "Quit", false);
             fill_text(
                 "1",
                 "Default view mode",
@@ -208,7 +213,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         [x, y]: [f32; 2],
         radius: f32,
         zoom: f32,
-        _aspect: Option<&str>,
+        aspect: Option<&str>,
         name: &TextLine,
         cursor: Option<usize>,
         count: usize,
@@ -219,10 +224,10 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let r = radius / zoom;
 
         let mut path = Path::new();
-        let (start_color, end_color) = if count == 0 {
-            (Color::rgb(0xC0, 0x0, 0x0), Color::rgb(0xC0, 0x40, 0x80))
+        let [start_color, end_color] = if count == 0 {
+            [Color::rgb(0xC0, 0x0, 0x0), Color::rgb(0xC0, 0x40, 0x80)]
         } else {
-            (Color::rgb(0x0, 0x40, 0xC0), Color::rgb(0x0, 0x80, 0x40))
+            [Color::rgb(0x0, 0x40, 0xC0), Color::rgb(0x0, 0x80, 0x40)]
         };
         path.circle(x, y, r);
         let fill_paint = Paint::radial_gradient(x, y, r * 0.5, r, start_color, end_color);
@@ -259,6 +264,22 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             cursor.is_none().select(Some(3), None),
             &mut self.canvas,
         );
+
+        if let Some(aspect) = aspect {
+            let text_paint = text_paint.with_text_baseline(Baseline::Bottom);
+
+            render_text(
+                aspect,
+                x,
+                y - self.text_size / zoom,
+                self.text_width / zoom,
+                self.text_size / zoom,
+                &text_paint,
+                None,
+                None,
+                &mut self.canvas,
+            );
+        }
     }
 
     fn draw_transition(
@@ -276,11 +297,11 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let y = y / zoom;
 
         let mut path = Path::new();
-        let (start_color, end_color) = match (callable.forward, callable.backward) {
-            (true, true) => (Color::rgb(0x40, 0xC0, 0x40), Color::rgb(0x20, 0x60, 0x20)),
-            (true, false) => (Color::rgb(0xC0, 0xC0, 0x20), Color::rgb(0x60, 0x40, 0x20)),
-            (false, true) => (Color::rgb(0x80, 0x80, 0xC0), Color::rgb(0x20, 0x40, 0x60)),
-            (false, false) => (Color::rgb(0xC0, 0xE0, 0xE0), Color::rgb(0x80, 0x40, 0x40)),
+        let [start_color, end_color] = match [callable.forward, callable.backward] {
+            [true, true] => [Color::rgb(0x40, 0xC0, 0x40), Color::rgb(0x20, 0x60, 0x20)],
+            [true, false] => [Color::rgb(0xC0, 0xC0, 0x20), Color::rgb(0x60, 0x40, 0x20)],
+            [false, true] => [Color::rgb(0x80, 0x80, 0xC0), Color::rgb(0x20, 0x40, 0x60)],
+            [false, false] => [Color::rgb(0xC0, 0xE0, 0xE0), Color::rgb(0x80, 0x40, 0x40)],
         };
         let w = width / zoom;
         let h = height / zoom;
@@ -395,10 +416,10 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         arrow_kind: ArrowKind,
     ) {
         use ArrowKind::*;
-        let (from_point, to_point) = match arrow_kind {
-            PointToPlace | PointToTransition => (true, false),
-            PlaceToPoint | TransitionToPoint => (false, true),
-            PlaceToTransition | TransitionToPlace => (false, false),
+        let [from_point, to_point] = match arrow_kind {
+            PointToPlace | PointToTransition => [true, false],
+            PlaceToPoint | TransitionToPoint => [false, true],
+            PlaceToTransition | TransitionToPlace => [false, false],
         };
 
         let from = Vector::new(from_x, from_y) / zoom;
@@ -450,10 +471,10 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         let from2 = from + from_direction * mag / 3.0;
         let to2 = to - to_direction * mag / 3.0;
 
-        let last_point = match (from_point, to_point) {
-            (true, true) => from,
-            (false, true) => from2,
-            (_, false) => to2,
+        let last_point = match [from_point, to_point] {
+            [true, true] => from,
+            [false, true] => from2,
+            [_, false] => to2,
         };
 
         let dir = (to - last_point).normalize();
@@ -462,11 +483,11 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
 
         let mut path = Path::new();
         path.move_to(from.x, from.y);
-        match (from_point, to_point) {
-            (true, true) => path.line_to(to.x, to.y),
-            (true, false) => path.quad_to(to2.x, to2.y, to.x, to.y),
-            (false, true) => path.quad_to(from2.x, from2.y, to.x, to.y),
-            (false, false) => path.bezier_to(from2.x, from2.y, to2.x, to2.y, to.x, to.y),
+        match [from_point, to_point] {
+            [true, true] => path.line_to(to.x, to.y),
+            [true, false] => path.quad_to(to2.x, to2.y, to.x, to.y),
+            [false, true] => path.quad_to(from2.x, from2.y, to.x, to.y),
+            [false, false] => path.bezier_to(from2.x, from2.y, to2.x, to2.y, to.x, to.y),
         }
         let paint = Paint::color(Color::black()).with_line_width(4.0);
         self.canvas.stroke_path(&path, &paint);
@@ -515,7 +536,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             .with_text_align(Align::Left)
             .with_text_baseline(Baseline::Middle);
 
-        let (x, y) = (xmin + 16.0, ymin.midpoint(ymax));
+        let [x, y] = [xmin + 16.0, ymin.midpoint(ymax)];
         let _ = self.canvas.fill_text(x, y, text.as_str(), &text_paint);
         self.draw_cursor(
             x,
@@ -536,14 +557,38 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
         self.canvas.stroke_path(&path, &paint);
     }
 
-    fn draw_select_arrow(&mut self, [x1, y1]: [f32; 2], [x2, y2]: [f32; 2], zoom: f32) {
-        let mut path = Path::new();
-        path.move_to(x1 / zoom, y1 / zoom);
-        path.line_to(x2 / zoom, y2 / zoom);
-
+    fn draw_select_arrow(&mut self, [x0, y0]: [f32; 2], [x1, y1]: [f32; 2], zoom: f32) {
         let paint = Paint::color(Color::rgbaf(0.0, 0.0, 0.0, 0.5)).with_line_width(2.0);
 
+        let from = Vector::new(x0, y0) / zoom;
+        let to = Vector::new(x1, y1) / zoom;
+        let dir = (to - from).normalize();
+        let tip = to;
+        let to = tip - dir * 8.0;
+
+        let mut path = Path::new();
+        path.move_to(from.x, from.y);
+        path.line_to(to.x, to.y);
         self.canvas.stroke_path(&path, &paint);
+
+        let orth = Vector::new(dir.y, -dir.x);
+        let left = from + orth * 0x20 as f32;
+        let right = from - orth * 0x20 as f32;
+
+        let mut path = Path::new();
+        path.move_to(left.x, left.y);
+        path.line_to(right.x, right.y);
+        self.canvas.stroke_path(&path, &paint);
+
+        let left = tip - dir * 0x10 as f32 + orth * 8.0;
+        let right = tip - dir * 0x10 as f32 - orth * 8.0;
+
+        let mut path = Path::new();
+        path.move_to(tip.x, tip.y);
+        path.line_to(left.x, left.y);
+        path.line_to(right.x, right.y);
+        path.line_to(tip.x, tip.y);
+        self.canvas.fill_path(&path, &paint);
     }
 
     fn draw_text_box(
@@ -570,7 +615,7 @@ impl<R: Renderer> GraphRenderer for NetRenderer<R> {
             .with_text_baseline(Baseline::Top);
 
         let w = self.canvas.width() as f32;
-        let (x, y) = (32.0 + w / 2.0, 32.0);
+        let [x, y] = [32.0 + w / 2.0, 32.0];
         let w = w / 2.0 - 64.0;
 
         let line_count =
