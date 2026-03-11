@@ -858,9 +858,8 @@ checksum = "37909eebbb50d72f9059c3b6d82c0463f2ff062c9e95845c43a6c9c0355411be"
 
 [[package]]
 name = "femtovg"
-version = "0.20.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a125295d4de2b2473e731c4612599ba3cdf7e05af6bba16f324ba8ffbf093436"
+version = "0.20.4"
+source = "git+https://github.com/femtovg/femtovg.git?branch=fix-wgpu-text-rendering#45966493496ac9b86a2269d1640aee61e14bb8bf"
 dependencies = [
  "bitflags 2.10.0",
  "bytemuck",
@@ -1029,9 +1028,9 @@ checksum = "845e3074a33ed7595f59e17a61702525a8b0a20b1a0a475cac21495d1706cb03"
 
 [[package]]
 name = "gapp-winit"
-version = "0.10.0"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53558385d05ed7a51244deca90465cee17516332398977ff7772211e64d634f9"
+checksum = "280ed6761b4721456a6a3bb38aa0fbc2ab2e33c4588d16ed15a87417b2fef36e"
 dependencies = [
  "gapp",
  "instant",
@@ -2543,9 +2542,9 @@ dependencies = [
 
 [[package]]
 name = "simple-femto-text-rendering"
-version = "0.3.2"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af21423fc197efbe520bf2f641581f5dd1c7aafb314ca793efd6898fd219117a"
+checksum = "1810cde4888124a9bd904d53e52fa30ab85bfccfef9abc7ae43549785fba9956"
 dependencies = [
  "femtovg",
 ]

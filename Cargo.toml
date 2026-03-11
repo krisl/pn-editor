@@ -12,7 +12,7 @@ readme = "README.md"
 pns = "0.18.2"
 pn-editor-core = "0.14.1"
 femtovg = { version = ">=0.16.0,<=0.20.4", features = ["wgpu"] }
-simple-femto-text-rendering = "0.3.2"
+simple-femto-text-rendering = "0.3.3"
 gapp-winit = { version = "0.11.0", default-features = false, features = [
     "wgpu",
 ] }
@@ -24,3 +24,6 @@ text-editing = "0.2.1"
 bool-utils = "1.0.0"
 spin_on = "0.1.1"
 wgpu = "28.0.0"
+
+[patch.crates-io]
+femtovg = { git = "https://github.com/femtovg/femtovg.git", branch = "fix-wgpu-text-rendering" }

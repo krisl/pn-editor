@@ -3,7 +3,7 @@ use crate::renderer::{NetRenderer, RenderFlow};
 use bool_utils::BoolUtils;
 use femtovg::{Renderer, renderer::WGPURenderer};
 use ga2::Vector;
-use gapp_winit::{Present, WindowData, WindowInput};
+use gapp_winit::{Present, WindowData, WindowInput, Windows};
 use inner_space::distance;
 use pn_editor_core::{
     ActionButton, CursorBoundary, Editor, FireDirection, LineDirection, LineScope, ViewMode,
@@ -13,6 +13,7 @@ use winit::{
     event::{ElementState, KeyEvent, MouseButton, Touch, TouchPhase, WindowEvent},
     event_loop::EventLoopWindowTarget,
     keyboard::{Key, NamedKey},
+    window::WindowId,
 };
 
 #[derive(Default)]
@@ -93,11 +94,16 @@ impl Present<NetRenderer<WGPURenderer>> for Editor {
 impl<R: Renderer> WindowInput<Context, NetRenderer<R>> for Editor {
     fn input<T>(
         &mut self,
+        _window_id: WindowId,
         event: &WindowEvent,
         event_loop: &EventLoopWindowTarget<T>,
         context: &mut Context,
-        renderer: &mut NetRenderer<R>,
+        windows: &mut Windows<NetRenderer<R>>,
     ) {
+        let Some((_, (_, renderer))) = windows.iter_mut().next() else {
+            return;
+        };
+
         match event {
             &WindowEvent::ModifiersChanged(modifiers) => {
                 let shift = modifiers.state().shift_key();

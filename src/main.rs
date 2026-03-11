@@ -1,7 +1,7 @@
 use std::{process::ExitCode, sync::Arc};
 
 use femtovg::{Canvas, renderer::WGPURenderer};
-use gapp_winit::WindowData;
+use gapp_winit::{WindowData, Windows};
 use pn_editor_core::{Editor, NodeSettings};
 use resource::resource;
 use wgpu::{
@@ -93,12 +93,7 @@ async fn start() -> ExitCode {
     let mut surface_config = surface.get_default_config(&adapter, w, h).unwrap();
 
     let swapchain_capabilities = surface.get_capabilities(&adapter);
-    let swapchain_format = swapchain_capabilities
-        .formats
-        .iter()
-        .find(|f| !f.is_srgb())
-        .copied()
-        .unwrap_or_else(|| swapchain_capabilities.formats[0]);
+    let swapchain_format = swapchain_capabilities.formats[0];
     surface_config.format = swapchain_format;
     surface.configure(&device, &surface_config);
 
@@ -120,14 +115,10 @@ async fn start() -> ExitCode {
         .add_font_mem(&resource!("resources/DejaVuSansMono.ttf"))
         .expect("Cannot add font");
 
-    gapp_winit::run(
-        editor,
-        event_loop,
-        60,
-        window_data,
-        Context::default(),
-        NetRenderer::new(canvas, font),
-    );
+    let mut windows = Windows::new();
+    windows.insert(window_data, NetRenderer::new(canvas, font));
+
+    gapp_winit::run(editor, event_loop, 60, windows, Context::default());
 
     ExitCode::SUCCESS
 }
